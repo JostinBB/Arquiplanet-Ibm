@@ -1,0 +1,1 @@
+"""Budgets and sections domain."""

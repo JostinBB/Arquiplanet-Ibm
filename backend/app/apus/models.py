@@ -1,0 +1,56 @@
+from datetime import date, datetime
+from decimal import Decimal
+from uuid import UUID, uuid4
+
+from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, Numeric, String, Text, UniqueConstraint, Uuid
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.core.models import ArchiveMixin, Base, TimestampMixin, VersionMixin
+
+
+class Apu(Base, TimestampMixin, ArchiveMixin):
+    __tablename__ = "apus"
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    code: Mapped[str] = mapped_column(String(50), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(255), index=True)
+    description: Mapped[str | None] = mapped_column(Text)
+    output_unit_id: Mapped[UUID] = mapped_column(ForeignKey("units.id"))
+    status: Mapped[str] = mapped_column(String(30), default="draft", index=True)
+    versions: Mapped[list["ApuVersion"]] = relationship(back_populates="apu")
+
+
+class ApuVersion(Base, TimestampMixin, VersionMixin):
+    __tablename__ = "apu_versions"
+    __table_args__ = (UniqueConstraint("apu_id", "version_number", name="uq_apu_version_number"),)
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    apu_id: Mapped[UUID] = mapped_column(ForeignKey("apus.id"), index=True)
+    version_number: Mapped[int]
+    status: Mapped[str] = mapped_column(String(30), default="draft", index=True)
+    base_date: Mapped[date] = mapped_column(Date)
+    direct_cost_cents: Mapped[int] = mapped_column(BigInteger, default=0)
+    notes: Mapped[str | None] = mapped_column(Text)
+    change_reason: Mapped[str | None] = mapped_column(Text)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    apu: Mapped[Apu] = relationship(back_populates="versions")
+    components: Mapped[list["ApuComponent"]] = relationship(
+        back_populates="version",
+        order_by="ApuComponent.sort_order",
+    )
+
+
+class ApuComponent(Base, TimestampMixin):
+    __tablename__ = "apu_components"
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    apu_version_id: Mapped[UUID] = mapped_column(ForeignKey("apu_versions.id"), index=True)
+    resource_id: Mapped[UUID] = mapped_column(ForeignKey("resources.id"), index=True)
+    resource_price_id: Mapped[UUID] = mapped_column(ForeignKey("resource_prices.id"))
+    consumption_coefficient: Mapped[Decimal] = mapped_column(Numeric(18, 6))
+    waste_rate: Mapped[Decimal] = mapped_column(Numeric(18, 6), default=Decimal("0"))
+    performance: Mapped[Decimal | None] = mapped_column(Numeric(18, 6))
+    sort_order: Mapped[int] = mapped_column(default=0)
+    unit_price_cents: Mapped[int] = mapped_column(BigInteger)
+    subtotal_cents: Mapped[int] = mapped_column(BigInteger, default=0)
+    version: Mapped[ApuVersion] = relationship(back_populates="components")
