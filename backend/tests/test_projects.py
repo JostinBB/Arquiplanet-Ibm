@@ -1,0 +1,71 @@
+from datetime import date
+
+
+def create_project(client, *, code: str = "PRJ-001") -> dict:
+    response = client.post(
+        "/api/v1/projects",
+        json={
+            "code": code,
+            "name": "Casa Bellavista",
+            "description": "Vivienda unifamiliar",
+            "country": "Ecuador",
+            "province": "Azuay",
+            "canton": "Cuenca",
+            "parish": "Sayausí",
+            "currency": "USD",
+            "base_date": date(2026, 7, 31).isoformat(),
+            "default_indirect_rate": "0.120000",
+            "default_tax_rate": "0.130000",
+        },
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_create_list_update_and_archive_project(client):
+    project = create_project(client)
+    assert project["code"] == "PRJ-001"
+    assert project["default_tax_rate"] == "0.130000"
+
+    listed = client.get("/api/v1/projects").json()
+    assert [item["id"] for item in listed] == [project["id"]]
+
+    updated = client.patch(
+        f"/api/v1/projects/{project['id']}",
+        json={"name": "Casa Bellavista Actualizada"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["name"] == "Casa Bellavista Actualizada"
+
+    archived = client.post(f"/api/v1/projects/{project['id']}/archive")
+    assert archived.status_code == 200
+    assert archived.json()["archived_at"] is not None
+    assert client.get("/api/v1/projects").json() == []
+    assert client.get("/api/v1/projects", params={"include_archived": True}).json()[0]["id"] == project["id"]
+
+
+def test_duplicate_project_code_returns_conflict(client):
+    create_project(client)
+    response = client.post(
+        "/api/v1/projects",
+        json={
+            "code": "PRJ-001",
+            "name": "Otro proyecto",
+            "base_date": "2026-07-31",
+        },
+    )
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "PROJECT_CODE_EXISTS"
+
+
+def test_project_mutations_are_audited(client):
+    project = create_project(client)
+    client.patch(f"/api/v1/projects/{project['id']}", json={"name": "Nombre nuevo"})
+
+    events = client.get(
+        "/api/v1/audit",
+        params={"entity_type": "project", "entity_id": project["id"]},
+    ).json()
+    assert {event["action"] for event in events} == {"create", "update"}
+    assert all(event["actor"] == "local-admin" for event in events)

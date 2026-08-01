@@ -1,0 +1,153 @@
+from datetime import datetime, timezone
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from app.core.audit import write_audit_event
+from app.core.errors import DomainError
+from app.projects import repository as project_repository
+from app.resources import repository
+from app.resources.models import Resource, ResourcePrice
+from app.resources.schemas import (
+    ResourceCreate,
+    ResourcePriceCreate,
+    ResourcePriceRead,
+    ResourceRead,
+    ResourceUpdate,
+)
+
+
+def _resource_snapshot(resource: Resource) -> dict:
+    return ResourceRead.model_validate(resource).model_dump(mode="json")
+
+
+def require_resource(session: Session, resource_id: UUID, *, include_archived: bool = False) -> Resource:
+    resource = repository.get_resource(session, resource_id, include_archived=include_archived)
+    if not resource:
+        raise DomainError("RESOURCE_NOT_FOUND", "Recurso no encontrado.", status_code=404)
+    return resource
+
+
+def create_resource(session: Session, data: ResourceCreate, correlation_id: UUID) -> Resource:
+    if repository.get_resource_by_code(session, data.code):
+        raise DomainError(
+            "RESOURCE_CODE_EXISTS",
+            "Ya existe un recurso con ese código.",
+            status_code=409,
+            field="code",
+        )
+    if not project_repository.get_unit(session, data.unit_id):
+        raise DomainError("UNIT_NOT_FOUND", "Unidad no encontrada.", status_code=404, field="unit_id")
+    resource = Resource(**data.model_dump())
+    session.add(resource)
+    session.flush()
+    write_audit_event(
+        session,
+        entity_type="resource",
+        entity_id=resource.id,
+        action="create",
+        before=None,
+        after=_resource_snapshot(resource),
+        correlation_id=correlation_id,
+    )
+    session.commit()
+    return resource
+
+
+def update_resource(
+    session: Session,
+    resource_id: UUID,
+    data: ResourceUpdate,
+    correlation_id: UUID,
+) -> Resource:
+    resource = require_resource(session, resource_id)
+    before = _resource_snapshot(resource)
+    updates = data.model_dump(exclude_unset=True)
+    if code := updates.get("code"):
+        existing = repository.get_resource_by_code(session, code)
+        if existing and existing.id != resource.id:
+            raise DomainError(
+                "RESOURCE_CODE_EXISTS",
+                "Ya existe un recurso con ese código.",
+                status_code=409,
+                field="code",
+            )
+    if unit_id := updates.get("unit_id"):
+        if not project_repository.get_unit(session, unit_id):
+            raise DomainError("UNIT_NOT_FOUND", "Unidad no encontrada.", status_code=404)
+    for field, value in updates.items():
+        setattr(resource, field, value)
+    session.flush()
+    write_audit_event(
+        session,
+        entity_type="resource",
+        entity_id=resource.id,
+        action="update",
+        before=before,
+        after=_resource_snapshot(resource),
+        correlation_id=correlation_id,
+    )
+    session.commit()
+    return resource
+
+
+def archive_resource(session: Session, resource_id: UUID, correlation_id: UUID) -> Resource:
+    resource = require_resource(session, resource_id)
+    before = _resource_snapshot(resource)
+    resource.archived_at = datetime.now(timezone.utc)
+    session.flush()
+    write_audit_event(
+        session,
+        entity_type="resource",
+        entity_id=resource.id,
+        action="archive",
+        before=before,
+        after=_resource_snapshot(resource),
+        correlation_id=correlation_id,
+    )
+    session.commit()
+    return resource
+
+
+def add_price(
+    session: Session,
+    resource_id: UUID,
+    data: ResourcePriceCreate,
+    correlation_id: UUID,
+) -> ResourcePrice:
+    require_resource(session, resource_id)
+    price = ResourcePrice(resource_id=resource_id, **data.model_dump())
+    session.add(price)
+    session.flush()
+    write_audit_event(
+        session,
+        entity_type="resource_price",
+        entity_id=price.id,
+        action="create",
+        before=None,
+        after=ResourcePriceRead.model_validate(price).model_dump(mode="json"),
+        correlation_id=correlation_id,
+    )
+    session.commit()
+    return price
+
+
+def suggest_prices(session: Session, resource_id: UUID, project_id: UUID) -> list[ResourcePrice]:
+    require_resource(session, resource_id)
+    project = project_repository.get_project(session, project_id)
+    if not project:
+        raise DomainError("PROJECT_NOT_FOUND", "Proyecto no encontrado.", status_code=404)
+    prices = repository.valid_prices(session, resource_id, project.base_date)
+
+    def rank(price: ResourcePrice) -> tuple[int, int]:
+        if price.canton and price.canton.casefold() == project.canton.casefold():
+            location = 0
+        elif price.province and price.province.casefold() == project.province.casefold():
+            location = 1
+        elif price.country.casefold() == project.country.casefold():
+            location = 2
+        else:
+            location = 3
+        return location, -price.captured_at.toordinal()
+
+    return sorted(prices, key=rank)

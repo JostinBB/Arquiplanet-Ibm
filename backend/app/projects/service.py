@@ -1,0 +1,116 @@
+from datetime import datetime, timezone
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from app.core.audit import write_audit_event
+from app.core.errors import DomainError
+from app.projects import repository
+from app.projects.models import Project, Unit
+from app.projects.schemas import ProjectCreate, ProjectRead, ProjectUpdate, UnitCreate, UnitRead
+
+
+def _project_snapshot(project: Project) -> dict:
+    return ProjectRead.model_validate(project).model_dump(mode="json")
+
+
+def create_project(session: Session, data: ProjectCreate, correlation_id: UUID) -> Project:
+    if repository.get_project_by_code(session, data.code):
+        raise DomainError(
+            "PROJECT_CODE_EXISTS",
+            "Ya existe un proyecto con ese código.",
+            status_code=409,
+            field="code",
+        )
+    project = Project(**data.model_dump())
+    session.add(project)
+    session.flush()
+    write_audit_event(
+        session,
+        entity_type="project",
+        entity_id=project.id,
+        action="create",
+        before=None,
+        after=_project_snapshot(project),
+        correlation_id=correlation_id,
+    )
+    session.commit()
+    return project
+
+
+def require_project(session: Session, project_id: UUID, *, include_archived: bool = False) -> Project:
+    project = repository.get_project(session, project_id, include_archived=include_archived)
+    if not project:
+        raise DomainError("PROJECT_NOT_FOUND", "Proyecto no encontrado.", status_code=404)
+    return project
+
+
+def update_project(
+    session: Session,
+    project_id: UUID,
+    data: ProjectUpdate,
+    correlation_id: UUID,
+) -> Project:
+    project = require_project(session, project_id)
+    before = _project_snapshot(project)
+    updates = data.model_dump(exclude_unset=True)
+    if code := updates.get("code"):
+        existing = repository.get_project_by_code(session, code)
+        if existing and existing.id != project.id:
+            raise DomainError(
+                "PROJECT_CODE_EXISTS",
+                "Ya existe un proyecto con ese código.",
+                status_code=409,
+                field="code",
+            )
+    for field, value in updates.items():
+        setattr(project, field, value)
+    session.flush()
+    write_audit_event(
+        session,
+        entity_type="project",
+        entity_id=project.id,
+        action="update",
+        before=before,
+        after=_project_snapshot(project),
+        correlation_id=correlation_id,
+    )
+    session.commit()
+    return project
+
+
+def archive_project(session: Session, project_id: UUID, correlation_id: UUID) -> Project:
+    project = require_project(session, project_id)
+    before = _project_snapshot(project)
+    project.archived_at = datetime.now(timezone.utc)
+    session.flush()
+    write_audit_event(
+        session,
+        entity_type="project",
+        entity_id=project.id,
+        action="archive",
+        before=before,
+        after=_project_snapshot(project),
+        correlation_id=correlation_id,
+    )
+    session.commit()
+    return project
+
+
+def create_unit(session: Session, data: UnitCreate, correlation_id: UUID) -> Unit:
+    if repository.get_unit_by_code(session, data.code):
+        raise DomainError("UNIT_CODE_EXISTS", "Ya existe esa unidad.", status_code=409, field="code")
+    unit = Unit(**data.model_dump())
+    session.add(unit)
+    session.flush()
+    write_audit_event(
+        session,
+        entity_type="unit",
+        entity_id=unit.id,
+        action="create",
+        before=None,
+        after=UnitRead.model_validate(unit).model_dump(mode="json"),
+        correlation_id=correlation_id,
+    )
+    session.commit()
+    return unit

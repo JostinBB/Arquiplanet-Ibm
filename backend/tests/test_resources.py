@@ -1,0 +1,115 @@
+from tests.test_projects import create_project
+
+
+def create_unit(client, *, code: str = "saco") -> dict:
+    response = client.post(
+        "/api/v1/units",
+        json={
+            "code": code,
+            "name": "Saco de 50 kg",
+            "symbol": "saco",
+            "dimension": "count",
+            "display_precision": 3,
+        },
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def create_resource(client, unit_id: str) -> dict:
+    response = client.post(
+        "/api/v1/resources",
+        json={
+            "code": "MAT-001",
+            "name": "Cemento Portland",
+            "category": "material",
+            "unit_id": unit_id,
+            "description": "Saco de cemento de uso general",
+        },
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def add_price(client, resource_id: str, **overrides) -> dict:
+    payload = {
+        "amount_cents": 870,
+        "source": "Proveedor demo",
+        "supplier": "Ferretería Cuenca",
+        "country": "Ecuador",
+        "province": "Azuay",
+        "canton": None,
+        "captured_at": "2026-07-15",
+        "valid_from": "2026-07-01",
+        "valid_to": None,
+        "tax_included": False,
+        "tax_rate": "0.050000",
+    }
+    payload.update(overrides)
+    response = client.post(f"/api/v1/resources/{resource_id}/prices", json=payload)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_resource_price_suggestion_prioritizes_canton(client):
+    project = create_project(client)
+    unit = create_unit(client)
+    resource = create_resource(client, unit["id"])
+    province_price = add_price(client, resource["id"])
+    canton_price = add_price(
+        client,
+        resource["id"],
+        amount_cents=895,
+        canton="Cuenca",
+        captured_at="2026-07-10",
+    )
+
+    response = client.get(
+        f"/api/v1/resources/{resource['id']}/prices/suggestions",
+        params={"project_id": project["id"]},
+    )
+
+    assert response.status_code == 200
+    suggestions = response.json()
+    assert suggestions[0]["id"] == canton_price["id"]
+    assert suggestions[1]["id"] == province_price["id"]
+
+
+def test_resource_archive_preserves_record_and_audit(client):
+    unit = create_unit(client)
+    resource = create_resource(client, unit["id"])
+
+    archived = client.post(f"/api/v1/resources/{resource['id']}/archive")
+    assert archived.status_code == 200
+    assert archived.json()["archived_at"] is not None
+    assert client.get(f"/api/v1/resources/{resource['id']}").status_code == 404
+    assert client.get(
+        f"/api/v1/resources/{resource['id']}",
+        params={"include_archived": True},
+    ).status_code == 200
+
+    events = client.get(
+        "/api/v1/audit",
+        params={"entity_type": "resource", "entity_id": resource["id"]},
+    ).json()
+    assert {event["action"] for event in events} == {"create", "archive"}
+
+
+def test_negative_price_is_rejected(client):
+    unit = create_unit(client)
+    resource = create_resource(client, unit["id"])
+
+    response = client.post(
+        f"/api/v1/resources/{resource['id']}/prices",
+        json={
+            "amount_cents": -1,
+            "source": "Inválido",
+            "country": "Ecuador",
+            "captured_at": "2026-07-31",
+            "valid_from": "2026-07-31",
+            "tax_included": False,
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
