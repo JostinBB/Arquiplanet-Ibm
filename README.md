@@ -300,15 +300,13 @@ classDiagram
     BudgetSection "1" *-- "0..*" BudgetItem
     BudgetSection "0..1" <-- "0..*" BudgetSection : parent
     ApuVersion "1" <-- "0..*" BudgetItem : published version
-    costs_calculator ..> ApuVersion : recalculates
-    costs_calculator ..> Budget : recalculates
     imports_reference_budget ..> Budget : creates/reuses
     apus_export ..> ApuVersion : reads
     budgets_export ..> Budget : reads
     core_audit ..> AuditEvent : creates
 ```
 
-Los estereotipos `<<module>>` representan módulos Python reales, no clases de servicio: `costs.calculator` expone `effective_coefficient()`, `component_total()`, `percentage_total()` e `item_total()`; `imports.reference_budget` expone `parse_reference_budget()` e `import_reference_budget()`; `apus.export` construye libros con `build_selected_apu_workbook()`; `budgets.export` usa `build_budget_workbook()`; y `core.audit.write_audit_event()` crea entidades `AuditEvent`.
+Los estereotipos `<<module>>` representan módulos Python reales, no clases de servicio: `costs.calculator` expone funciones puras sobre `int` y `Decimal` (`effective_coefficient()`, `component_total()`, `percentage_total()` e `item_total()`) y no importa ni modifica modelos. `apus.service` invoca esas funciones y después actualiza `ApuVersion`/sus componentes; `budgets.service` las invoca y después actualiza `Budget`/sus partidas y ajustes. `imports.reference_budget` expone `parse_reference_budget()` e `import_reference_budget()`; `apus.export` construye libros con `build_selected_apu_workbook()`; `budgets.export` usa `build_budget_workbook()`; y `core.audit.write_audit_event()` crea entidades `AuditEvent`.
 
 ## Casos de uso
 

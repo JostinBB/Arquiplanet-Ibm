@@ -60,6 +60,8 @@ budgets.export.build_budget_workbook()
 core.audit.write_audit_event()
 ```
 
+Do not draw dependencies from `costs.calculator` to `ApuVersion` or `Budget`: the calculator is pure `int`/`Decimal` code and imports no models. Explain that `apus.service` and `budgets.service` call the pure functions and then update their respective models.
+
 - [ ] **Step 4: Add the use-case diagram**
 
 Use a `flowchart LR` with actor `Arquitecto / Usuario local`, three system subgraphs (`Configuración`, `Costos y APUs`, `Presupuesto y salida`), and use cases for project, units, resources, price history, APU lifecycle, selective copy, classifications, budget, summary, reference import, Excel exports, and audit queries.

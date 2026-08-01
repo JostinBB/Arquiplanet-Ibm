@@ -32,7 +32,7 @@ Un `classDiagram` agrupará las clases por responsabilidad:
 - presupuesto, capítulos, partidas y ajustes;
 - cálculo, auditoría, importación y exportación.
 
-Las clases de dominio mostrarán sus propiedades esenciales. Cálculo, importación, exportación y auditoría se representarán como módulos Python reales con estereotipo `<<module>>`: `costs.calculator`, `imports.reference_budget`, `apus.export`, `budgets.export` y `core.audit`. Sus funciones serán las que existen en runtime; no se inventarán clases contenedoras para funciones de módulo. El diagrama distinguirá composición de datos y dependencias de módulos, incluido `core.audit` hacia `AuditEvent`.
+Las clases de dominio mostrarán sus propiedades esenciales. Cálculo, importación, exportación y auditoría se representarán como módulos Python reales con estereotipo `<<module>>`: `costs.calculator`, `imports.reference_budget`, `apus.export`, `budgets.export` y `core.audit`. Sus funciones serán las que existen en runtime; no se inventarán clases contenedoras para funciones de módulo. El diagrama distinguirá composición de datos y dependencias de módulos, incluido `core.audit` hacia `AuditEvent`. `costs.calculator` es puro y no depende de modelos: `apus.service` y `budgets.service` llaman sus funciones y luego actualizan `ApuVersion` o `Budget`, respectivamente.
 
 ### 3. Casos de uso
 
