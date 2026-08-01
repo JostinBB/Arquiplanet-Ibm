@@ -4,22 +4,50 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.core.catalogs import WORK_CLASSIFICATIONS
+
 
 class OrmSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
 class ApuCreate(BaseModel):
-    code: str = Field(min_length=1, max_length=50)
+    code: str | None = Field(default=None, min_length=1, max_length=50)
     name: str = Field(min_length=1, max_length=255)
     description: str | None = None
     output_unit_id: UUID
     base_date: date
+    scope: str = "general"
+    project_id: UUID | None = None
+    classification: str = Field(min_length=1, max_length=50)
 
     @field_validator("code")
     @classmethod
-    def uppercase_code(cls, value: str) -> str:
-        return value.strip().upper()
+    def uppercase_code(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip().upper()
+        if not normalized:
+            raise ValueError("El código no puede estar vacío.")
+        return normalized
+
+    @field_validator("classification")
+    @classmethod
+    def official_classification(cls, value: str) -> str:
+        normalized = value.strip().casefold()
+        if normalized not in WORK_CLASSIFICATIONS:
+            raise ValueError("La clasificaci\u00f3n no pertenece al cat\u00e1logo oficial.")
+        return normalized
+
+    @model_validator(mode="after")
+    def validate_scope(self):
+        if self.scope not in {"general", "project"}:
+            raise ValueError("El alcance debe ser general o project.")
+        if self.scope == "general" and self.project_id is not None:
+            raise ValueError("Un APU general no puede pertenecer a un proyecto.")
+        if self.scope == "project" and self.project_id is None:
+            raise ValueError("Un APU de proyecto requiere project_id.")
+        return self
 
 
 class ApuComponentCreate(BaseModel):
@@ -79,6 +107,10 @@ class ApuRead(OrmSchema):
     name: str
     description: str | None
     output_unit_id: UUID
+    scope: str
+    project_id: UUID | None
+    source_apu_id: UUID | None
+    classification: str | None
     status: str
     archived_at: datetime | None
 
@@ -103,3 +135,15 @@ class PublishRequest(VersionMutation):
 
 class DuplicateRequest(BaseModel):
     reason: str | None = None
+
+
+class ApuCopyRequest(BaseModel):
+    source_apu_ids: list[UUID] = Field(min_length=1)
+    target_project_id: UUID
+
+    @field_validator("source_apu_ids")
+    @classmethod
+    def unique_sources(cls, value: list[UUID]) -> list[UUID]:
+        if len(set(value)) != len(value):
+            raise ValueError("Cada APU de origen debe seleccionarse una sola vez.")
+        return value

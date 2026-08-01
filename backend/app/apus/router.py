@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.apus import repository, service
 from app.apus.schemas import (
     ApuComponentCreate,
+    ApuCopyRequest,
     ApuCreate,
     ApuDetail,
     ApuRead,
@@ -29,8 +30,29 @@ def create_apu(data: ApuCreate, request: Request, session: SessionDependency):
 
 
 @router.get("", response_model=list[ApuRead])
-def list_apus(session: SessionDependency, include_archived: bool = False):
-    return repository.list_apus(session, include_archived=include_archived)
+def list_apus(
+    session: SessionDependency,
+    include_archived: bool = False,
+    scope: str | None = None,
+    project_id: UUID | None = None,
+    classification: str | None = None,
+    status: str | None = None,
+    q: str | None = None,
+):
+    return repository.list_apus(
+        session,
+        include_archived=include_archived,
+        scope=scope,
+        project_id=project_id,
+        classification=classification,
+        status=status,
+        query=q,
+    )
+
+
+@router.post("/copy-to-project", response_model=list[ApuDetail], status_code=status.HTTP_201_CREATED)
+def copy_to_project(data: ApuCopyRequest, request: Request, session: SessionDependency):
+    return service.copy_to_project(session, data, request.state.correlation_id)
 
 
 @router.get("/{apu_id}", response_model=ApuDetail)

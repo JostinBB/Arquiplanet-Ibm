@@ -1,0 +1,177 @@
+from tests.test_projects import create_project
+from tests.test_resources import add_price, create_resource, create_unit
+
+
+def create_published_apu(client, *, classification: str = "preliminares", name: str | None = None) -> dict:
+    resource_unit = create_unit(client, code=f"resource-{classification}")
+    output_unit = create_unit(client, code=f"output-{classification}")
+    resource_response = client.post(
+        "/api/v1/resources",
+        json={
+            "name": f"Recurso {classification}",
+            "category": "material",
+            "unit_id": resource_unit["id"],
+        },
+    )
+    assert resource_response.status_code == 201, resource_response.text
+    resource = resource_response.json()
+    price = add_price(client, resource["id"], amount_cents=870)
+    apu = client.post(
+        "/api/v1/apus",
+        json={
+            "name": name or f"APU {classification}",
+            "output_unit_id": output_unit["id"],
+            "base_date": "2026-07-31",
+            "classification": classification,
+        },
+    )
+    assert apu.status_code == 201, apu.text
+    created = apu.json()
+    version = created["versions"][0]
+    component = client.post(
+        f"/api/v1/apus/{created['id']}/versions/{version['id']}/components",
+        json={
+            "resource_id": resource["id"],
+            "resource_price_id": price["id"],
+            "input_quantity": "7.200000",
+            "waste_rate": "0.050000",
+            "row_version": version["row_version"],
+        },
+    )
+    assert component.status_code == 201, component.text
+    version = component.json()["versions"][0]
+    published = client.post(
+        f"/api/v1/apus/{created['id']}/versions/{version['id']}/publish",
+        json={"row_version": version["row_version"]},
+    )
+    assert published.status_code == 200, published.text
+    return client.get(f"/api/v1/apus/{created['id']}").json()
+
+
+def copy_apu(client, source: dict, project: dict) -> dict:
+    response = client.post(
+        "/api/v1/apus/copy-to-project",
+        json={"source_apu_ids": [source["id"]], "target_project_id": project["id"]},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()[0]
+
+
+def test_copy_only_selected_published_apus(client):
+    project = create_project(client)
+    first = create_published_apu(client, classification="preliminares")
+    second = create_published_apu(client, classification="acabados")
+
+    response = client.post(
+        "/api/v1/apus/copy-to-project",
+        json={"source_apu_ids": [first["id"]], "target_project_id": project["id"]},
+    )
+
+    assert response.status_code == 201, response.text
+    copies = response.json()
+    assert len(copies) == 1
+    assert copies[0]["source_apu_id"] == first["id"]
+    assert copies[0]["name"] != second["name"]
+    assert copies[0]["scope"] == "project"
+    assert copies[0]["project_id"] == project["id"]
+    assert copies[0]["versions"][0]["status"] == "draft"
+
+
+def test_copy_is_independent_from_source(client):
+    project = create_project(client)
+    source = create_published_apu(client)
+    copy = copy_apu(client, source, project)
+    source_version = source["versions"][0]
+    duplicate = client.post(
+        f"/api/v1/apus/{source['id']}/versions/{source_version['id']}/duplicate",
+        json={"reason": "Nueva version"},
+    )
+    assert duplicate.status_code == 201, duplicate.text
+    draft = duplicate.json()
+    changed = client.patch(
+        f"/api/v1/apus/{source['id']}/versions/{draft['id']}",
+        json={"other_indirect_cents": 100, "row_version": draft["row_version"]},
+    )
+    assert changed.status_code == 200, changed.text
+
+    assert client.get(f"/api/v1/apus/{copy['id']}").json()["versions"][0][
+        "unit_price_cents"
+    ] == copy["versions"][0]["unit_price_cents"]
+
+
+def test_copy_audits_each_snapshot_with_the_request_correlation_id(client):
+    project = create_project(client)
+    source = create_published_apu(client)
+    correlation_id = "e724e10b-4c04-4e9d-b3d9-22eb0f054179"
+
+    copied = client.post(
+        "/api/v1/apus/copy-to-project",
+        json={"source_apu_ids": [source["id"]], "target_project_id": project["id"]},
+        headers={"x-correlation-id": correlation_id},
+    )
+
+    assert copied.status_code == 201, copied.text
+    events = client.get("/api/v1/audit", params={"action": "copy"}).json()
+    assert {event["entity_type"] for event in events} == {"apu", "apu_version", "apu_component"}
+    assert {event["correlation_id"] for event in events} == {correlation_id}
+
+
+def test_copy_validates_every_source_before_creating_any_project_apus(client):
+    project = create_project(client)
+    published = create_published_apu(client)
+    unit = create_unit(client, code="draft-output")
+    draft = client.post(
+        "/api/v1/apus",
+        json={
+            "name": "APU sin publicar",
+            "output_unit_id": unit["id"],
+            "base_date": "2026-07-31",
+            "classification": "acabados",
+        },
+    ).json()
+
+    response = client.post(
+        "/api/v1/apus/copy-to-project",
+        json={"source_apu_ids": [published["id"], draft["id"]], "target_project_id": project["id"]},
+    )
+
+    assert response.status_code == 409
+    assert client.get(
+        "/api/v1/apus", params={"scope": "project", "project_id": project["id"]}
+    ).json() == []
+
+
+def test_list_apus_filters_library_and_project_scope(client):
+    project = create_project(client)
+    general = create_published_apu(client, name="Hormigón de biblioteca")
+    project_copy = copy_apu(client, general, project)
+
+    library = client.get(
+        "/api/v1/apus",
+        params={"scope": "general", "classification": "preliminares", "status": "published", "q": "biblioteca"},
+    )
+    project_apus = client.get(
+        "/api/v1/apus",
+        params={"scope": "project", "project_id": project["id"], "status": "draft"},
+    )
+
+    assert [apu["id"] for apu in library.json()] == [general["id"]]
+    assert [apu["id"] for apu in project_apus.json()] == [project_copy["id"]]
+
+
+def test_create_rejects_a_whitespace_only_explicit_code(client):
+    unit = create_unit(client, code="blank-code-output")
+
+    response = client.post(
+        "/api/v1/apus",
+        json={
+            "code": "   ",
+            "name": "APU inv\u00e1lido",
+            "output_unit_id": unit["id"],
+            "base_date": "2026-07-31",
+            "classification": "preliminares",
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["field"] == "code"

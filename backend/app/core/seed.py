@@ -111,6 +111,7 @@ def seed_demo(session: Session) -> dict[str, str]:
                 description="Hormigón preparado en obra",
                 output_unit_id=cubic_meter.id,
                 base_date=date(2026, 7, 31),
+                classification="cimentacion",
             ),
             correlation_id,
         )

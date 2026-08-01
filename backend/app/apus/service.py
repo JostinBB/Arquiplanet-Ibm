@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.apus import repository
 from app.apus.models import Apu, ApuComponent, ApuVersion
 from app.apus.schemas import (
+    ApuCopyRequest,
     ApuComponentCreate,
     ApuComponentRead,
     ApuCreate,
@@ -16,6 +17,8 @@ from app.apus.schemas import (
     VersionUpdate,
 )
 from app.core.audit import write_audit_event
+from app.core.catalogs import WORK_CLASSIFICATIONS
+from app.core.codes import next_code, reconcile_code
 from app.core.errors import DomainError
 from app.costs.calculator import component_total, effective_coefficient, percentage_total
 from app.projects import repository as project_repository
@@ -91,15 +94,29 @@ def recalculate_version(version: ApuVersion) -> int:
 
 
 def create_apu(session: Session, data: ApuCreate, correlation_id: UUID) -> Apu:
-    if repository.get_apu_by_code(session, data.code):
+    prefix = WORK_CLASSIFICATIONS[data.classification][1]
+    namespace = f"apu:{data.classification}"
+    if data.code and repository.get_apu_by_code(session, data.code):
         raise DomainError("APU_CODE_EXISTS", "Ya existe un APU con ese código.", status_code=409, field="code")
     if not project_repository.get_unit(session, data.output_unit_id):
         raise DomainError("UNIT_NOT_FOUND", "Unidad no encontrada.", status_code=404, field="output_unit_id")
+    if data.scope == "project" and not project_repository.get_project(session, data.project_id):
+        raise DomainError("PROJECT_NOT_FOUND", "Proyecto no encontrado.", status_code=404, field="project_id")
+    if data.code:
+        code = data.code
+        reconcile_code(session, namespace, prefix, code)
+    else:
+        code = next_code(session, namespace, prefix)
+        while repository.get_apu_by_code(session, code):
+            code = next_code(session, namespace, prefix)
     apu = Apu(
-        code=data.code,
+        code=code,
         name=data.name,
         description=data.description,
         output_unit_id=data.output_unit_id,
+        scope=data.scope,
+        project_id=data.project_id,
+        classification=data.classification,
     )
     version = ApuVersion(
         apu=apu,
@@ -129,6 +146,117 @@ def create_apu(session: Session, data: ApuCreate, correlation_id: UUID) -> Apu:
     )
     session.commit()
     return apu
+
+
+def copy_to_project(
+    session: Session,
+    data: ApuCopyRequest,
+    correlation_id: UUID,
+) -> list[Apu]:
+    if not project_repository.get_project(session, data.target_project_id):
+        raise DomainError("PROJECT_NOT_FOUND", "Proyecto no encontrado.", status_code=404, field="target_project_id")
+
+    sources: list[tuple[Apu, ApuVersion]] = []
+    for source_apu_id in data.source_apu_ids:
+        source = repository.get_apu(session, source_apu_id)
+        if not source:
+            raise DomainError("APU_NOT_FOUND", "APU no encontrado.", status_code=404, field="source_apu_ids")
+        version = repository.latest_published_version(session, source.id)
+        if not version:
+            raise DomainError(
+                "APU_COPY_BLOCKED",
+                "Solo se pueden copiar APUs con una versi\u00f3n publicada.",
+                status_code=409,
+                field="source_apu_ids",
+            )
+        if source.classification is None:
+            raise DomainError(
+                "APU_CLASSIFICATION_REQUIRED",
+                "El APU de origen requiere una clasificaci\u00f3n oficial.",
+                status_code=422,
+                field="source_apu_ids",
+            )
+        sources.append((source, version))
+
+    copies: list[Apu] = []
+    for source, source_version in sources:
+        prefix = WORK_CLASSIFICATIONS[source.classification][1]
+        code = next_code(session, f"apu:{source.classification}", prefix)
+        while repository.get_apu_by_code(session, code):
+            code = next_code(session, f"apu:{source.classification}", prefix)
+        copy = Apu(
+            code=code,
+            name=source.name,
+            description=source.description,
+            output_unit_id=source.output_unit_id,
+            scope="project",
+            project_id=data.target_project_id,
+            source_apu_id=source.id,
+            classification=source.classification,
+            status="draft",
+        )
+        version = ApuVersion(
+            apu=copy,
+            version_number=1,
+            status="draft",
+            base_date=source_version.base_date,
+            direct_cost_cents=source_version.direct_cost_cents,
+            indirect_rate=source_version.indirect_rate,
+            other_indirect_cents=source_version.other_indirect_cents,
+            unit_price_cents=source_version.unit_price_cents,
+            notes=source_version.notes,
+        )
+        session.add_all([copy, version])
+        session.flush()
+        copied_components: list[ApuComponent] = []
+        for original in source_version.components:
+            component = ApuComponent(
+                apu_version_id=version.id,
+                resource_id=original.resource_id,
+                resource_price_id=original.resource_price_id,
+                input_quantity=original.input_quantity,
+                consumption_coefficient=original.consumption_coefficient,
+                waste_rate=original.waste_rate,
+                performance=original.performance,
+                sort_order=original.sort_order,
+                unit_price_cents=original.unit_price_cents,
+                subtotal_cents=original.subtotal_cents,
+            )
+            session.add(component)
+            copied_components.append(component)
+        session.flush()
+        session.refresh(version)
+        write_audit_event(
+            session,
+            entity_type="apu",
+            entity_id=copy.id,
+            action="copy",
+            before=None,
+            after=ApuDetail.model_validate(copy).model_dump(mode="json"),
+            correlation_id=correlation_id,
+        )
+        write_audit_event(
+            session,
+            entity_type="apu_version",
+            entity_id=version.id,
+            action="copy",
+            before=None,
+            after=_version_snapshot(version),
+            correlation_id=correlation_id,
+        )
+        for component in copied_components:
+            write_audit_event(
+                session,
+                entity_type="apu_component",
+                entity_id=component.id,
+                action="copy",
+                before=None,
+                after=_component_snapshot(component),
+                correlation_id=correlation_id,
+            )
+        copies.append(copy)
+    session.commit()
+    return copies
 
 
 def add_component(

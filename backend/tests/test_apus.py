@@ -16,6 +16,7 @@ def create_apu_with_component(client) -> tuple[dict, dict, dict]:
             "description": "Hormigón preparado en obra",
             "output_unit_id": output_unit["id"],
             "base_date": "2026-07-31",
+            "classification": "cimentacion",
         },
     )
     assert response.status_code == 201, response.text
@@ -50,6 +51,7 @@ def create_draft_with_component(client, *, amount_cents: int, quantity: str) -> 
             "name": "APU con precio completo",
             "output_unit_id": output_unit["id"],
             "base_date": "2026-07-31",
+            "classification": "cimentacion",
         },
     ).json()
     version = apu["versions"][0]
@@ -171,6 +173,7 @@ def test_publish_requires_components(client):
             "name": "APU sin componentes",
             "output_unit_id": unit["id"],
             "base_date": "2026-07-31",
+            "classification": "cimentacion",
         },
     ).json()
     version = apu["versions"][0]
@@ -206,7 +209,7 @@ def test_component_rejects_more_than_six_decimal_places(client):
     price = add_price(client, resource["id"])
     apu = client.post(
         "/api/v1/apus",
-        json={"code": "APU-DEC", "name": "Decimal", "output_unit_id": output_unit["id"], "base_date": "2026-07-31"},
+        json={"code": "APU-DEC", "name": "Decimal", "output_unit_id": output_unit["id"], "base_date": "2026-07-31", "classification": "cimentacion"},
     ).json()
     version = apu["versions"][0]
 
@@ -235,6 +238,7 @@ def test_component_rejects_ambiguous_quantity_and_coefficient(client):
             "name": "Ambiguo",
             "output_unit_id": output_unit["id"],
             "base_date": "2026-07-31",
+            "classification": "cimentacion",
         },
     ).json()
     version = apu["versions"][0]
@@ -262,7 +266,7 @@ def test_component_price_must_be_valid_on_apu_base_date(client):
     price = add_price(client, resource["id"], valid_to="2026-07-30")
     apu = client.post(
         "/api/v1/apus",
-        json={"code": "APU-VALID", "name": "Vigencia", "output_unit_id": output_unit["id"], "base_date": "2026-07-31"},
+        json={"code": "APU-VALID", "name": "Vigencia", "output_unit_id": output_unit["id"], "base_date": "2026-07-31", "classification": "cimentacion"},
     ).json()
     version = apu["versions"][0]
 

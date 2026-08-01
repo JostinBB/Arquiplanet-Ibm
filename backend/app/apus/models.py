@@ -26,6 +26,8 @@ class Apu(Base, TimestampMixin, ArchiveMixin):
     description: Mapped[str | None] = mapped_column(Text)
     output_unit_id: Mapped[UUID] = mapped_column(ForeignKey("units.id"))
     scope: Mapped[str] = mapped_column(String(30), default="general")
+    project_id: Mapped[UUID | None] = mapped_column(ForeignKey("projects.id"), index=True)
+    source_apu_id: Mapped[UUID | None] = mapped_column(ForeignKey("apus.id"), index=True)
     classification: Mapped[str | None] = mapped_column(String(50))
     status: Mapped[str] = mapped_column(String(30), default="draft", index=True)
     versions: Mapped[list["ApuVersion"]] = relationship(

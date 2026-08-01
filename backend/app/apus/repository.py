@@ -17,11 +17,30 @@ def get_apu_by_code(session: Session, code: str) -> Apu | None:
     return session.scalar(select(Apu).where(Apu.code == code))
 
 
-def list_apus(session: Session, *, include_archived: bool = False) -> list[Apu]:
+def list_apus(
+    session: Session,
+    *,
+    include_archived: bool = False,
+    scope: str | None = None,
+    project_id: UUID | None = None,
+    classification: str | None = None,
+    status: str | None = None,
+    query: str | None = None,
+) -> list[Apu]:
     statement = select(Apu)
     if not include_archived:
         statement = statement.where(Apu.archived_at.is_(None))
-    return list(session.scalars(statement.order_by(Apu.name)).all())
+    if scope:
+        statement = statement.where(Apu.scope == scope)
+    if project_id:
+        statement = statement.where(Apu.project_id == project_id)
+    if classification:
+        statement = statement.where(Apu.classification == classification)
+    if status:
+        statement = statement.where(Apu.status == status)
+    if query and query.strip():
+        statement = statement.where(Apu.name.ilike(f"%{query.strip()}%"))
+    return list(session.scalars(statement.order_by(Apu.classification, Apu.name)).all())
 
 
 def get_version(
@@ -45,3 +64,11 @@ def next_version_number(session: Session, apu_id: UUID) -> int:
         select(func.max(ApuVersion.version_number)).where(ApuVersion.apu_id == apu_id)
     )
     return (current or 0) + 1
+
+
+def latest_published_version(session: Session, apu_id: UUID) -> ApuVersion | None:
+    return session.scalar(
+        select(ApuVersion)
+        .where(ApuVersion.apu_id == apu_id, ApuVersion.status == "published")
+        .order_by(ApuVersion.version_number.desc())
+    )
