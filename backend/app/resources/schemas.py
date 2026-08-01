@@ -14,7 +14,7 @@ class OrmSchema(BaseModel):
 
 
 class ResourceCreate(BaseModel):
-    code: str = Field(min_length=1, max_length=50)
+    code: str | None = Field(default=None, min_length=1, max_length=50)
     name: str = Field(min_length=1, max_length=255)
     category: RESOURCE_CATEGORIES
     unit_id: UUID
@@ -23,8 +23,8 @@ class ResourceCreate(BaseModel):
 
     @field_validator("code")
     @classmethod
-    def uppercase_code(cls, value: str) -> str:
-        return value.strip().upper()
+    def uppercase_code(cls, value: str | None) -> str | None:
+        return value.strip().upper() if value else value
 
 
 class ResourceUpdate(BaseModel):

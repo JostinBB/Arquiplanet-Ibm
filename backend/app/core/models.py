@@ -18,6 +18,13 @@ class Base(DeclarativeBase):
     pass
 
 
+class CodeCounter(Base):
+    __tablename__ = "code_counters"
+
+    namespace: Mapped[str] = mapped_column(String(80), primary_key=True)
+    next_value: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
 class TimestampMixin:
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(

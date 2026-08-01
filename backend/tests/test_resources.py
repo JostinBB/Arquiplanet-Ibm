@@ -31,6 +31,22 @@ def create_resource(client, unit_id: str) -> dict:
     return response.json()
 
 
+def test_resource_code_is_generated_when_omitted(client):
+    unit = create_unit(client)
+    first = client.post(
+        "/api/v1/resources",
+        json={"name": "Arena", "category": "material", "unit_id": unit["id"]},
+    )
+    second = client.post(
+        "/api/v1/resources",
+        json={"name": "Grava", "category": "material", "unit_id": unit["id"]},
+    )
+
+    assert first.status_code == second.status_code == 201
+    assert first.json()["code"] == "MAT-0001"
+    assert second.json()["code"] == "MAT-0002"
+
+
 def add_price(client, resource_id: str, **overrides) -> dict:
     payload = {
         "amount_cents": 870,

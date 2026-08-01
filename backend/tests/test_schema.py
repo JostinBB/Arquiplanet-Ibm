@@ -1,6 +1,10 @@
+from datetime import date, datetime, timezone
+from decimal import Decimal
+from uuid import uuid4
+
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import BigInteger, Numeric, create_engine, inspect
+from sqlalchemy import BigInteger, Numeric, create_engine, inspect, text
 
 from app.core.models import Base
 
@@ -21,6 +25,14 @@ EXPECTED_TABLES = {
     "external_references",
     "classification_references",
     "quantity_measurements",
+    "code_counters",
+}
+
+EXPECTED_LIBRARY_COLUMNS = {
+    "apus": {"scope", "project_id", "source_apu_id", "classification"},
+    "apu_versions": {"indirect_rate", "other_indirect_cents", "unit_price_cents"},
+    "apu_components": {"input_quantity"},
+    "budget_sections": {"classification"},
 }
 
 
@@ -59,7 +71,7 @@ def test_published_aggregates_have_optimistic_versions():
     assert "row_version" in Base.metadata.tables["budgets"].c
 
 
-def test_initial_migration_creates_and_drops_the_schema(tmp_path):
+def test_library_migration_creates_and_drops_the_schema(tmp_path):
     database_path = tmp_path / "migration.db"
     database_url = f"sqlite:///{database_path.as_posix()}"
     config = Config("alembic.ini")
@@ -67,8 +79,152 @@ def test_initial_migration_creates_and_drops_the_schema(tmp_path):
 
     command.upgrade(config, "head")
     engine = create_engine(database_url)
-    assert EXPECTED_TABLES <= set(inspect(engine).get_table_names())
+    inspector = inspect(engine)
+    assert EXPECTED_TABLES <= set(inspector.get_table_names())
+    for table_name, expected_columns in EXPECTED_LIBRARY_COLUMNS.items():
+        actual_columns = {column["name"] for column in inspector.get_columns(table_name)}
+        assert expected_columns <= actual_columns
 
     command.downgrade(config, "base")
     assert not (EXPECTED_TABLES & set(inspect(engine).get_table_names()))
+    engine.dispose()
+
+
+def test_library_migration_backfills_prices_and_input_quantities(tmp_path):
+    database_path = tmp_path / "backfill.db"
+    database_url = f"sqlite:///{database_path.as_posix()}"
+    config = Config("alembic.ini")
+    config.set_main_option("sqlalchemy.url", database_url)
+    command.upgrade(config, "0001")
+
+    unit_id, apu_id, version_id, budget_id = (str(uuid4()) for _ in range(4))
+    equipment_id, material_id, equipment_price_id, material_price_id = (
+        str(uuid4()) for _ in range(4)
+    )
+    equipment_component_id, material_component_id, section_id = (
+        str(uuid4()) for _ in range(3)
+    )
+    now = datetime.now(timezone.utc).isoformat()
+
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO units (id, code, name, symbol, dimension, display_precision, "
+                "created_at, updated_at) VALUES (:id, 'h', 'Hora', 'h', 'time', 3, :now, :now)"
+            ),
+            {"id": unit_id, "now": now},
+        )
+        for resource_id, price_id, category in [
+            (equipment_id, equipment_price_id, "equipment"),
+            (material_id, material_price_id, "material"),
+        ]:
+            connection.execute(
+                text(
+                    "INSERT INTO resources (id, code, name, category, unit_id, created_at, updated_at) "
+                    "VALUES (:id, :code, :name, :category, :unit_id, :now, :now)"
+                ),
+                {
+                    "id": resource_id,
+                    "code": f"{category}-1",
+                    "name": category,
+                    "category": category,
+                    "unit_id": unit_id,
+                    "now": now,
+                },
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO resource_prices (id, resource_id, amount_cents, source, country, "
+                    "captured_at, valid_from, tax_included, created_at, updated_at) "
+                    "VALUES (:id, :resource_id, 100, 'seed', 'Ecuador', :today, :today, 0, :now, :now)"
+                ),
+                {"id": price_id, "resource_id": resource_id, "today": date.today().isoformat(), "now": now},
+            )
+        connection.execute(
+            text(
+                "INSERT INTO apus (id, code, name, output_unit_id, status, created_at, updated_at) "
+                "VALUES (:id, 'XLS-APU-1', 'Legacy APU', :unit_id, 'published', :now, :now)"
+            ),
+            {"id": apu_id, "unit_id": unit_id, "now": now},
+        )
+        connection.execute(
+            text(
+                "INSERT INTO apu_versions (id, apu_id, version_number, status, base_date, "
+                "direct_cost_cents, created_at, updated_at, row_version) "
+                "VALUES (:id, :apu_id, 1, 'published', :today, 1234, :now, :now, 1)"
+            ),
+            {"id": version_id, "apu_id": apu_id, "today": date.today().isoformat(), "now": now},
+        )
+        for component_id, resource_id, price_id, coefficient, performance, subtotal in [
+            (equipment_component_id, equipment_id, equipment_price_id, "2.000000", "0.500000", 900),
+            (material_component_id, material_id, material_price_id, "3.000000", None, 334),
+        ]:
+            connection.execute(
+                text(
+                    "INSERT INTO apu_components (id, apu_version_id, resource_id, resource_price_id, "
+                    "consumption_coefficient, waste_rate, performance, sort_order, unit_price_cents, "
+                    "subtotal_cents, created_at, updated_at) VALUES "
+                    "(:id, :version_id, :resource_id, :price_id, :coefficient, 0, :performance, 0, "
+                    "100, :subtotal, :now, :now)"
+                ),
+                {
+                    "id": component_id,
+                    "version_id": version_id,
+                    "resource_id": resource_id,
+                    "price_id": price_id,
+                    "coefficient": coefficient,
+                    "performance": performance,
+                    "subtotal": subtotal,
+                    "now": now,
+                },
+            )
+        connection.execute(
+            text(
+                "INSERT INTO budgets (id, project_id, code, name, revision_number, base_date, status, "
+                "direct_total_cents, adjustment_total_cents, total_cents, created_at, updated_at, row_version) "
+                "VALUES (:id, :project_id, 'XLS-BUDGET', 'Legacy budget', 1, :today, 'published', "
+                "0, 0, 0, :now, :now, 1)"
+            ),
+            {"id": budget_id, "project_id": str(uuid4()), "today": date.today().isoformat(), "now": now},
+        )
+        connection.execute(
+            text(
+                "INSERT INTO budget_sections (id, budget_id, code, name, sort_order, created_at, updated_at) "
+                "VALUES (:id, :budget_id, 'XLS-1', 'Legacy section', 1, :now, :now)"
+            ),
+            {"id": section_id, "budget_id": budget_id, "now": now},
+        )
+
+    command.upgrade(config, "head")
+    with engine.connect() as connection:
+        apu = connection.execute(
+            text("SELECT scope, classification FROM apus WHERE id = :id"), {"id": apu_id}
+        ).one()
+        version = connection.execute(
+            text(
+                "SELECT indirect_rate, other_indirect_cents, unit_price_cents "
+                "FROM apu_versions WHERE id = :id"
+            ),
+            {"id": version_id},
+        ).one()
+        components = {
+            row["id"]: row
+            for row in connection.execute(
+                text("SELECT id, input_quantity, subtotal_cents FROM apu_components")
+            ).mappings()
+        }
+        section = connection.execute(
+            text("SELECT classification FROM budget_sections WHERE id = :id"), {"id": section_id}
+        ).one()
+
+    assert apu == ("general", "general")
+    assert Decimal(str(version.indirect_rate)) == Decimal("0")
+    assert version.other_indirect_cents == 0
+    assert version.unit_price_cents == 1234
+    assert Decimal(str(components[equipment_component_id]["input_quantity"])) == Decimal("4")
+    assert Decimal(str(components[material_component_id]["input_quantity"])) == Decimal("3")
+    assert components[equipment_component_id]["subtotal_cents"] == 900
+    assert components[material_component_id]["subtotal_cents"] == 334
+    assert section.classification is None
     engine.dispose()
