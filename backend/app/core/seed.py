@@ -1,7 +1,7 @@
 import os
 from datetime import date
 from decimal import Decimal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -236,7 +236,16 @@ def main() -> None:
     if os.getenv("SEED_DEMO", "false").lower() not in {"1", "true", "yes"}:
         return
     with SessionLocal() as session:
-        seed_demo(session)
+        seeded = seed_demo(session)
+        if workbook_path := os.getenv("REFERENCE_BUDGET_XLSX"):
+            from app.imports.reference_budget import import_reference_budget
+
+            import_reference_budget(
+                session,
+                workbook_path,
+                UUID(seeded["project_id"]),
+                uuid4(),
+            )
 
 
 if __name__ == "__main__":
