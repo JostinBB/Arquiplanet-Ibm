@@ -7,6 +7,7 @@ from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.router import router as core_router
 from app.apus.router import router as apu_router
+from app.budgets.router import router as budget_router
 from app.projects.router import project_router, unit_router
 from app.resources.router import router as resource_router
 
@@ -44,6 +45,7 @@ def create_app() -> FastAPI:
     app.include_router(unit_router, prefix=settings.api_prefix)
     app.include_router(resource_router, prefix=settings.api_prefix)
     app.include_router(apu_router, prefix=settings.api_prefix)
+    app.include_router(budget_router, prefix=settings.api_prefix)
 
     return app
 
