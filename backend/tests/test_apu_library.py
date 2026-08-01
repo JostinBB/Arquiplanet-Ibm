@@ -154,9 +154,11 @@ def test_list_apus_filters_library_and_project_scope(client):
         "/api/v1/apus",
         params={"scope": "project", "project_id": project["id"], "status": "draft"},
     )
+    by_code = client.get("/api/v1/apus", params={"q": general["code"].lower()})
 
     assert [apu["id"] for apu in library.json()] == [general["id"]]
     assert [apu["id"] for apu in project_apus.json()] == [project_copy["id"]]
+    assert [apu["id"] for apu in by_code.json()] == [general["id"]]
 
 
 def test_create_rejects_a_whitespace_only_explicit_code(client):

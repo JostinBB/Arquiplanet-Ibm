@@ -239,3 +239,63 @@ td small { display: block; max-width: 320px; margin-top: 4px; color: var(--muted
   font-size: .78rem;
   letter-spacing: .08em;
 }
+
+.apu-library-toolbar { display: grid; grid-template-columns: auto 1fr; gap: 13px 20px; padding: 17px 19px; background: var(--paper-strong); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.library-context { display: flex; align-self: start; border: 1px solid var(--line); }
+.library-context button { min-height: 38px; padding: 0 13px; color: var(--green-900); background: #f8f7f2; border: 0; border-right: 1px solid var(--line); cursor: pointer; font: 700 10px "Cascadia Mono", monospace; text-transform: uppercase; }
+.library-context button:last-child { border-right: 0; }
+.library-context button.active { color: #fff; background: var(--green-900); }
+.apu-library-toolbar label { display: grid; gap: 5px; color: #485650; font-size: 10px; font-weight: 700; }
+.apu-library-toolbar input, .apu-library-toolbar select { min-width: 0; min-height: 38px; padding: 7px 9px; color: var(--ink); background: #fffdf8; border: 1px solid #bfc9c3; font-size: 11px; }
+.library-filters { display: grid; grid-template-columns: minmax(170px, 1fr) repeat(2, minmax(135px, .55fr)); gap: 10px; }
+.library-selection { grid-column: 1 / -1; display: flex; align-items: end; justify-content: flex-end; gap: 9px; padding-top: 12px; border-top: 1px solid #e0e5e1; }
+.library-selection > span { margin-right: auto; align-self: center; color: var(--copper-dark); font: 700 10px "Cascadia Mono", monospace; text-transform: uppercase; }
+.library-selection label { min-width: 230px; }
+
+.record-list > article { position: relative; display: grid; grid-template-columns: 42px minmax(0, 1fr); min-height: 82px; border-bottom: 1px solid #e0e5e1; }
+.record-list > article::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: transparent; }
+.record-list > article:hover, .record-list > article.active { background: #eef4f0; }
+.record-list > article.active::before { background: var(--copper); }
+.record-check { display: grid; place-items: center; border-right: 1px solid #e0e5e1; }
+.record-check input { width: 17px; height: 17px; accent-color: var(--green-900); }
+.record-list > article > button { padding: 13px 15px; display: grid; grid-template-columns: 1fr auto; gap: 5px 10px; color: var(--ink); background: transparent; border: 0; text-align: left; cursor: pointer; }
+
+.apu-component-groups { display: grid; gap: 0; }
+.component-category { border-bottom: 1px solid var(--line); }
+.component-category > header { min-height: 48px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; color: #fff; background: var(--green-900); }
+.component-category > header h3 { margin: 0; font: 600 15px Bahnschrift, sans-serif; }
+.component-category > header span { color: #aac1b8; font: 9px "Cascadia Mono", monospace; text-transform: uppercase; }
+.component-category .technical-table th { background: #edf1ed; }
+
+.apu-cost-breakdown { display: grid; background: #faf9f4; }
+.category-subtotals { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
+.category-subtotals article { min-width: 0; padding: 15px 18px; display: grid; gap: 5px; border-right: 1px solid var(--line); }
+.category-subtotals article:last-child { border-right: 0; }
+.category-subtotals span { color: var(--muted); font-size: 10px; }
+.category-subtotals strong { color: var(--green-900); font: 700 17px "Cascadia Mono", monospace; }
+.apu-cost-controls { padding: 14px 20px; display: grid; grid-template-columns: repeat(2, minmax(140px, 1fr)) auto; align-items: end; gap: 10px; background: #eef3ef; border-bottom: 1px solid var(--line); }
+.apu-cost-controls label { display: grid; gap: 5px; color: #485650; font-size: 10px; font-weight: 700; }
+.apu-cost-controls input { min-height: 39px; padding: 8px; border: 1px solid #bfc9c3; background: #fffdf8; }
+.apu-cost-controls .feedback { grid-column: 1 / -1; }
+.apu-price-ledger { display: grid; grid-template-columns: repeat(4, 1fr); }
+.apu-price-ledger article { min-width: 0; min-height: 116px; padding: 17px 19px; display: grid; align-content: center; gap: 6px; border-right: 1px solid var(--line); }
+.apu-price-ledger article:last-child { border-right: 0; }
+.apu-price-ledger span { color: var(--muted); font-size: 10px; }
+.apu-price-ledger strong { color: var(--green-900); font: 700 clamp(17px, 1.7vw, 24px) "Cascadia Mono", monospace; }
+.apu-price-ledger .formula { color: var(--muted); font-size: 10px; }
+.apu-price-ledger .grand-total { color: #fff; background: var(--green-900); }
+.apu-price-ledger .grand-total span, .apu-price-ledger .grand-total .formula { color: #acc2ba; }
+.apu-price-ledger .grand-total strong { color: #f3b283; }
+
+@media (max-width: 820px) {
+  .apu-library-toolbar { grid-template-columns: 1fr; }
+  .library-context { overflow-x: auto; }
+  .library-context button { flex: 1 0 max-content; }
+  .library-filters, .apu-cost-controls { grid-template-columns: 1fr; }
+  .library-selection { align-items: stretch; flex-direction: column; }
+  .library-selection > span { margin-right: 0; }
+  .library-selection label { min-width: 0; }
+  .library-selection .button { width: 100%; }
+  .category-subtotals, .apu-price-ledger { grid-template-columns: 1fr 1fr; }
+  .category-subtotals article:nth-child(2), .apu-price-ledger article:nth-child(2) { border-right: 0; }
+}

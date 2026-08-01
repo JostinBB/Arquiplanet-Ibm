@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.apus.models import Apu, ApuVersion
@@ -39,7 +39,8 @@ def list_apus(
     if status:
         statement = statement.where(Apu.status == status)
     if query and query.strip():
-        statement = statement.where(Apu.name.ilike(f"%{query.strip()}%"))
+        term = f"%{query.strip()}%"
+        statement = statement.where(or_(Apu.name.ilike(term), Apu.code.ilike(term)))
     return list(session.scalars(statement.order_by(Apu.classification, Apu.name)).all())
 
 
