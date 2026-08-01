@@ -140,7 +140,7 @@ def test_budget_item_uses_decimal_quantity():
     assert item_total(11832, Decimal("2.750000")) == 32538
 
 def test_percentage_uses_decimal_rate():
-    assert percentage_total(3196527, Decimal("0.130000")) == 415548
+    assert percentage_total(3196527, Decimal("0.130000")) == 415549
 ```
 
 - [ ] **Step 2: Run and confirm failure**
