@@ -1,0 +1,68 @@
+export interface Project {
+  id: string; code: string; name: string; description: string | null; country: string;
+  province: string; canton: string; parish: string | null; address: string | null;
+  currency: string; base_date: string; default_indirect_rate: string; default_tax_rate: string;
+  status: string; archived_at: string | null;
+}
+
+export interface Unit {
+  id: string; code: string; name: string; symbol: string; dimension: string;
+  display_precision: number; archived_at: string | null;
+}
+
+export interface Resource {
+  id: string; code: string; name: string; category: string; unit_id: string;
+  description: string | null; classification_code: string | null; archived_at: string | null;
+}
+
+export interface ResourcePrice {
+  id: string; resource_id: string; amount_cents: number; source: string; supplier: string | null;
+  country: string; province: string | null; canton: string | null; parish: string | null;
+  captured_at: string; valid_from: string; valid_to: string | null; tax_included: boolean;
+  tax_rate: string | null; notes: string | null;
+}
+
+export interface ApuComponent {
+  id: string; resource_id: string; resource_price_id: string; consumption_coefficient: string;
+  waste_rate: string; performance: string | null; sort_order: number; unit_price_cents: number;
+  subtotal_cents: number;
+}
+
+export interface ApuVersion {
+  id: string; apu_id: string; version_number: number; status: string; base_date: string;
+  direct_cost_cents: number; notes: string | null; change_reason: string | null;
+  published_at: string | null; row_version: number; components: ApuComponent[];
+}
+
+export interface Apu {
+  id: string; code: string; name: string; description: string | null; output_unit_id: string;
+  status: string; archived_at: string | null; versions?: ApuVersion[];
+}
+
+export interface BudgetItem {
+  id: string; section_id: string; code: string; description: string; quantity: string;
+  unit_id: string; apu_version_id: string; unit_price_cents: number; subtotal_cents: number; sort_order: number;
+}
+
+export interface BudgetSection {
+  id: string; budget_id: string; parent_id: string | null; code: string; name: string;
+  sort_order: number; items: BudgetItem[];
+}
+
+export interface BudgetAdjustment {
+  id: string; budget_id: string; name: string; kind: string; sort_order: number;
+  rate: string | null; fixed_cents: number | null; base: string; amount_cents: number;
+}
+
+export interface Budget {
+  id: string; project_id: string; code: string; name: string; revision_number: number;
+  previous_budget_id: string | null; base_date: string; status: string; direct_total_cents: number;
+  adjustment_total_cents: number; total_cents: number; published_at: string | null;
+  row_version: number; archived_at: string | null; sections: BudgetSection[]; adjustments: BudgetAdjustment[];
+}
+
+export interface AuditEvent {
+  id: string; actor: string; entity_type: string; entity_id: string; action: string;
+  before: Record<string, unknown> | null; after: Record<string, unknown> | null;
+  reason: string | null; correlation_id: string; created_at: string;
+}

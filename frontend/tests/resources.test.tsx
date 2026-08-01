@@ -1,0 +1,30 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+
+import { PriceForm } from "../src/modules/resources/PricesPanel";
+import { api } from "../src/shared/api";
+import { parseUsdCents } from "../src/shared/format";
+
+describe("precios exactos", () => {
+  it("convierte moneda ecuatoriana a centavos sin float", () => {
+    expect(parseUsdCents("10,25")).toBe(1025);
+    expect(parseUsdCents("1.250,07")).toBe(125007);
+  });
+
+  it("envía 1025 centavos para un precio visible de 10,25", async () => {
+    const user = userEvent.setup();
+    const post = vi.spyOn(api, "post").mockResolvedValue({ id: "price-1" });
+    render(<PriceForm resourceId="resource-1" onSaved={() => undefined} />);
+
+    await user.type(screen.getByLabelText("Precio USD"), "10,25");
+    await user.type(screen.getByLabelText("Fuente"), "Ferretería Cuenca");
+    await user.click(screen.getByRole("button", { name: "Guardar precio" }));
+
+    expect(post).toHaveBeenCalledWith(
+      "/resources/resource-1/prices",
+      expect.objectContaining({ amount_cents: 1025, source: "Ferretería Cuenca" }),
+    );
+    post.mockRestore();
+  });
+});
