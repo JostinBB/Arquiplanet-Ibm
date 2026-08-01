@@ -1,15 +1,18 @@
+from hashlib import sha256
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, status
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from app.apus import repository, service
+from app.apus import export, repository, service
 from app.apus.schemas import (
     ApuComponentCreate,
     ApuCopyRequest,
     ApuCreate,
     ApuDetail,
+    ApuExportRequest,
     ApuRead,
     ApuVersionRead,
     DuplicateRequest,
@@ -18,6 +21,7 @@ from app.apus.schemas import (
     VersionUpdate,
 )
 from app.core.database import get_session
+from app.core.audit import write_audit_event
 
 
 router = APIRouter(prefix="/apus", tags=["apus"])
@@ -53,6 +57,37 @@ def list_apus(
 @router.post("/copy-to-project", response_model=list[ApuDetail], status_code=status.HTTP_201_CREATED)
 def copy_to_project(data: ApuCopyRequest, request: Request, session: SessionDependency):
     return service.copy_to_project(session, data, request.state.correlation_id)
+
+
+@router.post("/export.xlsx")
+def export_selected_apus(
+    data: ApuExportRequest,
+    request: Request,
+    session: SessionDependency,
+):
+    exported_at = export.export_timestamp()
+    filename = export.export_filename(exported_at)
+    content = export.build_selected_apu_workbook(session, data.apu_ids, exported_at=exported_at)
+    write_audit_event(
+        session,
+        entity_type="apu",
+        entity_id=data.apu_ids[0],
+        action="export",
+        before=None,
+        after={
+            "actor": "local-admin",
+            "filename": filename,
+            "selected_apu_ids": [str(apu_id) for apu_id in data.apu_ids],
+            "sha256": sha256(content).hexdigest(),
+        },
+        correlation_id=request.state.correlation_id,
+    )
+    session.commit()
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.get("/{apu_id}", response_model=ApuDetail)

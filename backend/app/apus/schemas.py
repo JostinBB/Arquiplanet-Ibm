@@ -147,3 +147,14 @@ class ApuCopyRequest(BaseModel):
         if len(set(value)) != len(value):
             raise ValueError("Cada APU de origen debe seleccionarse una sola vez.")
         return value
+
+
+class ApuExportRequest(BaseModel):
+    apu_ids: list[UUID] = Field(min_length=1)
+
+    @field_validator("apu_ids")
+    @classmethod
+    def unique_apu_ids(cls, value: list[UUID]) -> list[UUID]:
+        if len(set(value)) != len(value):
+            raise ValueError("Cada APU se puede seleccionar una sola vez.")
+        return value

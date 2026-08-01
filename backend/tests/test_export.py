@@ -39,10 +39,14 @@ def test_export_contains_official_values_and_traceability(client):
     assert workbook["Presupuesto"]["A3"].data_type == "s"
     assert workbook["Presupuesto"]["B3"].data_type == "s"
     assert workbook["APUs"]["J3"].value == 65.77
+    assert workbook["Presupuesto"]["H2"].value == "Clasificaci" + chr(243) + "n"
+    assert workbook["Presupuesto"]["H3"].value == "cimentacion"
+    assert workbook["APUs"]["S2"].value == "Precio unitario completo"
+    assert workbook["APUs"]["S3"].value == 65.77
     assert workbook["Recursos"]["F3"].value == 8.7
     assert workbook["Trazabilidad"]["B6"].value == "local-admin"
     assert workbook["Presupuesto"].freeze_panes == "A3"
-    assert workbook["Presupuesto"].auto_filter.ref == "A2:G3"
+    assert workbook["Presupuesto"].auto_filter.ref == "A2:H3"
     assert all(
         cell.data_type != "f"
         for worksheet in workbook.worksheets

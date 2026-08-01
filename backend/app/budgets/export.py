@@ -164,6 +164,7 @@ def build_budget_workbook(
                     units[item.unit_id].symbol,
                     _dollars(item.unit_price_cents),
                     _dollars(item.subtotal_cents),
+                    section.classification,
                 ]
             )
             budget_sheet.cell(row_number, 1).number_format = "@"
@@ -172,7 +173,12 @@ def build_budget_workbook(
             budget_sheet.cell(row_number, 6).number_format = MONEY_FORMAT
             budget_sheet.cell(row_number, 7).number_format = MONEY_FORMAT
             row_number += 1
-    _finish_table(budget_sheet, row_number - 1, 7)
+    classification_header = budget_sheet.cell(2, 8, "Clasificación")
+    classification_header.fill = PatternFill("solid", fgColor=COPPER)
+    classification_header.font = Font(color=WHITE, bold=True)
+    classification_header.alignment = Alignment(vertical="center", wrap_text=True)
+    budget_sheet.column_dimensions["H"].width = 22
+    _finish_table(budget_sheet, row_number - 1, 8)
 
     apu_sheet = workbook["APUs"]
     _style_sheet(
@@ -189,8 +195,17 @@ def build_budget_workbook(
             "Rendimiento",
             "Precio recurso",
             "Subtotal",
+            "Clasificación",
+            "Alcance",
+            "APU origen",
+            "Cantidad entrada",
+            "Costo directo",
+            "Tasa indirecta",
+            "Costo indirecto",
+            "Otros indirectos",
+            "Precio unitario completo",
         ],
-        [16, 10, 13, 34, 12, 15, 15, 15, 17, 17],
+        [16, 10, 13, 34, 12, 15, 15, 15, 17, 17, 22, 14, 18, 17, 17, 17, 17, 18, 22],
     )
     row_number = 3
     for version in sorted(versions.values(), key=lambda value: (apus[value.apu_id].code, value.version_number)):
@@ -209,15 +224,27 @@ def build_budget_workbook(
                     component.performance,
                     _dollars(component.unit_price_cents),
                     _dollars(component.subtotal_cents),
+                    apu.classification,
+                    apu.scope,
+                    str(apu.source_apu_id) if apu.source_apu_id else None,
+                    component.input_quantity,
+                    _dollars(version.direct_cost_cents),
+                    version.indirect_rate,
+                    _dollars(version.indirect_cost_cents),
+                    _dollars(version.other_indirect_cents),
+                    _dollars(version.unit_price_cents),
                 ]
             )
             apu_sheet.cell(row_number, 1).number_format = "@"
             for column in (6, 7, 8):
                 apu_sheet.cell(row_number, column).number_format = DECIMAL_FORMAT
-            for column in (9, 10):
+            apu_sheet.cell(row_number, 14).number_format = DECIMAL_FORMAT
+            apu_sheet.cell(row_number, 16).number_format = DECIMAL_FORMAT
+            apu_sheet.cell(row_number, 13).number_format = "@"
+            for column in (9, 10, 15, 17, 18, 19):
                 apu_sheet.cell(row_number, column).number_format = MONEY_FORMAT
             row_number += 1
-    _finish_table(apu_sheet, row_number - 1, 10)
+    _finish_table(apu_sheet, row_number - 1, 19)
 
     resource_sheet = workbook["Recursos"]
     _style_sheet(
