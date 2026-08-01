@@ -6,6 +6,8 @@ import { AppShell } from "../shared/components/AppShell";
 import { ProjectsPage } from "../modules/projects/ProjectsPage";
 import { ResourcesPage } from "../modules/resources/ResourcesPage";
 import { ApusPage } from "../modules/apus/ApusPage";
+import { BudgetsPage } from "../modules/budgets/BudgetsPage";
+import { AuditPage } from "../modules/audit/AuditPage";
 
 function Placeholder({ title, note }: { title: string; note: string }) {
   return (
@@ -37,8 +39,8 @@ export function App() {
             <Route path="resources" element={<ResourcesPage />} />
             <Route path="prices" element={<ResourcesPage pricesOnly />} />
             <Route path="apus" element={<ApusPage />} />
-            <Route path="budgets" element={<Placeholder title="Presupuestos" note="Rubros, ajustes y costo total." />} />
-            <Route path="audit" element={<Placeholder title="Historial" note="Trazabilidad completa del sistema." />} />
+            <Route path="budgets" element={<BudgetsPage />} />
+            <Route path="audit" element={<AuditPage />} />
           </Route>
         </Routes>
       </BrowserRouter>

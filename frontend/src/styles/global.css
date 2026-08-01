@@ -132,6 +132,40 @@ td small { display: block; max-width: 320px; margin-top: 4px; color: var(--muted
 .technical-table td:first-child { white-space: normal; }
 .total-cell { color: var(--green-900); font-weight: 700; }
 .empty-cell { padding: 35px; color: var(--muted); text-align: center; }
+.budget-workspace { display: grid; grid-template-columns: minmax(245px, .48fr) minmax(0, 1.8fr); gap: 20px; align-items: start; }
+.budget-detail { min-height: 520px; overflow: hidden; }
+.record-total { color: var(--green-900); font: 700 12px "Cascadia Mono", monospace; }
+.cost-summary { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
+.cost-summary article { position: relative; min-height: 112px; padding: 19px 20px; display: grid; align-content: center; border-right: 1px solid var(--line); background: #faf9f4; }
+.cost-summary article:last-child { border-right: 0; }
+.cost-summary span { color: var(--muted); font-size: 11px; }
+.cost-summary strong { margin: 7px 0 3px; color: var(--green-900); font: 700 clamp(17px, 1.7vw, 24px) "Cascadia Mono", monospace; }
+.cost-summary small { color: #87928d; font: 8px "Cascadia Mono", monospace; text-transform: uppercase; letter-spacing: .06em; }
+.cost-summary .grand-total { color: #fff; background: var(--green-900); }
+.cost-summary .grand-total span, .cost-summary .grand-total small { color: #a9c0b8; }
+.cost-summary .grand-total strong { color: #f3b283; }
+.budget-actions { padding: 11px 20px; display: flex; gap: 8px; background: #edf2ee; border-bottom: 1px solid var(--line); }
+.budget-actions button { min-height: 34px; padding: 0 12px; color: var(--green-900); background: #fffdf8; border: 1px solid #bdc9c2; cursor: pointer; font-size: 11px; font-weight: 700; }
+.budget-actions button:disabled { opacity: .45; cursor: not-allowed; }
+.budget-form { grid-template-columns: repeat(3, minmax(130px, 1fr)) auto; }
+.item-form { grid-template-columns: .8fr .7fr 1.2fr .7fr 1.3fr auto; }
+.budget-body { display: grid; grid-template-columns: minmax(0, 1fr) 230px; }
+.budget-table { min-width: 0; }
+.adjustment-ledger { margin-left: auto; width: min(100%, 470px); padding: 14px 20px 22px; }
+.adjustment-ledger > div { display: flex; justify-content: space-between; gap: 20px; padding: 10px 0; border-bottom: 1px solid #dfe5e1; font-size: 12px; }
+.adjustment-ledger span small { display: block; margin-top: 3px; color: var(--muted); font: 8px "Cascadia Mono", monospace; }
+.adjustment-ledger strong { color: var(--green-900); font: 700 12px "Cascadia Mono", monospace; }
+.audit-timeline { min-height: 300px; padding: 20px 17px; background: #f0f3f0; border-left: 1px solid var(--line); }
+.audit-timeline h3 { margin: 0 0 18px; color: var(--green-900); font: 600 16px Bahnschrift, sans-serif; }
+.audit-timeline article { position: relative; display: grid; grid-template-columns: 16px 1fr; gap: 8px; padding-bottom: 20px; }
+.audit-timeline article::before { content: ""; position: absolute; left: 4px; top: 10px; bottom: -2px; width: 1px; background: #b9c8c0; }
+.audit-timeline article:last-of-type::before { display: none; }
+.audit-node { position: relative; z-index: 1; width: 9px; height: 9px; margin-top: 3px; background: var(--copper); border-radius: 50%; box-shadow: 0 0 0 4px #e6d3c7; }
+.audit-timeline strong { display: block; font-size: 11px; }
+.audit-timeline small { display: block; margin-top: 3px; color: var(--muted); font-size: 9px; }
+.audit-timeline p { margin: 5px 0 0; color: #55615c; font-size: 10px; }
+.muted-copy { color: var(--muted); font-size: 11px; }
+.audit-action { padding: 4px 7px; color: var(--green-900); background: var(--sage-100); border-radius: 2px; font: 9px "Cascadia Mono", monospace; text-transform: uppercase; }
 
 @media (max-width: 820px) {
   .app-shell { grid-template-columns: 1fr; }
@@ -143,9 +177,12 @@ td small { display: block; max-width: 320px; margin-top: 4px; color: var(--muted
   .context-bar { height: 60px; padding: 0 18px; }
   .context-meta span:first-child { display: none; }
   .workspace-main { padding: 22px 16px; }
-  .form-grid, .split-workspace, .apu-workspace { grid-template-columns: 1fr; }
+  .form-grid, .split-workspace, .apu-workspace, .budget-workspace, .budget-body { grid-template-columns: 1fr; }
   .detail-panel { position: static; }
   .component-form { grid-template-columns: 1fr 1fr; }
+  .cost-summary { grid-template-columns: 1fr 1fr; }
+  .cost-summary article:nth-child(2) { border-right: 0; }
+  .audit-timeline { border-left: 0; border-top: 1px solid var(--line); }
 }
 
 @media (prefers-reduced-motion: reduce) {
