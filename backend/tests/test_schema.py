@@ -9,6 +9,8 @@ from sqlalchemy.exc import IntegrityError
 import pytest
 
 from app.core.models import Base
+from app.apus.models import Apu
+from app.projects.models import Unit
 
 
 EXPECTED_TABLES = {
@@ -41,6 +43,10 @@ CLASSIFICATION_CHECK = (
     "classification IS NULL OR classification IN "
     "('preliminares', 'drenes_subdrenes', 'hidrosanitarias', 'cimentacion', "
     "'estructura_metalica', 'mamposteria', 'acabados', 'electrico', 'exteriores')"
+)
+SCOPE_PROJECT_CHECK = (
+    "(scope = 'general' AND project_id IS NULL) OR "
+    "(scope = 'project' AND project_id IS NOT NULL)"
 )
 
 
@@ -92,6 +98,38 @@ def test_model_classification_constraints_match_the_official_catalog():
         assert constraints == {constraint_name: CLASSIFICATION_CHECK}
 
 
+def test_apu_scope_project_constraint_rejects_invalid_orm_and_sql_rows(session):
+    unit = Unit(code="scope-check", name="Unidad", symbol="u", dimension="count")
+    session.add(unit)
+    session.commit()
+
+    session.add(
+        Apu(
+            code="APU-INVALID-SCOPE",
+            name="APU inv\u00e1lido",
+            output_unit_id=unit.id,
+            scope="general",
+            project_id=uuid4(),
+        )
+    )
+    with pytest.raises(IntegrityError):
+        session.commit()
+    session.rollback()
+
+    valid = Apu(
+        code="APU-VALID-SCOPE",
+        name="APU v\u00e1lido",
+        output_unit_id=unit.id,
+        scope="general",
+    )
+    session.add(valid)
+    session.commit()
+
+    with pytest.raises(IntegrityError):
+        session.execute(text("UPDATE apus SET scope = 'project'"))
+    session.rollback()
+
+
 def test_library_migration_creates_and_drops_the_schema(tmp_path):
     database_path = tmp_path / "migration.db"
     database_url = f"sqlite:///{database_path.as_posix()}"
@@ -107,6 +145,12 @@ def test_library_migration_creates_and_drops_the_schema(tmp_path):
         assert expected_columns <= actual_columns
     apu_columns = {column["name"]: column for column in inspector.get_columns("apus")}
     assert apu_columns["classification"]["default"] is None
+    scope_checks = {
+        constraint["name"]: constraint["sqltext"]
+        for constraint in inspector.get_check_constraints("apus")
+        if constraint["name"] == "ck_apus_scope_project"
+    }
+    assert scope_checks == {"ck_apus_scope_project": SCOPE_PROJECT_CHECK}
 
     command.downgrade(config, "base")
     assert not (EXPECTED_TABLES & set(inspect(engine).get_table_names()))
@@ -250,6 +294,9 @@ def test_library_migration_backfills_prices_and_input_quantities(tmp_path):
     assert components[equipment_component_id]["subtotal_cents"] == 900
     assert components[material_component_id]["subtotal_cents"] == 334
     assert section.classification is None
+    with pytest.raises(IntegrityError):
+        with engine.begin() as connection:
+            connection.execute(text("UPDATE apus SET scope = 'project' WHERE id = :id"), {"id": apu_id})
     with pytest.raises(IntegrityError):
         with engine.begin() as connection:
             connection.execute(

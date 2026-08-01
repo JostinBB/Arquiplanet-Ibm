@@ -18,6 +18,11 @@ class Apu(Base, TimestampMixin, ArchiveMixin):
             "'estructura_metalica', 'mamposteria', 'acabados', 'electrico', 'exteriores')",
             name="ck_apus_classification",
         ),
+        CheckConstraint(
+            "(scope = 'general' AND project_id IS NULL) OR "
+            "(scope = 'project' AND project_id IS NOT NULL)",
+            name="ck_apus_scope_project",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
