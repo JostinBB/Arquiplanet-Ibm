@@ -11,6 +11,374 @@ Primera demo local para proyectos de arquitectura y construcción en Cuenca, Ecu
 - Los APUs y presupuestos publicados son inmutables; los cambios crean una nueva versión o revisión.
 - Las mutaciones, publicaciones, recálculos y exportaciones quedan en el historial con `local-admin`.
 
+## Cómo funciona
+
+Arquiplanet Costos parte de un proyecto, sus unidades y un banco de recursos con historial de precios. Un APU conserva sus componentes y versiones; una partida de presupuesto siempre congela una versión publicada del APU. Los presupuestos y APUs publicados son inmutables: una revisión o copia crea otro registro que conserva el enlace con su origen.
+
+Las fórmulas de cálculo se expresan sobre valores técnicos `decimal` y se persisten en centavos enteros. Para equipo y mano de obra se usa el rendimiento; para materiales y transporte se aplica el precio del recurso y el desperdicio:
+
+$$C_{eq/mo}=Q\times T\times R\times(1+D)$$
+
+$$C_{mat/trans}=Q\times P\times(1+D)$$
+
+$$PU=C_{directo}+\operatorname{round}(C_{directo}\times i)+C_{otros}$$
+
+$$PT=\operatorname{round}(Q_{partida}\times PU)$$
+
+Aquí `round` es `ROUND_HALF_UP`; `i` es la tasa indirecta. El calculador redondea cada componente y cada partida antes de sumar. Una partida solo puede referenciar una versión de APU `published`, y las revisiones/copias preservan sus enlaces de origen (`source_apu_id` y `previous_budget_id`).
+
+## Esquema de base de datos
+
+```mermaid
+erDiagram
+    projects {
+        uuid id PK
+        string code
+        string name
+        decimal default_indirect_rate
+        decimal default_tax_rate
+        string status
+    }
+    units {
+        uuid id PK
+        string code
+        string symbol
+        string dimension
+    }
+    resources {
+        uuid id PK
+        uuid unit_id FK
+        string code
+        string category
+    }
+    resource_prices {
+        uuid id PK
+        uuid resource_id FK
+        bigint amount_cents
+        decimal tax_rate
+        date valid_from
+        date valid_to
+    }
+    apus {
+        uuid id PK
+        uuid output_unit_id FK
+        uuid project_id FK
+        uuid source_apu_id FK
+        string code
+        string classification
+        string scope
+    }
+    apu_versions {
+        uuid id PK
+        uuid apu_id FK
+        int version_number
+        string status
+        bigint direct_cost_cents
+        decimal indirect_rate
+        bigint other_indirect_cents
+        bigint unit_price_cents
+    }
+    apu_components {
+        uuid id PK
+        uuid apu_version_id FK
+        uuid resource_id FK
+        uuid resource_price_id FK
+        decimal input_quantity
+        decimal consumption_coefficient
+        decimal waste_rate
+        decimal performance
+        bigint unit_price_cents
+        bigint subtotal_cents
+    }
+    budgets {
+        uuid id PK
+        uuid project_id FK
+        uuid previous_budget_id FK
+        string code
+        int revision_number
+        string status
+        bigint direct_total_cents
+        bigint adjustment_total_cents
+        bigint total_cents
+    }
+    budget_sections {
+        uuid id PK
+        uuid budget_id FK
+        uuid parent_id FK
+        string code
+        string classification
+    }
+    budget_items {
+        uuid id PK
+        uuid section_id FK
+        uuid unit_id FK
+        uuid apu_version_id FK
+        decimal quantity
+        bigint unit_price_cents
+        bigint subtotal_cents
+    }
+    budget_adjustments {
+        uuid id PK
+        uuid budget_id FK
+        string cost_type
+        string kind
+        decimal rate
+        bigint fixed_cents
+        bigint amount_cents
+    }
+    audit_events {
+        uuid id PK
+        string entity_type
+        uuid entity_id
+        string action
+        uuid correlation_id
+    }
+    external_references {
+        uuid id PK
+        string entity_type
+        uuid entity_id
+        string system
+        string external_id
+    }
+    classification_references {
+        uuid id PK
+        string entity_type
+        uuid entity_id
+        string system
+        string code
+    }
+    quantity_measurements {
+        uuid id PK
+        uuid project_id FK
+        uuid unit_id FK
+        string entity_type
+        uuid entity_id
+        decimal value
+    }
+    code_counters {
+        string namespace PK
+        int next_value
+    }
+
+    units ||--o{ resources : "unit_id"
+    resources ||--o{ resource_prices : "resource_id"
+    units ||--o{ apus : "output_unit_id"
+    projects o|--o{ apus : "project_id"
+    apus o|--o{ apus : "source_apu_id"
+    apus ||--o{ apu_versions : "apu_id"
+    apu_versions ||--o{ apu_components : "apu_version_id"
+    resources ||--o{ apu_components : "resource_id"
+    resource_prices ||--o{ apu_components : "resource_price_id"
+    projects ||--o{ budgets : "project_id"
+    budgets o|--o{ budgets : "previous_budget_id"
+    budgets ||--o{ budget_sections : "budget_id"
+    budget_sections o|--o{ budget_sections : "parent_id"
+    budget_sections ||--o{ budget_items : "section_id"
+    units ||--o{ budget_items : "unit_id"
+    apu_versions ||--o{ budget_items : "apu_version_id"
+    budgets ||--o{ budget_adjustments : "budget_id"
+    projects ||--o{ quantity_measurements : "project_id"
+    units ||--o{ quantity_measurements : "unit_id"
+```
+
+`audit_events`, `external_references` y `classification_references` son polimórficas mediante `entity_type + entity_id`; por diseño no tienen una clave foránea de base de datos hacia una sola tabla de dominio. `quantity_measurements` usa ese mismo par polimórfico además de sus FK de proyecto y unidad.
+
+## Diagrama de clases
+
+```mermaid
+classDiagram
+    class Project {
+        +code
+        +name
+        +default_indirect_rate
+        +default_tax_rate
+    }
+    class Unit {
+        +code
+        +symbol
+        +dimension
+    }
+    class Resource {
+        +code
+        +category
+        +unit_id
+    }
+    class ResourcePrice {
+        +amount_cents
+        +valid_from
+        +valid_to
+    }
+    class Apu {
+        +code
+        +classification
+        +scope
+        +source_apu_id
+    }
+    class ApuVersion {
+        +version_number
+        +status
+        +unit_price_cents
+    }
+    class ApuComponent {
+        +consumption_coefficient
+        +waste_rate
+        +subtotal_cents
+    }
+    class Budget {
+        +code
+        +revision_number
+        +status
+        +total_cents
+    }
+    class BudgetSection {
+        +code
+        +classification
+        +parent_id
+    }
+    class BudgetItem {
+        +quantity
+        +unit_price_cents
+        +subtotal_cents
+    }
+    class BudgetAdjustment {
+        +cost_type
+        +rate
+        +amount_cents
+    }
+    class CostCalculator {
+        +component_total()
+        +percentage_total()
+        +item_total()
+    }
+    class ReferenceBudgetImporter {
+        +parse_reference_budget()
+        +import_reference_budget()
+    }
+    class ApuExcelExporter {
+        +export_selected_apus()
+    }
+    class BudgetExcelExporter {
+        +export_budget()
+    }
+    class AuditLog {
+        +write_audit_event()
+    }
+
+    Project "1" o-- "0..*" Apu : project scope
+    Project "1" o-- "0..*" Budget
+    Unit "1" <-- "0..*" Resource
+    Unit "1" <-- "0..*" Apu : output
+    Unit "1" <-- "0..*" BudgetItem
+    Resource "1" *-- "0..*" ResourcePrice
+    Apu "1" *-- "1..*" ApuVersion
+    Apu "0..1" <-- "0..*" Apu : source
+    ApuVersion "1" *-- "0..*" ApuComponent
+    Resource "1" <-- "0..*" ApuComponent
+    ResourcePrice "1" <-- "0..*" ApuComponent
+    Budget "1" *-- "0..*" BudgetSection
+    Budget "1" *-- "0..*" BudgetAdjustment
+    Budget "0..1" <-- "0..*" Budget : previous
+    BudgetSection "1" *-- "0..*" BudgetItem
+    BudgetSection "0..1" <-- "0..*" BudgetSection : parent
+    ApuVersion "1" <-- "0..*" BudgetItem : published version
+    CostCalculator ..> ApuVersion : recalculates
+    CostCalculator ..> Budget : recalculates
+    ReferenceBudgetImporter ..> Budget : creates/reuses
+    ApuExcelExporter ..> ApuVersion : exports
+    BudgetExcelExporter ..> Budget : exports
+    AuditLog ..> Project : traces mutations
+```
+
+Responsabilidades públicas representadas: `CostCalculator.component_total()`, `CostCalculator.percentage_total()`, `CostCalculator.item_total()`, `ReferenceBudgetImporter.parse_reference_budget()`, `ReferenceBudgetImporter.import_reference_budget()`, `ApuExcelExporter.export_selected_apus()` y `BudgetExcelExporter.export_budget()`.
+
+## Casos de uso
+
+```mermaid
+flowchart LR
+    actor[Arquitecto / Usuario local]
+    subgraph config[Configuración]
+        project[Crear proyecto]
+        units[Registrar unidades]
+        resources[Registrar recursos]
+        prices[Registrar historial de precios]
+    end
+    subgraph costs[Costos y APUs]
+        apu[Crear, versionar y publicar APU]
+        copy[Copiar APU selectivamente al proyecto]
+        classification[Clasificar rubros]
+        audit[Consultar historial y trazabilidad]
+    end
+    subgraph budget[Presupuesto y salida]
+        createbudget[Crear presupuesto, capítulos y partidas]
+        summary[Revisar resumen de costos]
+        import[Importar presupuesto Excel de referencia]
+        exportapu[Exportar APUs seleccionados a Excel]
+        exportbudget[Exportar presupuesto a Excel]
+    end
+    actor --> project & units & resources & prices
+    actor --> apu & copy & classification & audit
+    actor --> createbudget & summary & import & exportapu & exportbudget
+    resources --> prices
+    prices --> apu
+    apu --> createbudget
+    classification --> createbudget
+    import --> createbudget
+```
+
+## Diagramas de secuencia
+
+### Flujo operativo
+
+```mermaid
+sequenceDiagram
+    actor Usuario as Arquitecto / usuario local
+    participant React
+    participant API as FastAPI
+    participant DB as PostgreSQL
+    Usuario->>React: registra recurso y precio
+    React->>API: POST /resources y /resources/{resource_id}/prices
+    API->>DB: guarda Resource, ResourcePrice y AuditEvent
+    Usuario->>React: crea APU borrador y componentes
+    React->>API: POST /apus, /versions, /components
+    API->>API: calcula componentes, indirectos y PU
+    API->>DB: guarda ApuVersion y ApuComponent
+    React->>API: publica versión APU
+    API->>DB: valida, publica e inmoviliza la versión
+    Usuario->>React: crea capítulo y partida clasificada
+    React->>API: POST /budgets/{id}/sections/{id}/items
+    API->>DB: exige ApuVersion published y guarda BudgetItem
+    React->>API: publica y consulta resumen
+    API->>DB: recalcula, publica Budget y lee totales
+    React->>API: exporta APUs o presupuesto
+    API->>DB: lee datos congelados y registra AuditEvent
+    API-->>React: archivo Excel
+```
+
+### Importación del Excel de referencia
+
+```mermaid
+sequenceDiagram
+    actor Usuario as Arquitecto / usuario local
+    participant Importer as ReferenceBudgetImporter
+    participant Formula as Libro formulas
+    participant Cache as Libro valores cacheados
+    participant DB as PostgreSQL
+    Usuario->>Importer: importar XLSX y proyecto
+    Importer->>Formula: lee formulas
+    Importer->>Cache: lee valores cacheados
+    Importer->>Importer: reconcilia secciones, 85 partidas y totales
+    Importer->>Importer: normaliza importes a centavos enteros
+    Importer->>DB: busca ExternalReference por clave idempotente
+    alt presupuesto ya importado
+        DB-->>Importer: reutiliza Budget existente
+    else nueva importacion valida
+        Importer->>DB: crea Budget publicado, 9 secciones y 85 partidas enlazadas
+        Importer->>DB: guarda APU publicado auxiliar si falta detalle
+        Importer->>DB: guarda ExternalReference con variacion fuente-normalizada
+    end
+    Importer-->>Usuario: presupuesto reutilizado o importado
+```
+
 ## Arranque con Docker
 
 Requisitos: Docker Desktop con Compose v2 y puertos 5173/8000 disponibles.
