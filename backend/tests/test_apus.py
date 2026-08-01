@@ -223,6 +223,38 @@ def test_component_rejects_more_than_six_decimal_places(client):
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
+def test_component_rejects_ambiguous_quantity_and_coefficient(client):
+    resource_unit = create_unit(client, code="ambiguous-unit")
+    output_unit = create_unit(client, code="ambiguous-output")
+    resource = create_resource(client, resource_unit["id"])
+    price = add_price(client, resource["id"])
+    apu = client.post(
+        "/api/v1/apus",
+        json={
+            "code": "APU-AMBIGUOUS",
+            "name": "Ambiguo",
+            "output_unit_id": output_unit["id"],
+            "base_date": "2026-07-31",
+        },
+    ).json()
+    version = apu["versions"][0]
+
+    response = client.post(
+        f"/api/v1/apus/{apu['id']}/versions/{version['id']}/components",
+        json={
+            "resource_id": resource["id"],
+            "resource_price_id": price["id"],
+            "input_quantity": "1.000000",
+            "consumption_coefficient": "1.000000",
+            "waste_rate": "0.000000",
+            "row_version": version["row_version"],
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
 def test_component_price_must_be_valid_on_apu_base_date(client):
     resource_unit = create_unit(client, code="valid-unit")
     output_unit = create_unit(client, code="valid-output")

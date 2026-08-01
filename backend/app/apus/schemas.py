@@ -36,6 +36,8 @@ class ApuComponentCreate(BaseModel):
     def require_quantity_or_legacy_coefficient(self):
         if self.input_quantity is None and self.consumption_coefficient is None:
             raise ValueError("Ingresa una cantidad o coeficiente de consumo.")
+        if self.input_quantity is not None and self.consumption_coefficient is not None:
+            raise ValueError("Ingresa cantidad o coeficiente de consumo, no ambos.")
         return self
 
 

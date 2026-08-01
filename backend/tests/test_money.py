@@ -43,6 +43,14 @@ def test_excel_component_rejects_unrepresentable_coefficient():
         )
 
 
+def test_excel_coefficient_rounds_ties_half_up():
+    assert calculator.effective_coefficient(
+        "equipment",
+        Decimal("0.000001"),
+        Decimal("0.500000"),
+    ) == Decimal("0.000001")
+
+
 @pytest.mark.parametrize(
     ("function", "arguments"),
     [

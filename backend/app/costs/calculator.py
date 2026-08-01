@@ -1,4 +1,4 @@
-from decimal import Decimal, InvalidOperation, localcontext
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
 
 from app.costs.money import require_non_negative, round_cents
 
@@ -15,7 +15,10 @@ def effective_coefficient(
         try:
             with localcontext() as context:
                 context.prec = 42
-                coefficient = (quantity * performance).quantize(Decimal("0.000001"))
+                coefficient = (quantity * performance).quantize(
+                    Decimal("0.000001"),
+                    rounding=ROUND_HALF_UP,
+                )
         except InvalidOperation as error:
             raise ValueError("El coeficiente calculado no es representable.") from error
         if coefficient.adjusted() > 11:
