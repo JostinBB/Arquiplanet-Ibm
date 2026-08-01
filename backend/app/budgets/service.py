@@ -9,6 +9,7 @@ from app.budgets import repository
 from app.budgets.models import Budget, BudgetAdjustment, BudgetItem, BudgetSection
 from app.budgets.schemas import AdjustmentCreate, BudgetCreate, ItemCreate, SectionCreate
 from app.core.audit import write_audit_event
+from app.core.catalogs import WORK_CLASSIFICATIONS
 from app.core.errors import DomainError
 from app.costs.calculator import item_total, percentage_total
 from app.projects.models import Project
@@ -130,13 +131,15 @@ def add_section(
                 field="parent_id",
             )
     before = _snapshot(budget)
+    label, prefix = WORK_CLASSIFICATIONS[data.classification]
     session.add(
         BudgetSection(
             budget_id=budget.id,
             parent_id=data.parent_id,
-            code=data.code.strip(),
-            name=data.name.strip(),
-            sort_order=data.sort_order,
+            code=prefix,
+            name=label,
+            classification=data.classification,
+            sort_order=list(WORK_CLASSIFICATIONS).index(data.classification) + 1,
         )
     )
     budget.row_version += 1
@@ -194,8 +197,8 @@ def add_item(
             quantity=data.quantity,
             unit_id=apu.output_unit_id,
             apu_version_id=version.id,
-            unit_price_cents=version.direct_cost_cents,
-            subtotal_cents=item_total(version.direct_cost_cents, data.quantity),
+            unit_price_cents=version.unit_price_cents,
+            subtotal_cents=item_total(version.unit_price_cents, data.quantity),
             sort_order=data.sort_order,
         )
     )
@@ -348,6 +351,7 @@ def duplicate_budget(
             budget_id=draft.id,
             code=section.code,
             name=section.name,
+            classification=section.classification,
             sort_order=section.sort_order,
         )
         session.add(clone)

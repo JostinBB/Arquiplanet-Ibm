@@ -3,7 +3,9 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.core.catalogs import WORK_CLASSIFICATIONS
 
 
 class OrmSchema(BaseModel):
@@ -35,11 +37,18 @@ class BudgetDuplicate(BaseModel):
 
 
 class SectionCreate(BudgetMutation):
-    code: str = Field(min_length=1, max_length=50)
-    name: str = Field(min_length=1, max_length=255)
-    parent_id: UUID | None = None
-    sort_order: int = Field(default=0, ge=0)
+    model_config = ConfigDict(extra="forbid")
 
+    classification: str = Field(min_length=1, max_length=50)
+    parent_id: UUID | None = None
+
+    @field_validator("classification")
+    @classmethod
+    def official_classification(cls, value: str) -> str:
+        normalized = value.strip().casefold()
+        if normalized not in WORK_CLASSIFICATIONS:
+            raise ValueError("La clasificaci\u00f3n no pertenece al cat\u00e1logo oficial.")
+        return normalized
 
 class ItemCreate(BudgetMutation):
     code: str = Field(min_length=1, max_length=50)
@@ -86,6 +95,7 @@ class BudgetSectionRead(OrmSchema):
     parent_id: UUID | None
     code: str
     name: str
+    classification: str | None
     sort_order: int
     items: list[BudgetItemRead]
 

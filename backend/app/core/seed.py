@@ -3,7 +3,7 @@ from datetime import date
 from decimal import Decimal
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.apus import service as apu_service
@@ -163,13 +163,22 @@ def seed_demo(session: Session) -> dict[str, str]:
         )
 
     section = session.scalar(
-        select(BudgetSection).where(BudgetSection.budget_id == budget.id, BudgetSection.code == "01")
+        select(BudgetSection).where(
+            BudgetSection.budget_id == budget.id,
+            or_(
+                BudgetSection.classification == "cimentacion",
+                BudgetSection.code == "01",
+            ),
+        )
     )
     if budget.status == "draft" and section is None:
         budget = budget_service.add_section(
             session,
             budget.id,
-            SectionCreate(code="01", name="Obra gris", sort_order=1, row_version=budget.row_version),
+            SectionCreate(
+                classification="cimentacion",
+                row_version=budget.row_version,
+            ),
             correlation_id,
         )
         section = budget.sections[0]

@@ -53,7 +53,9 @@ class BudgetSection(Base, TimestampMixin):
     parent_id: Mapped[UUID | None] = mapped_column(ForeignKey("budget_sections.id"))
     code: Mapped[str] = mapped_column(String(50))
     name: Mapped[str] = mapped_column(String(255))
-    classification: Mapped[str | None] = mapped_column(String(50))
+    # Nullable only for sections imported before the official catalog existed.
+    # New API-created sections always set an official key in the service layer.
+    classification: Mapped[str | None] = mapped_column(String(50), nullable=True)
     sort_order: Mapped[int] = mapped_column(default=0)
     budget: Mapped[Budget] = relationship(back_populates="sections")
     items: Mapped[list["BudgetItem"]] = relationship(
