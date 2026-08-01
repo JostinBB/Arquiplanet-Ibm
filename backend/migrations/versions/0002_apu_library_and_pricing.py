@@ -49,11 +49,6 @@ def upgrade() -> None:
             "('preliminares', 'drenes_subdrenes', 'hidrosanitarias', 'cimentacion', "
             "'estructura_metalica', 'mamposteria', 'acabados', 'electrico', 'exteriores')",
         )
-        batch_op.create_check_constraint(
-            "ck_apus_scope_project",
-            "(scope = 'general' AND project_id IS NULL) OR "
-            "(scope = 'project' AND project_id IS NOT NULL)",
-        )
 
     with op.batch_alter_table("apu_versions", schema=None) as batch_op:
         batch_op.add_column(
@@ -134,7 +129,6 @@ def downgrade() -> None:
         batch_op.drop_column("indirect_rate")
 
     with op.batch_alter_table("apus", schema=None) as batch_op:
-        batch_op.drop_constraint("ck_apus_scope_project", type_="check")
         batch_op.drop_constraint("ck_apus_classification", type_="check")
         batch_op.drop_constraint("fk_apus_source_apu_id_apus", type_="foreignkey")
         batch_op.drop_constraint("fk_apus_project_id_projects", type_="foreignkey")

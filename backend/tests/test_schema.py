@@ -157,6 +157,41 @@ def test_library_migration_creates_and_drops_the_schema(tmp_path):
     engine.dispose()
 
 
+def test_scope_project_constraint_is_applied_by_successor_migration(tmp_path):
+    database_path = tmp_path / "scope-project-migration.db"
+    database_url = f"sqlite:///{database_path.as_posix()}"
+    config = Config("alembic.ini")
+    config.set_main_option("sqlalchemy.url", database_url)
+
+    command.upgrade(config, "0002")
+    engine = create_engine(database_url)
+    before_head = {
+        constraint["name"]: constraint["sqltext"]
+        for constraint in inspect(engine).get_check_constraints("apus")
+        if constraint["name"] == "ck_apus_scope_project"
+    }
+    assert before_head == {}
+
+    command.upgrade(config, "head")
+    after_head = {
+        constraint["name"]: constraint["sqltext"]
+        for constraint in inspect(engine).get_check_constraints("apus")
+        if constraint["name"] == "ck_apus_scope_project"
+    }
+    assert after_head == {"ck_apus_scope_project": SCOPE_PROJECT_CHECK}
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0003"
+
+    command.upgrade(config, "head")
+    final_checks = {
+        constraint["name"]: constraint["sqltext"]
+        for constraint in inspect(engine).get_check_constraints("apus")
+        if constraint["name"] == "ck_apus_scope_project"
+    }
+    assert final_checks == {"ck_apus_scope_project": SCOPE_PROJECT_CHECK}
+    engine.dispose()
+
+
 def test_library_migration_backfills_prices_and_input_quantities(tmp_path):
     database_path = tmp_path / "backfill.db"
     database_url = f"sqlite:///{database_path.as_posix()}"
