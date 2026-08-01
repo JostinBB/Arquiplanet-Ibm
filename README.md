@@ -339,24 +339,27 @@ sequenceDiagram
     participant API as FastAPI
     participant DB as PostgreSQL
     Usuario->>React: registra recurso y precio
-    React->>API: POST /resources y /resources/{resource_id}/prices
+    React->>API: POST /api/v1/resources y /api/v1/resources/{resource_id}/prices
     API->>DB: guarda Resource, ResourcePrice y AuditEvent
     Usuario->>React: crea APU borrador
-    React->>API: POST /apus
+    React->>API: POST /api/v1/apus
     API-->>React: Apu con apu_id y version_id draft
     Usuario->>React: añade componente
-    React->>API: POST /apus/{apu_id}/versions/{version_id}/components
+    React->>API: POST /api/v1/apus/{apu_id}/versions/{version_id}/components
     API->>API: calcula componentes, indirectos y PU
     API->>DB: guarda ApuVersion y ApuComponent
-    React->>API: publica versión APU
+    React->>API: POST /api/v1/apus/{apu_id}/versions/{version_id}/publish
     API->>DB: valida, publica e inmoviliza la versión
-    Usuario->>React: crea capítulo y partida clasificada
-    React->>API: POST /budgets/{budget_id}/sections
-    React->>API: POST /budgets/{budget_id}/sections/{section_id}/items
+    Usuario->>React: crea presupuesto, capítulo y partida clasificada
+    React->>API: POST /api/v1/budgets
+    React->>API: POST /api/v1/budgets/{budget_id}/sections
+    React->>API: POST /api/v1/budgets/{budget_id}/sections/{section_id}/items
     API->>DB: exige ApuVersion published y guarda BudgetItem
-    React->>API: publica y consulta resumen
+    React->>API: POST /api/v1/budgets/{budget_id}/publish
+    React->>API: GET /api/v1/budgets/{budget_id}/summary
     API->>DB: recalcula, publica Budget y lee totales
-    React->>API: exporta APUs o presupuesto
+    React->>API: POST /api/v1/apus/export.xlsx
+    React->>API: GET /api/v1/budgets/{budget_id}/export.xlsx
     API->>DB: lee datos congelados y registra AuditEvent
     API-->>React: archivo Excel
 ```
