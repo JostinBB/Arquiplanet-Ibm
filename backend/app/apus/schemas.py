@@ -1,0 +1,88 @@
+from datetime import date, datetime
+from decimal import Decimal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class OrmSchema(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ApuCreate(BaseModel):
+    code: str = Field(min_length=1, max_length=50)
+    name: str = Field(min_length=1, max_length=255)
+    description: str | None = None
+    output_unit_id: UUID
+    base_date: date
+
+    @field_validator("code")
+    @classmethod
+    def uppercase_code(cls, value: str) -> str:
+        return value.strip().upper()
+
+
+class ApuComponentCreate(BaseModel):
+    resource_id: UUID
+    resource_price_id: UUID
+    consumption_coefficient: Decimal = Field(gt=0)
+    waste_rate: Decimal = Field(default=Decimal("0"), ge=0)
+    performance: Decimal | None = Field(default=None, gt=0)
+    sort_order: int = Field(default=0, ge=0)
+    row_version: int = Field(ge=1)
+
+
+class ApuComponentRead(OrmSchema):
+    id: UUID
+    resource_id: UUID
+    resource_price_id: UUID
+    consumption_coefficient: Decimal
+    waste_rate: Decimal
+    performance: Decimal | None
+    sort_order: int
+    unit_price_cents: int
+    subtotal_cents: int
+
+
+class ApuVersionRead(OrmSchema):
+    id: UUID
+    apu_id: UUID
+    version_number: int
+    status: str
+    base_date: date
+    direct_cost_cents: int
+    notes: str | None
+    change_reason: str | None
+    published_at: datetime | None
+    row_version: int
+    components: list[ApuComponentRead]
+
+
+class ApuRead(OrmSchema):
+    id: UUID
+    code: str
+    name: str
+    description: str | None
+    output_unit_id: UUID
+    status: str
+    archived_at: datetime | None
+
+
+class ApuDetail(ApuRead):
+    versions: list[ApuVersionRead]
+
+
+class VersionMutation(BaseModel):
+    row_version: int = Field(ge=1)
+
+
+class VersionUpdate(VersionMutation):
+    notes: str | None = None
+
+
+class PublishRequest(VersionMutation):
+    reason: str | None = None
+
+
+class DuplicateRequest(BaseModel):
+    reason: str | None = None

@@ -1,0 +1,321 @@
+from datetime import datetime, timezone
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from app.apus import repository
+from app.apus.models import Apu, ApuComponent, ApuVersion
+from app.apus.schemas import (
+    ApuComponentCreate,
+    ApuComponentRead,
+    ApuCreate,
+    ApuDetail,
+    ApuVersionRead,
+    DuplicateRequest,
+    PublishRequest,
+    VersionUpdate,
+)
+from app.core.audit import write_audit_event
+from app.core.errors import DomainError
+from app.costs.calculator import component_total
+from app.projects import repository as project_repository
+from app.resources import repository as resource_repository
+
+
+def _version_snapshot(version: ApuVersion) -> dict:
+    return ApuVersionRead.model_validate(version).model_dump(mode="json")
+
+
+def _component_snapshot(component: ApuComponent) -> dict:
+    return ApuComponentRead.model_validate(component).model_dump(mode="json")
+
+
+def require_apu(session: Session, apu_id: UUID) -> Apu:
+    apu = repository.get_apu(session, apu_id)
+    if not apu:
+        raise DomainError("APU_NOT_FOUND", "APU no encontrado.", status_code=404)
+    return apu
+
+
+def require_version(
+    session: Session,
+    apu_id: UUID,
+    version_id: UUID,
+    *,
+    for_update: bool = False,
+) -> ApuVersion:
+    version = repository.get_version(session, apu_id, version_id, for_update=for_update)
+    if not version:
+        raise DomainError("APU_VERSION_NOT_FOUND", "Versión de APU no encontrada.", status_code=404)
+    return version
+
+
+def require_editable(version: ApuVersion, expected_version: int) -> None:
+    if version.status != "draft":
+        raise DomainError(
+            "APU_VERSION_IMMUTABLE",
+            "Las versiones publicadas no se pueden modificar.",
+            status_code=409,
+        )
+    if version.row_version != expected_version:
+        raise DomainError(
+            "APU_VERSION_CONFLICT",
+            "La versión fue modificada por otra operación.",
+            status_code=409,
+        )
+
+
+def recalculate_version(version: ApuVersion) -> int:
+    for component in version.components:
+        component.subtotal_cents = component_total(
+            component.unit_price_cents,
+            component.consumption_coefficient,
+            component.waste_rate,
+        )
+    version.direct_cost_cents = sum(item.subtotal_cents for item in version.components)
+    return version.direct_cost_cents
+
+
+def create_apu(session: Session, data: ApuCreate, correlation_id: UUID) -> Apu:
+    if repository.get_apu_by_code(session, data.code):
+        raise DomainError("APU_CODE_EXISTS", "Ya existe un APU con ese código.", status_code=409, field="code")
+    if not project_repository.get_unit(session, data.output_unit_id):
+        raise DomainError("UNIT_NOT_FOUND", "Unidad no encontrada.", status_code=404, field="output_unit_id")
+    apu = Apu(
+        code=data.code,
+        name=data.name,
+        description=data.description,
+        output_unit_id=data.output_unit_id,
+    )
+    version = ApuVersion(
+        apu=apu,
+        version_number=1,
+        status="draft",
+        base_date=data.base_date,
+    )
+    session.add_all([apu, version])
+    session.flush()
+    write_audit_event(
+        session,
+        entity_type="apu",
+        entity_id=apu.id,
+        action="create",
+        before=None,
+        after=ApuDetail.model_validate(apu).model_dump(mode="json"),
+        correlation_id=correlation_id,
+    )
+    write_audit_event(
+        session,
+        entity_type="apu_version",
+        entity_id=version.id,
+        action="create",
+        before=None,
+        after=_version_snapshot(version),
+        correlation_id=correlation_id,
+    )
+    session.commit()
+    return apu
+
+
+def add_component(
+    session: Session,
+    apu_id: UUID,
+    version_id: UUID,
+    data: ApuComponentCreate,
+    correlation_id: UUID,
+) -> Apu:
+    apu = require_apu(session, apu_id)
+    version = require_version(session, apu_id, version_id)
+    require_editable(version, data.row_version)
+    before = _version_snapshot(version)
+    resource = resource_repository.get_resource(session, data.resource_id)
+    price = session.get(resource_repository.ResourcePrice, data.resource_price_id)
+    if not resource:
+        raise DomainError("RESOURCE_NOT_FOUND", "Recurso no encontrado.", status_code=404)
+    if not price or price.resource_id != resource.id:
+        raise DomainError(
+            "RESOURCE_PRICE_MISMATCH",
+            "El precio seleccionado no pertenece al recurso.",
+            status_code=422,
+            field="resource_price_id",
+        )
+    component = ApuComponent(
+        version=version,
+        resource_id=resource.id,
+        resource_price_id=price.id,
+        consumption_coefficient=data.consumption_coefficient,
+        waste_rate=data.waste_rate,
+        performance=data.performance,
+        sort_order=data.sort_order,
+        unit_price_cents=price.amount_cents,
+    )
+    component.subtotal_cents = component_total(
+        component.unit_price_cents,
+        component.consumption_coefficient,
+        component.waste_rate,
+    )
+    session.add(component)
+    version.row_version += 1
+    recalculate_version(version)
+    session.flush()
+    write_audit_event(
+        session,
+        entity_type="apu_component",
+        entity_id=component.id,
+        action="create",
+        before=None,
+        after=_component_snapshot(component),
+        correlation_id=correlation_id,
+    )
+    write_audit_event(
+        session,
+        entity_type="apu_version",
+        entity_id=version.id,
+        action="update",
+        before=before,
+        after=_version_snapshot(version),
+        correlation_id=correlation_id,
+    )
+    session.commit()
+    return apu
+
+
+def recalculate(
+    session: Session,
+    apu_id: UUID,
+    version_id: UUID,
+    expected_version: int,
+    correlation_id: UUID,
+) -> ApuVersion:
+    version = require_version(session, apu_id, version_id)
+    require_editable(version, expected_version)
+    before = _version_snapshot(version)
+    recalculate_version(version)
+    version.row_version += 1
+    session.flush()
+    write_audit_event(
+        session,
+        entity_type="apu_version",
+        entity_id=version.id,
+        action="recalculate",
+        before=before,
+        after=_version_snapshot(version),
+        correlation_id=correlation_id,
+    )
+    session.commit()
+    return version
+
+
+def update_version(
+    session: Session,
+    apu_id: UUID,
+    version_id: UUID,
+    data: VersionUpdate,
+    correlation_id: UUID,
+) -> ApuVersion:
+    version = require_version(session, apu_id, version_id)
+    require_editable(version, data.row_version)
+    before = _version_snapshot(version)
+    version.notes = data.notes
+    version.row_version += 1
+    session.flush()
+    write_audit_event(
+        session,
+        entity_type="apu_version",
+        entity_id=version.id,
+        action="update",
+        before=before,
+        after=_version_snapshot(version),
+        correlation_id=correlation_id,
+    )
+    session.commit()
+    return version
+
+
+def publish(
+    session: Session,
+    apu_id: UUID,
+    version_id: UUID,
+    data: PublishRequest,
+    correlation_id: UUID,
+) -> ApuVersion:
+    apu = require_apu(session, apu_id)
+    version = require_version(session, apu_id, version_id, for_update=True)
+    require_editable(version, data.row_version)
+    if not version.components:
+        raise DomainError(
+            "PUBLISHING_BLOCKED",
+            "Agrega al menos un componente antes de publicar.",
+            field="components",
+        )
+    before = _version_snapshot(version)
+    recalculate_version(version)
+    version.status = "published"
+    version.change_reason = data.reason
+    version.published_at = datetime.now(timezone.utc)
+    version.row_version += 1
+    apu.status = "published"
+    session.flush()
+    write_audit_event(
+        session,
+        entity_type="apu_version",
+        entity_id=version.id,
+        action="publish",
+        before=before,
+        after=_version_snapshot(version),
+        reason=data.reason,
+        correlation_id=correlation_id,
+    )
+    session.commit()
+    return version
+
+
+def duplicate(
+    session: Session,
+    apu_id: UUID,
+    version_id: UUID,
+    data: DuplicateRequest,
+    correlation_id: UUID,
+) -> ApuVersion:
+    source = require_version(session, apu_id, version_id)
+    if source.status != "published":
+        raise DomainError("APU_DUPLICATION_BLOCKED", "Solo se duplican versiones publicadas.", status_code=409)
+    draft = ApuVersion(
+        apu_id=apu_id,
+        version_number=repository.next_version_number(session, apu_id),
+        status="draft",
+        base_date=source.base_date,
+        direct_cost_cents=source.direct_cost_cents,
+        notes=source.notes,
+        change_reason=data.reason,
+    )
+    session.add(draft)
+    session.flush()
+    for original in source.components:
+        session.add(
+            ApuComponent(
+                apu_version_id=draft.id,
+                resource_id=original.resource_id,
+                resource_price_id=original.resource_price_id,
+                consumption_coefficient=original.consumption_coefficient,
+                waste_rate=original.waste_rate,
+                performance=original.performance,
+                sort_order=original.sort_order,
+                unit_price_cents=original.unit_price_cents,
+                subtotal_cents=original.subtotal_cents,
+            )
+        )
+    session.flush()
+    session.refresh(draft)
+    write_audit_event(
+        session,
+        entity_type="apu_version",
+        entity_id=draft.id,
+        action="duplicate",
+        before=None,
+        after=_version_snapshot(draft),
+        reason=data.reason,
+        correlation_id=correlation_id,
+    )
+    session.commit()
+    return draft

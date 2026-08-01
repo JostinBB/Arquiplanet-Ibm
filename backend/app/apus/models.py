@@ -17,7 +17,10 @@ class Apu(Base, TimestampMixin, ArchiveMixin):
     description: Mapped[str | None] = mapped_column(Text)
     output_unit_id: Mapped[UUID] = mapped_column(ForeignKey("units.id"))
     status: Mapped[str] = mapped_column(String(30), default="draft", index=True)
-    versions: Mapped[list["ApuVersion"]] = relationship(back_populates="apu")
+    versions: Mapped[list["ApuVersion"]] = relationship(
+        back_populates="apu",
+        order_by="ApuVersion.version_number",
+    )
 
 
 class ApuVersion(Base, TimestampMixin, VersionMixin):
