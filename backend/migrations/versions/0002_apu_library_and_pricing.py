@@ -34,8 +34,7 @@ def upgrade() -> None:
             sa.Column(
                 "classification",
                 sa.String(length=50),
-                nullable=False,
-                server_default="general",
+                nullable=True,
             )
         )
         batch_op.create_foreign_key(
@@ -43,6 +42,12 @@ def upgrade() -> None:
         )
         batch_op.create_foreign_key(
             "fk_apus_source_apu_id_apus", "apus", ["source_apu_id"], ["id"]
+        )
+        batch_op.create_check_constraint(
+            "ck_apus_classification",
+            "classification IS NULL OR classification IN "
+            "('preliminares', 'drenes_subdrenes', 'hidrosanitarias', 'cimentacion', "
+            "'estructura_metalica', 'mamposteria', 'acabados', 'electrico', 'exteriores')",
         )
 
     with op.batch_alter_table("apu_versions", schema=None) as batch_op:
@@ -102,10 +107,17 @@ def upgrade() -> None:
 
     with op.batch_alter_table("budget_sections", schema=None) as batch_op:
         batch_op.add_column(sa.Column("classification", sa.String(length=50), nullable=True))
+        batch_op.create_check_constraint(
+            "ck_budget_sections_classification",
+            "classification IS NULL OR classification IN "
+            "('preliminares', 'drenes_subdrenes', 'hidrosanitarias', 'cimentacion', "
+            "'estructura_metalica', 'mamposteria', 'acabados', 'electrico', 'exteriores')",
+        )
 
 
 def downgrade() -> None:
     with op.batch_alter_table("budget_sections", schema=None) as batch_op:
+        batch_op.drop_constraint("ck_budget_sections_classification", type_="check")
         batch_op.drop_column("classification")
 
     with op.batch_alter_table("apu_components", schema=None) as batch_op:
@@ -117,6 +129,7 @@ def downgrade() -> None:
         batch_op.drop_column("indirect_rate")
 
     with op.batch_alter_table("apus", schema=None) as batch_op:
+        batch_op.drop_constraint("ck_apus_classification", type_="check")
         batch_op.drop_constraint("fk_apus_source_apu_id_apus", type_="foreignkey")
         batch_op.drop_constraint("fk_apus_project_id_projects", type_="foreignkey")
         batch_op.drop_column("classification")

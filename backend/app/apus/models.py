@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, Numeric, String, Text, UniqueConstraint, Uuid
+from sqlalchemy import BigInteger, CheckConstraint, Date, DateTime, ForeignKey, Numeric, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.models import ArchiveMixin, Base, TimestampMixin, VersionMixin
@@ -10,12 +10,22 @@ from app.core.models import ArchiveMixin, Base, TimestampMixin, VersionMixin
 
 class Apu(Base, TimestampMixin, ArchiveMixin):
     __tablename__ = "apus"
+    __table_args__ = (
+        CheckConstraint(
+            "classification IS NULL OR classification IN "
+            "('preliminares', 'drenes_subdrenes', 'hidrosanitarias', 'cimentacion', "
+            "'estructura_metalica', 'mamposteria', 'acabados', 'electrico', 'exteriores')",
+            name="ck_apus_classification",
+        ),
+    )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
     code: Mapped[str] = mapped_column(String(50), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(255), index=True)
     description: Mapped[str | None] = mapped_column(Text)
     output_unit_id: Mapped[UUID] = mapped_column(ForeignKey("units.id"))
+    scope: Mapped[str] = mapped_column(String(30), default="general")
+    classification: Mapped[str | None] = mapped_column(String(50))
     status: Mapped[str] = mapped_column(String(30), default="draft", index=True)
     versions: Mapped[list["ApuVersion"]] = relationship(
         back_populates="apu",

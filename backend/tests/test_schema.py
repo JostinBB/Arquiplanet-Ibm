@@ -5,6 +5,8 @@ from uuid import uuid4
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import BigInteger, Numeric, create_engine, inspect, text
+from sqlalchemy.exc import IntegrityError
+import pytest
 
 from app.core.models import Base
 
@@ -34,6 +36,12 @@ EXPECTED_LIBRARY_COLUMNS = {
     "apu_components": {"input_quantity"},
     "budget_sections": {"classification"},
 }
+
+CLASSIFICATION_CHECK = (
+    "classification IS NULL OR classification IN "
+    "('preliminares', 'drenes_subdrenes', 'hidrosanitarias', 'cimentacion', "
+    "'estructura_metalica', 'mamposteria', 'acabados', 'electrico', 'exteriores')"
+)
 
 
 def test_model_registry_contains_all_domain_tables():
@@ -71,6 +79,19 @@ def test_published_aggregates_have_optimistic_versions():
     assert "row_version" in Base.metadata.tables["budgets"].c
 
 
+def test_model_classification_constraints_match_the_official_catalog():
+    for table_name, constraint_name in [
+        ("apus", "ck_apus_classification"),
+        ("budget_sections", "ck_budget_sections_classification"),
+    ]:
+        constraints = {
+            constraint.name: str(constraint.sqltext)
+            for constraint in Base.metadata.tables[table_name].constraints
+            if constraint.name == constraint_name
+        }
+        assert constraints == {constraint_name: CLASSIFICATION_CHECK}
+
+
 def test_library_migration_creates_and_drops_the_schema(tmp_path):
     database_path = tmp_path / "migration.db"
     database_url = f"sqlite:///{database_path.as_posix()}"
@@ -84,6 +105,8 @@ def test_library_migration_creates_and_drops_the_schema(tmp_path):
     for table_name, expected_columns in EXPECTED_LIBRARY_COLUMNS.items():
         actual_columns = {column["name"] for column in inspector.get_columns(table_name)}
         assert expected_columns <= actual_columns
+    apu_columns = {column["name"]: column for column in inspector.get_columns("apus")}
+    assert apu_columns["classification"]["default"] is None
 
     command.downgrade(config, "base")
     assert not (EXPECTED_TABLES & set(inspect(engine).get_table_names()))
@@ -218,7 +241,7 @@ def test_library_migration_backfills_prices_and_input_quantities(tmp_path):
             text("SELECT classification FROM budget_sections WHERE id = :id"), {"id": section_id}
         ).one()
 
-    assert apu == ("general", "general")
+    assert apu == ("general", None)
     assert Decimal(str(version.indirect_rate)) == Decimal("0")
     assert version.other_indirect_cents == 0
     assert version.unit_price_cents == 1234
@@ -227,4 +250,16 @@ def test_library_migration_backfills_prices_and_input_quantities(tmp_path):
     assert components[equipment_component_id]["subtotal_cents"] == 900
     assert components[material_component_id]["subtotal_cents"] == 334
     assert section.classification is None
+    with pytest.raises(IntegrityError):
+        with engine.begin() as connection:
+            connection.execute(
+                text("UPDATE apus SET classification = 'invalid' WHERE id = :id"),
+                {"id": apu_id},
+            )
+    with pytest.raises(IntegrityError):
+        with engine.begin() as connection:
+            connection.execute(
+                text("UPDATE budget_sections SET classification = 'invalid' WHERE id = :id"),
+                {"id": section_id},
+            )
     engine.dispose()
