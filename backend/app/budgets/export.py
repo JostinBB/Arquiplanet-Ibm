@@ -158,6 +158,8 @@ def build_budget_workbook(
                     _dollars(item.subtotal_cents),
                 ]
             )
+            budget_sheet.cell(row_number, 1).number_format = "@"
+            budget_sheet.cell(row_number, 2).number_format = "@"
             budget_sheet.cell(row_number, 4).number_format = DECIMAL_FORMAT
             budget_sheet.cell(row_number, 6).number_format = MONEY_FORMAT
             budget_sheet.cell(row_number, 7).number_format = MONEY_FORMAT
@@ -201,6 +203,7 @@ def build_budget_workbook(
                     _dollars(component.subtotal_cents),
                 ]
             )
+            apu_sheet.cell(row_number, 1).number_format = "@"
             for column in (6, 7, 8):
                 apu_sheet.cell(row_number, column).number_format = DECIMAL_FORMAT
             for column in (9, 10):
@@ -229,6 +232,7 @@ def build_budget_workbook(
                 _dollars(component.unit_price_cents),
             ]
         )
+        resource_sheet.cell(row_number, 1).number_format = "@"
         resource_sheet.cell(row_number, 6).number_format = MONEY_FORMAT
         row_number += 1
     _finish_table(resource_sheet, row_number - 1, 6)

@@ -66,7 +66,9 @@ def test_initial_migration_creates_and_drops_the_schema(tmp_path):
     config.set_main_option("sqlalchemy.url", database_url)
 
     command.upgrade(config, "head")
-    assert EXPECTED_TABLES <= set(inspect(create_engine(database_url)).get_table_names())
+    engine = create_engine(database_url)
+    assert EXPECTED_TABLES <= set(inspect(engine).get_table_names())
 
     command.downgrade(config, "base")
-    assert not (EXPECTED_TABLES & set(inspect(create_engine(database_url)).get_table_names()))
+    assert not (EXPECTED_TABLES & set(inspect(engine).get_table_names()))
+    engine.dispose()

@@ -32,6 +32,10 @@ def test_export_contains_official_values_and_traceability(client):
     assert workbook["Resumen"]["B8"].value == 164.43
     assert workbook["Presupuesto"]["F3"].value == 65.77
     assert workbook["Presupuesto"]["G3"].value == 164.43
+    assert workbook["Presupuesto"]["A3"].number_format == "@"
+    assert workbook["Presupuesto"]["B3"].number_format == "@"
+    assert workbook["Presupuesto"]["A3"].data_type == "s"
+    assert workbook["Presupuesto"]["B3"].data_type == "s"
     assert workbook["APUs"]["J3"].value == 65.77
     assert workbook["Recursos"]["F3"].value == 8.7
     assert workbook["Trazabilidad"]["B6"].value == "local-admin"

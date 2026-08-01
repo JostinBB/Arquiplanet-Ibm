@@ -22,6 +22,7 @@ def session() -> Iterator[Session]:
     with Session(engine, expire_on_commit=False) as database_session:
         yield database_session
     Base.metadata.drop_all(engine)
+    engine.dispose()
 
 
 @pytest.fixture

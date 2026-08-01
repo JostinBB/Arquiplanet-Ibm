@@ -4,12 +4,16 @@ import { describe, expect, it, vi } from "vitest";
 
 import { PriceForm } from "../src/modules/resources/PricesPanel";
 import { api } from "../src/shared/api";
-import { parseUsdCents } from "../src/shared/format";
+import { parseUsdCents, todayIso } from "../src/shared/format";
 
 describe("precios exactos", () => {
   it("convierte moneda ecuatoriana a centavos sin float", () => {
     expect(parseUsdCents("10,25")).toBe(1025);
     expect(parseUsdCents("1.250,07")).toBe(125007);
+  });
+
+  it("usa la fecha civil local aunque UTC ya sea el día siguiente", () => {
+    expect(todayIso(new Date(2026, 6, 31, 23, 30))).toBe("2026-07-31");
   });
 
   it("envía 1025 centavos para un precio visible de 10,25", async () => {

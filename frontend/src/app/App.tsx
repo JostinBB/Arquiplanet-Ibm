@@ -9,25 +9,6 @@ import { ApusPage } from "../modules/apus/ApusPage";
 import { BudgetsPage } from "../modules/budgets/BudgetsPage";
 import { AuditPage } from "../modules/audit/AuditPage";
 
-function Placeholder({ title, note }: { title: string; note: string }) {
-  return (
-    <section className="page-stack">
-      <header className="page-heading">
-        <div>
-          <p className="eyebrow">Banco técnico / 2026</p>
-          <h1>{title}</h1>
-          <p>{note}</p>
-        </div>
-      </header>
-      <div className="empty-state">
-        <span className="coordinate">AP · 00</span>
-        <h2>Módulo listo para datos</h2>
-        <p>El registro se conectará con la API auditable en el siguiente bloque.</p>
-      </div>
-    </section>
-  );
-}
-
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
