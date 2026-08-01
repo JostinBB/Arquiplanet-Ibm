@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { api } from "../../shared/api";
@@ -35,10 +35,6 @@ export function ApuEditor({
   const [showComponent, setShowComponent] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>();
-  useEffect(() => {
-    setApu(initialApu);
-    setPreferredVersionId(initialVersionId);
-  }, [initialApu, initialVersionId]);
   const version = useMemo(
     () =>
       [...(apu.versions ?? [])].sort(

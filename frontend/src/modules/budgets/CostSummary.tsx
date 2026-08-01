@@ -2,7 +2,7 @@ import { formatUsd } from "../../shared/format";
 import { workClassifications } from "../../shared/catalogs";
 import type { Budget, WorkClassification } from "../../shared/types";
 
-export const classificationCatalog = workClassifications;
+const classificationCatalog = workClassifications;
 
 export function CostSummary({ budget }: { budget: Budget }) {
   let taxes = 0; let indirect = 0;

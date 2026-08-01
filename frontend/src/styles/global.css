@@ -79,7 +79,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .feedback.success { color: #1b573b; background: #e4f2e9; border-color: #3a885e; }
 .table-title { min-height: 76px; padding: 18px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); }
 .table-title > strong { color: var(--green-700); font: 12px "Cascadia Mono", monospace; }
-.table-scroll { overflow-x: auto; }
+.table-scroll { min-width: 0; max-width: 100%; overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 12px; }
 th { height: 38px; padding: 0 14px; color: #52615b; background: #edf1ed; border-bottom: 1px solid var(--line); text-align: left; font: 10px "Cascadia Mono", monospace; text-transform: uppercase; letter-spacing: .045em; white-space: nowrap; }
 td { padding: 13px 14px; border-bottom: 1px solid #e2e6e3; vertical-align: top; }
@@ -192,6 +192,7 @@ td small { display: block; max-width: 320px; margin-top: 4px; color: var(--muted
   .toolbar-actions .button { flex: 1 1 150px; }
   .form-grid, .split-workspace, .apu-workspace, .budget-workspace, .budget-body { grid-template-columns: 1fr; }
   .table-panel, .apu-detail, .budget-detail, .budget-index, .apu-index { min-width: 0; }
+  .apu-index .record-list { max-height: 55vh; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
   .detail-panel { position: static; }
   .component-form { grid-template-columns: 1fr; }
   .cost-summary { grid-template-columns: 1fr 1fr; }
@@ -270,6 +271,7 @@ td small { display: block; max-width: 320px; margin-top: 4px; color: var(--muted
 .record-check input { width: 17px; height: 17px; accent-color: var(--green-900); }
 .record-list > article > button { padding: 13px 15px; display: grid; grid-template-columns: 1fr auto; gap: 5px 10px; color: var(--ink); background: transparent; border: 0; text-align: left; cursor: pointer; }
 
+.apu-component-groups, .component-category { min-width: 0; }
 .apu-component-groups { display: grid; gap: 0; }
 .component-category { border-bottom: 1px solid var(--line); }
 .component-category > header { min-height: 48px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; color: #fff; background: var(--green-900); }

@@ -85,9 +85,11 @@ describe("resumen del presupuesto", () => {
     await user.selectOptions(screen.getByLabelText(/clasificación/i), "cimentacion");
     await user.click(screen.getByRole("button", { name: /guardar capítulo/i }));
 
-    expect(post).toHaveBeenNthCalledWith(1, "/budgets/budget-1/sections", expect.objectContaining({
-      code: "CIM", name: "CIMENTACIÓN", classification: "cimentacion",
-    }));
+    expect(post).toHaveBeenNthCalledWith(1, "/budgets/budget-1/sections", {
+      classification: "cimentacion",
+      parent_id: null,
+      row_version: 3,
+    });
 
     await user.click(screen.getByRole("button", { name: /partida/i }));
     expect(screen.queryByRole("option", { name: /APU-9999/i })).not.toBeInTheDocument();

@@ -41,6 +41,8 @@ def test_export_contains_official_values_and_traceability(client):
     assert workbook["APUs"]["J3"].value == 65.77
     assert workbook["Presupuesto"]["H2"].value == "Clasificaci" + chr(243) + "n"
     assert workbook["Presupuesto"]["H3"].value == "cimentacion"
+    assert "A1:H1" in {str(merged) for merged in workbook["Presupuesto"].merged_cells.ranges}
+    assert workbook["Presupuesto"]["H2"].fill.fgColor.rgb == workbook["Presupuesto"]["G2"].fill.fgColor.rgb
     assert workbook["APUs"]["S2"].value == "Precio unitario completo"
     assert workbook["APUs"]["S3"].value == 65.77
     assert workbook["Recursos"]["F3"].value == 8.7

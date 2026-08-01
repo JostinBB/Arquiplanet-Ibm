@@ -149,8 +149,8 @@ def build_budget_workbook(
     _style_sheet(
         budget_sheet,
         "Presupuesto detallado",
-        ["Rubro", "Código", "Descripción", "Cantidad", "Unidad", "P. unitario", "Subtotal"],
-        [15, 16, 42, 15, 13, 17, 18],
+        ["Rubro", "Código", "Descripción", "Cantidad", "Unidad", "P. unitario", "Subtotal", "Clasificación"],
+        [15, 16, 42, 15, 13, 17, 18, 22],
     )
     row_number = 3
     for section in budget.sections:
@@ -173,11 +173,6 @@ def build_budget_workbook(
             budget_sheet.cell(row_number, 6).number_format = MONEY_FORMAT
             budget_sheet.cell(row_number, 7).number_format = MONEY_FORMAT
             row_number += 1
-    classification_header = budget_sheet.cell(2, 8, "Clasificación")
-    classification_header.fill = PatternFill("solid", fgColor=COPPER)
-    classification_header.font = Font(color=WHITE, bold=True)
-    classification_header.alignment = Alignment(vertical="center", wrap_text=True)
-    budget_sheet.column_dimensions["H"].width = 22
     _finish_table(budget_sheet, row_number - 1, 8)
 
     apu_sheet = workbook["APUs"]

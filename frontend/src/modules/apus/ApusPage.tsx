@@ -123,7 +123,10 @@ export function ApusPage() {
           <button type="button" onClick={() => { setSelected(apu.id); setSelectedVersionId(undefined); }}><span className="code-cell">{apu.code}</span><strong>{apu.name}</strong><StatusBadge status={apu.status} /></button>
         </article>)}</div> : <EmptyRows>{waitingForProject ? "Selecciona un proyecto para consultar su biblioteca." : "No hay APUs para estos filtros."}</EmptyRows>}
       </aside>
-      <section className="table-panel apu-detail">{detail.data ? <ApuEditor initialApu={detail.data} initialVersionId={selectedVersionId} resources={resources.data ?? []} units={units.data ?? []} onChanged={() => queryClient.invalidateQueries({ queryKey: ["apu", selected] })} /> : <div className="detail-empty"><span className="coordinate">APU / V</span><h2>Selecciona un análisis</h2><p>Revisa componentes, costo directo y estado de publicación.</p></div>}</section>
+      <section className="table-panel apu-detail">{detail.data ? <ApuEditor key={`${detail.data.id}:${detail.data.status}:${detail.data.versions?.map((version) => version.row_version).join(",")}`} initialApu={detail.data} initialVersionId={selectedVersionId} resources={resources.data ?? []} units={units.data ?? []} onChanged={() => Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["apu", selected] }),
+        queryClient.invalidateQueries({ queryKey: ["apus"] }),
+      ]).then(() => undefined)} /> : <div className="detail-empty"><span className="coordinate">APU / V</span><h2>Selecciona un análisis</h2><p>Revisa componentes, costo directo y estado de publicación.</p></div>}</section>
     </div>
   </section>;
 }

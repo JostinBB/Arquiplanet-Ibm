@@ -23,6 +23,22 @@ const replanteo: Apu = {
     notes: null, change_reason: null, published_at: "2026-08-01T12:00:00Z", row_version: 3, components: [],
   }],
 };
+const draftReplanteo: Apu = {
+  ...replanteo,
+  status: "draft",
+  versions: [{
+    ...replanteo.versions![0],
+    status: "draft",
+    published_at: null,
+    row_version: 1,
+    components: [{
+      id: "component-1", resource_id: "resource-1", resource_price_id: "price-1",
+      input_quantity: "1.000000", consumption_coefficient: "1.000000",
+      waste_rate: "0.000000", performance: null, sort_order: 1,
+      unit_price_cents: 1000, subtotal_cents: 1000,
+    }],
+  }],
+};
 const project: Project = {
   id: "project-1", code: "PRJ-001", name: "Casa Cuenca", description: null,
   country: "Ecuador", province: "Azuay", canton: "Cuenca", parish: null, address: null,
@@ -32,10 +48,11 @@ const project: Project = {
 const sourceProject: Project = { ...project, id: "project-2", code: "PRJ-002", name: "Edificio Centro" };
 const outputUnit = { id: "unit-1", code: "m3", name: "Metro cúbico", symbol: "m³", dimension: "volume", display_precision: 3, archived_at: null };
 
-function renderLibrary() {
+function renderLibrary(source: Apu | (() => Apu) = replanteo) {
+  const currentApu = () => typeof source === "function" ? source() : source;
   vi.spyOn(api, "get").mockImplementation(async (path) => {
-    if (path.startsWith("/apus?")) return [replanteo];
-    if (path === `/apus/${replanteo.id}`) return replanteo;
+    if (path.startsWith("/apus?")) return [currentApu()];
+    if (path === `/apus/${currentApu().id}`) return currentApu();
     if (path === "/projects") return [project, sourceProject];
     if (path === "/units") return [outputUnit];
     if (path === "/resources") return [];
@@ -52,6 +69,29 @@ afterEach(() => {
 });
 
 describe("biblioteca de APUs", () => {
+  it("habilita la selección del APU en la biblioteca al publicarlo", async () => {
+    const user = userEvent.setup();
+    let currentApu = draftReplanteo;
+    const publishedVersion = {
+      ...draftReplanteo.versions![0],
+      status: "published",
+      published_at: "2026-08-01T12:00:00Z",
+      row_version: 2,
+    };
+    window.history.replaceState({}, "", `/apus?apu=${draftReplanteo.id}`);
+    vi.spyOn(api, "post").mockImplementation(async () => {
+      currentApu = { ...draftReplanteo, status: "published", versions: [publishedVersion] };
+      return publishedVersion;
+    });
+    renderLibrary(() => currentApu);
+
+    const checkbox = await screen.findByRole("checkbox", { name: /replanteo/i });
+    expect(checkbox).toBeDisabled();
+    await user.click(await screen.findByRole("button", { name: /publicar apu/i }));
+
+    expect(checkbox).toBeEnabled();
+  });
+
   it("copia solo los APUs marcados al proyecto elegido", async () => {
     const user = userEvent.setup();
     vi.mocked(copyApusToProject).mockResolvedValue([]);

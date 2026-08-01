@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 
 import { api } from "../../shared/api";
 import {
@@ -7,10 +7,11 @@ import {
   normalizeDecimal,
 } from "../../shared/format";
 import type { Apu, Budget, Unit } from "../../shared/types";
+import { workClassifications as classificationCatalog } from "../../shared/catalogs";
 import { Feedback } from "../../shared/components/Feedback";
 import { StatusBadge } from "../../shared/components/StatusBadge";
 import { AuditTimeline } from "./AuditTimeline";
-import { classificationCatalog, CostSummary } from "./CostSummary";
+import { CostSummary } from "./CostSummary";
 
 export function BudgetEditor({
   initialBudget,
@@ -31,7 +32,6 @@ export function BudgetEditor({
   const [error, setError] = useState<unknown>();
   const [itemSectionId, setItemSectionId] = useState("");
   const [selectedApuVersionId, setSelectedApuVersionId] = useState("");
-  useEffect(() => setBudget(initialBudget), [initialBudget]);
   const publishedVersions = useMemo(
     () =>
       apus
@@ -70,11 +70,8 @@ export function BudgetEditor({
     const classification = classificationCatalog.find((entry) => entry.value === data.get("classification"));
     if (!classification) return;
     void mutate(`/budgets/${budget.id}/sections`, {
-      code: classification.code,
-      name: classification.label,
       classification: classification.value,
       parent_id: null,
-      sort_order: budget.sections.length + 1,
       row_version: budget.row_version,
     });
   }

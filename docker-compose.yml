@@ -44,7 +44,7 @@ services:
     ports:
       - "${FRONTEND_PORT:-5173}:8080"
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/"]
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
       interval: 10s
       timeout: 4s
       retries: 8
