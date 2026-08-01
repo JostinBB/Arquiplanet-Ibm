@@ -65,6 +65,16 @@ def require_editable(version: ApuVersion, expected_version: int) -> None:
         )
 
 
+def ensure_price_valid(price, base_date) -> None:
+    if price.valid_from > base_date or (price.valid_to is not None and price.valid_to < base_date):
+        raise DomainError(
+            "RESOURCE_PRICE_NOT_VALID",
+            "El precio no está vigente en la fecha base del APU.",
+            status_code=422,
+            field="resource_price_id",
+        )
+
+
 def recalculate_version(version: ApuVersion) -> int:
     for component in version.components:
         component.subtotal_cents = component_total(
@@ -125,7 +135,7 @@ def add_component(
     correlation_id: UUID,
 ) -> Apu:
     apu = require_apu(session, apu_id)
-    version = require_version(session, apu_id, version_id)
+    version = require_version(session, apu_id, version_id, for_update=True)
     require_editable(version, data.row_version)
     before = _version_snapshot(version)
     resource = resource_repository.get_resource(session, data.resource_id)
@@ -139,6 +149,7 @@ def add_component(
             status_code=422,
             field="resource_price_id",
         )
+    ensure_price_valid(price, version.base_date)
     component = ApuComponent(
         version=version,
         resource_id=resource.id,
@@ -187,7 +198,7 @@ def recalculate(
     expected_version: int,
     correlation_id: UUID,
 ) -> ApuVersion:
-    version = require_version(session, apu_id, version_id)
+    version = require_version(session, apu_id, version_id, for_update=True)
     require_editable(version, expected_version)
     before = _version_snapshot(version)
     recalculate_version(version)
@@ -213,7 +224,7 @@ def update_version(
     data: VersionUpdate,
     correlation_id: UUID,
 ) -> ApuVersion:
-    version = require_version(session, apu_id, version_id)
+    version = require_version(session, apu_id, version_id, for_update=True)
     require_editable(version, data.row_version)
     before = _version_snapshot(version)
     version.notes = data.notes
@@ -248,6 +259,9 @@ def publish(
             "Agrega al menos un componente antes de publicar.",
             field="components",
         )
+    for component in version.components:
+        price = session.get(resource_repository.ResourcePrice, component.resource_price_id)
+        ensure_price_valid(price, version.base_date)
     before = _version_snapshot(version)
     recalculate_version(version)
     version.status = "published"

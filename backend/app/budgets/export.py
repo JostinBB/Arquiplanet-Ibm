@@ -116,26 +116,34 @@ def build_budget_workbook(
 
     summary = workbook["Resumen"]
     _style_sheet(summary, "Resumen del presupuesto", ["Dato", "Valor"], [28, 42])
+    indirect_total = sum(
+        adjustment.amount_cents for adjustment in budget.adjustments if adjustment.cost_type == "indirect"
+    )
+    tax_total = sum(
+        adjustment.amount_cents for adjustment in budget.adjustments if adjustment.cost_type == "tax"
+    )
     summary_rows = [
         ("Proyecto", f"{project.code} — {project.name}"),
         ("Presupuesto", f"{budget.code} — {budget.name}"),
         ("Revisión", budget.revision_number),
         ("Fecha base", budget.base_date),
         ("Costo directo", _dollars(budget.direct_total_cents)),
+        ("Costos indirectos", _dollars(indirect_total)),
+        ("Impuestos", _dollars(tax_total)),
         ("Total", _dollars(budget.total_cents)),
     ]
     for row_number, values in enumerate(summary_rows, start=3):
         summary.cell(row_number, 1, values[0])
         summary.cell(row_number, 2, values[1])
         summary.cell(row_number, 1).font = Font(bold=True, color=GREEN)
-        if row_number in (7, 8):
+        if row_number in (7, 8, 9, 10):
             summary.cell(row_number, 2).number_format = MONEY_FORMAT
     summary["B6"].number_format = "yyyy-mm-dd"
-    summary["A8"].fill = PatternFill("solid", fgColor=PALE)
-    summary["B8"].fill = PatternFill("solid", fgColor=PALE)
-    summary["A8"].font = Font(bold=True, color=GREEN)
-    summary["B8"].font = Font(bold=True, color=GREEN, size=13)
-    summary.auto_filter.ref = "A2:B8"
+    summary["A10"].fill = PatternFill("solid", fgColor=PALE)
+    summary["B10"].fill = PatternFill("solid", fgColor=PALE)
+    summary["A10"].font = Font(bold=True, color=GREEN)
+    summary["B10"].font = Font(bold=True, color=GREEN, size=13)
+    summary.auto_filter.ref = "A2:B10"
 
     budget_sheet = workbook["Presupuesto"]
     _style_sheet(

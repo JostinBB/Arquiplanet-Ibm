@@ -232,6 +232,7 @@ def upgrade() -> None:
     sa.Column('id', sa.Uuid(), nullable=False),
     sa.Column('budget_id', sa.Uuid(), nullable=False),
     sa.Column('name', sa.String(length=120), nullable=False),
+    sa.Column('cost_type', sa.String(length=30), nullable=False),
     sa.Column('kind', sa.String(length=30), nullable=False),
     sa.Column('sort_order', sa.Integer(), nullable=False),
     sa.Column('rate', sa.Numeric(precision=18, scale=6), nullable=True),
@@ -240,6 +241,7 @@ def upgrade() -> None:
     sa.Column('amount_cents', sa.BigInteger(), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
+    sa.CheckConstraint("cost_type IN ('indirect', 'tax')", name='ck_budget_adjustments_cost_type'),
     sa.ForeignKeyConstraint(['budget_id'], ['budgets.id'], ),
     sa.PrimaryKeyConstraint('id')
     )

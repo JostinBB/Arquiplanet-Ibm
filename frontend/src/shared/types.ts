@@ -51,7 +51,7 @@ export interface BudgetSection {
 
 export interface BudgetAdjustment {
   id: string; budget_id: string; name: string; kind: string; sort_order: number;
-  rate: string | null; fixed_cents: number | null; base: string; amount_cents: number;
+  cost_type: "indirect" | "tax"; rate: string | null; fixed_cents: number | null; base: string; amount_cents: number;
 }
 
 export interface Budget {

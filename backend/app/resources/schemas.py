@@ -66,7 +66,7 @@ class ResourcePriceCreate(BaseModel):
     valid_from: date
     valid_to: date | None = None
     tax_included: bool = False
-    tax_rate: Decimal | None = Field(default=None, ge=0)
+    tax_rate: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=6)
     notes: str | None = None
 
     @model_validator(mode="after")

@@ -25,9 +25,9 @@ class ApuCreate(BaseModel):
 class ApuComponentCreate(BaseModel):
     resource_id: UUID
     resource_price_id: UUID
-    consumption_coefficient: Decimal = Field(gt=0)
-    waste_rate: Decimal = Field(default=Decimal("0"), ge=0)
-    performance: Decimal | None = Field(default=None, gt=0)
+    consumption_coefficient: Decimal = Field(gt=0, max_digits=18, decimal_places=6)
+    waste_rate: Decimal = Field(default=Decimal("0"), ge=0, max_digits=18, decimal_places=6)
+    performance: Decimal | None = Field(default=None, gt=0, max_digits=18, decimal_places=6)
     sort_order: int = Field(default=0, ge=0)
     row_version: int = Field(ge=1)
 

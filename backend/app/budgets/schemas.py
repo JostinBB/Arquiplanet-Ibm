@@ -44,16 +44,17 @@ class SectionCreate(BudgetMutation):
 class ItemCreate(BudgetMutation):
     code: str = Field(min_length=1, max_length=50)
     description: str = Field(min_length=1)
-    quantity: Decimal = Field(gt=0)
+    quantity: Decimal = Field(gt=0, max_digits=18, decimal_places=6)
     apu_version_id: UUID
     sort_order: int = Field(default=0, ge=0)
 
 
 class AdjustmentCreate(BudgetMutation):
     name: str = Field(min_length=1, max_length=120)
+    cost_type: Literal["indirect", "tax"] = "indirect"
     kind: Literal["percentage", "fixed"]
     sort_order: int = Field(default=0, ge=0)
-    rate: Decimal | None = Field(default=None, ge=0)
+    rate: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=6)
     fixed_cents: int | None = Field(default=None, ge=0)
     base: Literal["direct", "running_total"] = "direct"
 
@@ -93,6 +94,7 @@ class BudgetAdjustmentRead(OrmSchema):
     id: UUID
     budget_id: UUID
     name: str
+    cost_type: str
     kind: str
     sort_order: int
     rate: Decimal | None
@@ -127,10 +129,22 @@ class SectionTotal(BaseModel):
     total_cents: int
 
 
+class CostTypeTotal(BaseModel):
+    cost_type: Literal["direct", "indirect", "tax"]
+    total_cents: int
+
+
+class ResourceCategoryTotal(BaseModel):
+    category: str
+    total_cents: int
+
+
 class BudgetSummary(BaseModel):
     budget_id: UUID
     currency: str
     direct_total_cents: int
     adjustment_total_cents: int
     total_cents: int
+    cost_type_totals: list[CostTypeTotal]
+    resource_category_totals: list[ResourceCategoryTotal]
     section_totals: list[SectionTotal]

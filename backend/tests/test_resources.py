@@ -113,3 +113,39 @@ def test_negative_price_is_rejected(client):
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_published_resource_technical_identity_is_immutable(client):
+    from tests.test_apus import create_apu_with_component
+
+    apu, resource, _ = create_apu_with_component(client)
+    version = apu["versions"][0]
+    published = client.post(
+        f"/api/v1/apus/{apu['id']}/versions/{version['id']}/publish",
+        json={"row_version": version["row_version"]},
+    )
+    assert published.status_code == 200
+    other_unit = create_unit(client, code="kg")
+
+    response = client.patch(
+        f"/api/v1/resources/{resource['id']}",
+        json={"unit_id": other_unit["id"]},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "RESOURCE_PUBLISHED_REFERENCE"
+
+
+def test_resource_tax_rate_rejects_more_than_six_decimal_places(client):
+    unit = create_unit(client)
+    resource = create_resource(client, unit["id"])
+    response = client.post(
+        f"/api/v1/resources/{resource['id']}/prices",
+        json={
+            "amount_cents": 100, "source": "Precision", "country": "Ecuador",
+            "captured_at": "2026-07-31", "valid_from": "2026-07-31",
+            "tax_included": False, "tax_rate": "0.1234567",
+        },
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"

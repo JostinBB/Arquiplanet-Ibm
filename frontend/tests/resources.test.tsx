@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { PriceForm } from "../src/modules/resources/PricesPanel";
 import { api } from "../src/shared/api";
-import { parseUsdCents, todayIso } from "../src/shared/format";
+import { normalizeDecimal, parseUsdCents, todayIso } from "../src/shared/format";
 
 describe("precios exactos", () => {
   it("convierte moneda ecuatoriana a centavos sin float", () => {
@@ -14,6 +14,12 @@ describe("precios exactos", () => {
 
   it("usa la fecha civil local aunque UTC ya sea el día siguiente", () => {
     expect(todayIso(new Date(2026, 6, 31, 23, 30))).toBe("2026-07-31");
+  });
+
+  it("normaliza cantidades tecnicas con coma sin usar aritmetica flotante", () => {
+    expect(normalizeDecimal(" 1,250000 ")).toBe("1.250000");
+    expect(normalizeDecimal("0.125")).toBe("0.125");
+    expect(() => normalizeDecimal("1,2345678")).toThrow("hasta 6 decimales");
   });
 
   it("envía 1025 centavos para un precio visible de 10,25", async () => {

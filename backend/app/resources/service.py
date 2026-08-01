@@ -1,8 +1,10 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.apus.models import ApuComponent, ApuVersion
 from app.core.audit import write_audit_event
 from app.core.errors import DomainError
 from app.projects import repository as project_repository
@@ -63,6 +65,23 @@ def update_resource(
     resource = require_resource(session, resource_id)
     before = _resource_snapshot(resource)
     updates = data.model_dump(exclude_unset=True)
+    technical_fields = {"code", "name", "category", "unit_id"}
+    changes_technical_identity = any(
+        field in updates and updates[field] != getattr(resource, field)
+        for field in technical_fields
+    )
+    published_reference = session.scalar(
+        select(ApuComponent.id)
+        .join(ApuVersion, ApuVersion.id == ApuComponent.apu_version_id)
+        .where(ApuComponent.resource_id == resource.id, ApuVersion.status == "published")
+        .limit(1)
+    )
+    if changes_technical_identity and published_reference:
+        raise DomainError(
+            "RESOURCE_PUBLISHED_REFERENCE",
+            "La identidad técnica de un recurso publicado no se puede modificar.",
+            status_code=409,
+        )
     if code := updates.get("code"):
         existing = repository.get_resource_by_code(session, code)
         if existing and existing.id != resource.id:

@@ -69,3 +69,15 @@ def test_project_mutations_are_audited(client):
     ).json()
     assert {event["action"] for event in events} == {"create", "update"}
     assert all(event["actor"] == "local-admin" for event in events)
+
+
+def test_project_rates_reject_more_than_six_decimal_places(client):
+    response = client.post(
+        "/api/v1/projects",
+        json={
+            "code": "PRJ-DEC", "name": "Precision", "base_date": "2026-07-31",
+            "default_indirect_rate": "0.1234567",
+        },
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"

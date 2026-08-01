@@ -4,7 +4,7 @@ import type { Budget } from "../../shared/types";
 export function CostSummary({ budget }: { budget: Budget }) {
   let taxes = 0; let indirect = 0;
   for (const adjustment of budget.adjustments) {
-    if (/iva|impuesto|tax/i.test(adjustment.name)) taxes += adjustment.amount_cents;
+    if (adjustment.cost_type === "tax") taxes += adjustment.amount_cents;
     else indirect += adjustment.amount_cents;
   }
   const cards = [["Costos directos", budget.direct_total_cents], ["Indirectos", indirect], ["Impuestos", taxes], ["Total estimado", budget.total_cents]] as const;

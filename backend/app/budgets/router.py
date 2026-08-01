@@ -1,5 +1,6 @@
 from uuid import UUID
 from hashlib import sha256
+from collections import defaultdict
 
 from fastapi import APIRouter, Depends, Request, status
 from fastapi.responses import Response
@@ -14,12 +15,17 @@ from app.budgets.schemas import (
     BudgetPublish,
     BudgetRead,
     BudgetSummary,
+    CostTypeTotal,
     ItemCreate,
+    ResourceCategoryTotal,
     SectionCreate,
     SectionTotal,
 )
 from app.core.database import get_session
 from app.projects.models import Project
+from app.apus.models import ApuVersion
+from app.costs.calculator import item_total
+from app.resources.models import Resource
 from app.core.audit import write_audit_event
 
 
@@ -125,12 +131,41 @@ def summary(budget_id: UUID, session: Session = Depends(get_session)):
         )
         for section in budget.sections
     ]
+    category_totals: dict[str, int] = defaultdict(int)
+    for section in budget.sections:
+        for item in section.items:
+            version = session.get(ApuVersion, item.apu_version_id)
+            item_categories: dict[str, int] = defaultdict(int)
+            for component in version.components:
+                resource = session.get(Resource, component.resource_id)
+                item_categories[resource.category] += item_total(component.subtotal_cents, item.quantity)
+            difference = item.subtotal_cents - sum(item_categories.values())
+            if difference and item_categories:
+                largest = max(item_categories, key=item_categories.get)
+                item_categories[largest] += difference
+            for category, total in item_categories.items():
+                category_totals[category] += total
+    indirect_total = sum(
+        adjustment.amount_cents for adjustment in budget.adjustments if adjustment.cost_type == "indirect"
+    )
+    tax_total = sum(
+        adjustment.amount_cents for adjustment in budget.adjustments if adjustment.cost_type == "tax"
+    )
     return BudgetSummary(
         budget_id=budget.id,
         currency=project.currency,
         direct_total_cents=budget.direct_total_cents,
         adjustment_total_cents=budget.adjustment_total_cents,
         total_cents=budget.total_cents,
+        cost_type_totals=[
+            CostTypeTotal(cost_type="direct", total_cents=budget.direct_total_cents),
+            CostTypeTotal(cost_type="indirect", total_cents=indirect_total),
+            CostTypeTotal(cost_type="tax", total_cents=tax_total),
+        ],
+        resource_category_totals=[
+            ResourceCategoryTotal(category=category, total_cents=total)
+            for category, total in sorted(category_totals.items())
+        ],
         section_totals=section_totals,
     )
 

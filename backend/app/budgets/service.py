@@ -240,6 +240,7 @@ def add_adjustment(
         BudgetAdjustment(
             budget_id=budget.id,
             name=data.name.strip(),
+            cost_type=data.cost_type,
             kind=data.kind,
             sort_order=data.sort_order,
             rate=data.rate,
@@ -374,6 +375,7 @@ def duplicate_budget(
             BudgetAdjustment(
                 budget_id=draft.id,
                 name=adjustment.name,
+                cost_type=adjustment.cost_type,
                 kind=adjustment.kind,
                 sort_order=adjustment.sort_order,
                 rate=adjustment.rate,
@@ -389,7 +391,7 @@ def duplicate_budget(
         session,
         entity_type="budget",
         entity_id=draft.id,
-        action="create",
+        action="duplicate",
         before=None,
         after=_snapshot(draft),
         correlation_id=correlation_id,

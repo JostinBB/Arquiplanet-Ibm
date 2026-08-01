@@ -187,6 +187,12 @@ def test_publish_freezes_budget_and_duplicate_creates_revision(client):
     assert duplicate["previous_budget_id"] == published["id"]
     assert duplicate["sections"][0]["items"][0]["subtotal_cents"] == 16443
 
+    events = client.get(
+        "/api/v1/audit",
+        params={"entity_type": "budget", "entity_id": duplicate["id"]},
+    ).json()
+    assert [event["action"] for event in events] == ["duplicate"]
+
 
 def test_budget_summary_and_audit_are_available(client):
     budget, _ = create_budget_with_item(client)
@@ -199,6 +205,14 @@ def test_budget_summary_and_audit_are_available(client):
         "direct_total_cents": 16443,
         "adjustment_total_cents": 0,
         "total_cents": 16443,
+        "cost_type_totals": [
+            {"cost_type": "direct", "total_cents": 16443},
+            {"cost_type": "indirect", "total_cents": 0},
+            {"cost_type": "tax", "total_cents": 0},
+        ],
+        "resource_category_totals": [
+            {"category": "material", "total_cents": 16443},
+        ],
         "section_totals": [
             {
                 "section_id": budget["sections"][0]["id"],
@@ -214,3 +228,49 @@ def test_budget_summary_and_audit_are_available(client):
         params={"entity_type": "budget", "entity_id": budget["id"]},
     ).json()
     assert {event["action"] for event in events} >= {"create", "update"}
+
+
+def test_adjustment_cost_type_is_explicit_and_decimal_scale_is_strict(client):
+    budget, _ = create_budget_with_item(client)
+    tax_response = client.post(
+        f"/api/v1/budgets/{budget['id']}/adjustments",
+        json={
+            "name": "Tributo municipal", "cost_type": "tax", "kind": "percentage",
+            "rate": "0.130000", "base": "direct", "row_version": budget["row_version"],
+        },
+    )
+    assert tax_response.status_code == 201, tax_response.text
+    adjusted = tax_response.json()
+    assert adjusted["adjustments"][0]["cost_type"] == "tax"
+
+    summary = client.get(f"/api/v1/budgets/{budget['id']}/summary").json()
+    assert summary["cost_type_totals"] == [
+        {"cost_type": "direct", "total_cents": 16443},
+        {"cost_type": "indirect", "total_cents": 0},
+        {"cost_type": "tax", "total_cents": 2138},
+    ]
+
+    invalid = client.post(
+        f"/api/v1/budgets/{budget['id']}/adjustments",
+        json={
+            "name": "Precision invalida", "cost_type": "indirect", "kind": "percentage",
+            "rate": "0.1234567", "base": "direct", "row_version": adjusted["row_version"],
+        },
+    )
+    assert invalid.status_code == 422
+    assert invalid.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_budget_quantity_rejects_more_than_six_decimal_places(client):
+    budget, apu_version = create_budget_with_item(client)
+    section = budget["sections"][0]
+    response = client.post(
+        f"/api/v1/budgets/{budget['id']}/sections/{section['id']}/items",
+        json={
+            "code": "01.002", "description": "Precision invalida",
+            "quantity": "1.1234567", "apu_version_id": apu_version["id"],
+            "row_version": budget["row_version"],
+        },
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"

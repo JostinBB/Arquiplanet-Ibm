@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, Numeric, String, Text, UniqueConstraint, Uuid
+from sqlalchemy import BigInteger, CheckConstraint, Date, DateTime, ForeignKey, Numeric, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.models import ArchiveMixin, Base, TimestampMixin, VersionMixin
@@ -72,10 +72,14 @@ class BudgetItem(Base, TimestampMixin):
 
 class BudgetAdjustment(Base, TimestampMixin):
     __tablename__ = "budget_adjustments"
+    __table_args__ = (
+        CheckConstraint("cost_type IN ('indirect', 'tax')", name="ck_budget_adjustments_cost_type"),
+    )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
     budget_id: Mapped[UUID] = mapped_column(ForeignKey("budgets.id"), index=True)
     name: Mapped[str] = mapped_column(String(120))
+    cost_type: Mapped[str] = mapped_column(String(30), default="indirect")
     kind: Mapped[str] = mapped_column(String(30), default="percentage")
     sort_order: Mapped[int] = mapped_column(default=0)
     rate: Mapped[Decimal | None] = mapped_column(Numeric(18, 6))

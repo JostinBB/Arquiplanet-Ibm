@@ -20,8 +20,8 @@ class ProjectCreate(BaseModel):
     address: str | None = None
     currency: str = Field(default="USD", min_length=3, max_length=3)
     base_date: date
-    default_indirect_rate: Decimal = Field(default=Decimal("0"), ge=0)
-    default_tax_rate: Decimal = Field(default=Decimal("0.13"), ge=0)
+    default_indirect_rate: Decimal = Field(default=Decimal("0"), ge=0, max_digits=18, decimal_places=6)
+    default_tax_rate: Decimal = Field(default=Decimal("0.13"), ge=0, max_digits=18, decimal_places=6)
 
     @field_validator("code", "currency")
     @classmethod
@@ -39,8 +39,8 @@ class ProjectUpdate(BaseModel):
     parish: str | None = None
     address: str | None = None
     base_date: date | None = None
-    default_indirect_rate: Decimal | None = Field(default=None, ge=0)
-    default_tax_rate: Decimal | None = Field(default=None, ge=0)
+    default_indirect_rate: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=6)
+    default_tax_rate: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=6)
 
     @field_validator("code")
     @classmethod

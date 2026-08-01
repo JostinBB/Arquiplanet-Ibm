@@ -29,7 +29,9 @@ def test_export_contains_official_values_and_traceability(client):
 
     workbook = load_workbook(BytesIO(response.content), data_only=False)
     assert workbook.sheetnames == ["Resumen", "Presupuesto", "APUs", "Recursos", "Trazabilidad"]
-    assert workbook["Resumen"]["B8"].value == 164.43
+    assert workbook["Resumen"]["B8"].value == 0
+    assert workbook["Resumen"]["B9"].value == 0
+    assert workbook["Resumen"]["B10"].value == 164.43
     assert workbook["Presupuesto"]["F3"].value == 65.77
     assert workbook["Presupuesto"]["G3"].value == 164.43
     assert workbook["Presupuesto"]["A3"].number_format == "@"

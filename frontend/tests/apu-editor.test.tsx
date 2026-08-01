@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { ApuEditor } from "../src/modules/apus/ApuEditor";
@@ -18,6 +18,11 @@ const apu: Apu = {
   }],
 };
 
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
 describe("editor APU", () => {
   it("bloquea componentes después de publicar", async () => {
     const user = userEvent.setup();
@@ -30,5 +35,24 @@ describe("editor APU", () => {
     expect(await screen.findByText("Publicado")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Agregar componente" })).toBeDisabled();
     post.mockRestore();
+  });
+
+  it("solo ofrece precios vigentes en la fecha base", async () => {
+    const user = userEvent.setup();
+    const resource = { id: "resource-1", code: "MAT-001", name: "Cemento", category: "material", unit_id: "unit-1", description: null, classification_code: null, archived_at: null };
+    const basePrice = { resource_id: resource.id, amount_cents: 870, supplier: null, country: "Ecuador", province: null, canton: null, parish: null, captured_at: "2026-07-20", tax_included: false, tax_rate: null, notes: null };
+    vi.spyOn(api, "get").mockResolvedValue([
+      { ...basePrice, id: "expired", source: "Expirado", valid_from: "2026-07-01", valid_to: "2026-07-30" },
+      { ...basePrice, id: "valid", source: "Vigente", valid_from: "2026-07-31", valid_to: null },
+    ]);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = render(<QueryClientProvider client={queryClient}><ApuEditor initialApu={apu} resources={[resource]} units={[]} onChanged={() => undefined} /></QueryClientProvider>);
+
+    await user.click(view.getByRole("button", { name: "Agregar componente" }));
+    await user.selectOptions(view.getByLabelText("Recurso"), resource.id);
+
+    expect(await view.findByRole("option", { name: /Vigente/ })).toBeInTheDocument();
+    expect(view.queryByRole("option", { name: /Expirado/ })).not.toBeInTheDocument();
+    vi.restoreAllMocks();
   });
 });

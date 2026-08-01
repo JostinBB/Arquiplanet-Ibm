@@ -12,6 +12,14 @@ export function parseUsdCents(raw: string): number {
   return Number(cents);
 }
 
+export function normalizeDecimal(raw: string): string {
+  const normalized = raw.trim().replace(/\s/g, "").replace(",", ".");
+  if (!/^\d+(\.\d{1,6})?$/.test(normalized)) {
+    throw new Error("Ingresa un valor con hasta 6 decimales");
+  }
+  return normalized;
+}
+
 export function formatUsd(cents: number): string {
   const negative = cents < 0;
   const absolute = BigInt(Math.abs(cents));

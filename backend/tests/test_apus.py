@@ -1,4 +1,5 @@
 from tests.test_resources import add_price, create_resource, create_unit
+from app.apus import repository as apu_repository
 
 
 def create_apu_with_component(client) -> tuple[dict, dict, dict]:
@@ -132,3 +133,64 @@ def test_apu_actions_are_audited(client):
         params={"entity_type": "apu_version", "entity_id": version["id"]},
     ).json()
     assert {event["action"] for event in events} >= {"create", "update", "publish"}
+
+
+def test_component_rejects_more_than_six_decimal_places(client):
+    resource_unit = create_unit(client, code="decimal-unit")
+    output_unit = create_unit(client, code="decimal-output")
+    resource = create_resource(client, resource_unit["id"])
+    price = add_price(client, resource["id"])
+    apu = client.post(
+        "/api/v1/apus",
+        json={"code": "APU-DEC", "name": "Decimal", "output_unit_id": output_unit["id"], "base_date": "2026-07-31"},
+    ).json()
+    version = apu["versions"][0]
+
+    response = client.post(
+        f"/api/v1/apus/{apu['id']}/versions/{version['id']}/components",
+        json={
+            "resource_id": resource["id"], "resource_price_id": price["id"],
+            "consumption_coefficient": "0.0005745", "waste_rate": "0.000000",
+            "row_version": version["row_version"],
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_component_price_must_be_valid_on_apu_base_date(client):
+    resource_unit = create_unit(client, code="valid-unit")
+    output_unit = create_unit(client, code="valid-output")
+    resource = create_resource(client, resource_unit["id"])
+    price = add_price(client, resource["id"], valid_to="2026-07-30")
+    apu = client.post(
+        "/api/v1/apus",
+        json={"code": "APU-VALID", "name": "Vigencia", "output_unit_id": output_unit["id"], "base_date": "2026-07-31"},
+    ).json()
+    version = apu["versions"][0]
+
+    response = client.post(
+        f"/api/v1/apus/{apu['id']}/versions/{version['id']}/components",
+        json={
+            "resource_id": resource["id"], "resource_price_id": price["id"],
+            "consumption_coefficient": "1.000000", "waste_rate": "0.000000",
+            "row_version": version["row_version"],
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "RESOURCE_PRICE_NOT_VALID"
+
+
+def test_draft_mutations_lock_the_version_row(client, monkeypatch):
+    calls: list[bool] = []
+    original = apu_repository.get_version
+
+    def tracked(*args, **kwargs):
+        calls.append(bool(kwargs.get("for_update")))
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(apu_repository, "get_version", tracked)
+    create_apu_with_component(client)
+    assert True in calls
