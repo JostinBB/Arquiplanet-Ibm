@@ -11,7 +11,7 @@
 ## Global Constraints
 
 - Every documented entity and relationship must exist in the current code.
-- Money is `BIGINT` integer USD cents; technical values are `NUMERIC(18,6)` and never `float`.
+- Money columns are `BIGINT` integer USD cents; technical columns are `NUMERIC(18,6)` and never `float`. Values nested in JSON are documented as JSON strings/integers, not SQL column types.
 - Published APU versions and budgets are immutable.
 - The imported source workbook may contain sub-cent prices; source, normalized value, and variance stay traceable.
 - Do not add image binaries or a Mermaid runtime dependency to the application.
@@ -46,16 +46,18 @@ The `erDiagram` must include the 16 concrete tables listed in the design spec, t
 
 - [ ] **Step 3: Add the class diagram**
 
-The `classDiagram` must contain domain classes `Project`, `Unit`, `Resource`, `ResourcePrice`, `Apu`, `ApuVersion`, `ApuComponent`, `Budget`, `BudgetSection`, `BudgetItem`, and `BudgetAdjustment`, plus the service roles `CostCalculator`, `ReferenceBudgetImporter`, `ApuExcelExporter`, `BudgetExcelExporter`, and `AuditLog`. Show composition/association cardinalities and these operations:
+The `classDiagram` must contain domain classes `Project`, `Unit`, `Resource`, `ResourcePrice`, `Apu`, `ApuVersion`, `ApuComponent`, `Budget`, `BudgetSection`, `BudgetItem`, `BudgetAdjustment`, and `AuditEvent`. Represent function containers as the real Python modules with stereotype `<<module>>`, not invented service classes. Show composition/association cardinalities and these operations:
 
 ```text
-CostCalculator.component_total()
-CostCalculator.percentage_total()
-CostCalculator.item_total()
-ReferenceBudgetImporter.parse_reference_budget()
-ReferenceBudgetImporter.import_reference_budget()
-ApuExcelExporter.export_selected_apus()
-BudgetExcelExporter.export_budget()
+costs.calculator.effective_coefficient()
+costs.calculator.component_total()
+costs.calculator.percentage_total()
+costs.calculator.item_total()
+imports.reference_budget.parse_reference_budget()
+imports.reference_budget.import_reference_budget()
+apus.export.build_selected_apu_workbook()
+budgets.export.build_budget_workbook()
+core.audit.write_audit_event()
 ```
 
 - [ ] **Step 4: Add the use-case diagram**
@@ -64,20 +66,21 @@ Use a `flowchart LR` with actor `Arquitecto / Usuario local`, three system subgr
 
 - [ ] **Step 5: Add two sequence diagrams**
 
-The first sequence must show React → FastAPI → PostgreSQL for resource/price creation, APU draft/component calculation/publication, classified budget item creation, publication, summary, and export. The second must show formula/cache workbook reads, reconciliation, integer-cent normalization, idempotency lookup, reuse/create behavior, 85 linked items, and external-reference variance storage.
+The first sequence must show React → FastAPI → PostgreSQL for resource/price creation, APU draft/component calculation/publication, classified budget item creation, publication, summary, and export. Its APU-create response must identify `ApuDetail.id` and `ApuDetail.versions[].id`, which supply the route placeholders. The second must show formula/cache workbook reads, reconciliation, integer-cent normalization, idempotency lookup, reuse/create behavior, 85 linked items, and external-reference variance storage.
 
 - [ ] **Step 6: Add short prose explaining formulas and state rules**
 
 Include these formulas in readable Markdown/LaTeX next to the diagrams:
 
 ```latex
-C_{eq/mo}=Q\times T\times R\times(1+D)
-C_{mat/trans}=Q\times P\times(1+D)
+K_{eq/mo}=\operatorname{quantize}_6(Q\times R,\mathrm{ROUND\_HALF\_UP})
+C_{eq/mo}=\operatorname{round}_{\mathrm{HALF\_UP}}(T_{cents}\times K_{eq/mo}\times(1+D))
+C_{mat/trans}=\operatorname{round}_{\mathrm{HALF\_UP}}(P_{cents}\times Q\times(1+D))
 PU=C_{directo}+\operatorname{round}(C_{directo}\times i)+C_{otros}
 PT=\operatorname{round}(Q_{partida}\times PU)
 ```
 
-State that an item can only reference a published APU version and that revisions/copies preserve their source links.
+Explain the six-decimal coefficient quantization before monetary multiplication. State that an item can only reference a published APU version and that revisions/copies preserve their source links. Clarify that `external_references.details` is a JSON column whose exact source decimals are strings and whose cent values are JSON integers—not SQL `BIGINT` fields.
 
 - [ ] **Step 7: Commit the README content**
 

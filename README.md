@@ -15,17 +15,21 @@ Primera demo local para proyectos de arquitectura y construcción en Cuenca, Ecu
 
 Arquiplanet Costos parte de un proyecto, sus unidades y un banco de recursos con historial de precios. Un APU conserva sus componentes y versiones; una partida de presupuesto siempre congela una versión publicada del APU. Los presupuestos y APUs publicados son inmutables: una revisión o copia crea otro registro que conserva el enlace con su origen.
 
-Las fórmulas de cálculo se expresan sobre valores técnicos `decimal` y se persisten en centavos enteros. Para equipo y mano de obra se usa el rendimiento; para materiales y transporte se aplica el precio del recurso y el desperdicio:
+Las fórmulas de cálculo se expresan sobre valores técnicos `decimal` y se persisten en centavos enteros. Para equipo y mano de obra, el coeficiente efectivo se cuantiza primero a seis decimales:
 
-$$C_{eq/mo}=Q\times T\times R\times(1+D)$$
+$$K_{eq/mo}=\operatorname{quantize}_6(Q\times R,\mathrm{ROUND\_HALF\_UP})$$
 
-$$C_{mat/trans}=Q\times P\times(1+D)$$
+$$C_{eq/mo}=\operatorname{round}_{\mathrm{HALF\_UP}}(T_{cents}\times K_{eq/mo}\times(1+D))$$
+
+Para materiales y transporte, el coeficiente efectivo es la cantidad de entrada y se aplica directamente el precio congelado en centavos y el desperdicio:
+
+$$C_{mat/trans}=\operatorname{round}_{\mathrm{HALF\_UP}}(P_{cents}\times Q\times(1+D))$$
 
 $$PU=C_{directo}+\operatorname{round}(C_{directo}\times i)+C_{otros}$$
 
 $$PT=\operatorname{round}(Q_{partida}\times PU)$$
 
-Aquí `round` es `ROUND_HALF_UP`; `i` es la tasa indirecta. El calculador redondea cada componente y cada partida antes de sumar. Una partida solo puede referenciar una versión de APU `published`, y las revisiones/copias preservan sus enlaces de origen (`source_apu_id` y `previous_budget_id`).
+Aquí `Q` es la cantidad de entrada, `R` el rendimiento, `D` la tasa de desperdicio y `T_cents`/`P_cents` el precio del recurso congelado en centavos. `quantize_6` aplica `ROUND_HALF_UP` a seis decimales antes de calcular el componente; todo `round` monetario también usa `ROUND_HALF_UP`. `i` es la tasa indirecta. El calculador redondea cada componente y cada partida antes de sumar. Una partida solo puede referenciar una versión de APU `published`, y las revisiones/copias preservan sus enlaces de origen (`source_apu_id` y `previous_budget_id`).
 
 ## Esquema de base de datos
 
@@ -184,7 +188,7 @@ erDiagram
 
 `audit_events`, `external_references` y `classification_references` son polimórficas mediante `entity_type + entity_id`; por diseño no tienen una clave foránea de base de datos hacia una sola tabla de dominio. `quantity_measurements` usa ese mismo par polimórfico además de sus FK de proyecto y unidad.
 
-Para cada partida importada, `external_references.details` (JSON) preserva `source_unit_price` como cadena decimal exacta del libro —puede contener subcentavos— y `source_line_total_cents` como `BIGINT`. También conserva los importes oficiales normalizados `normalized_unit_price_cents` y `normalized_line_total_cents` como `BIGINT`, más `variance_cents` como `BIGINT`. El precio fuente subcentavo sirve de trazabilidad; el dinero oficial del dominio son exclusivamente los centavos enteros normalizados.
+Para cada partida importada, la columna JSON `external_references.details` preserva `source_unit_price` como cadena decimal exacta del libro —puede contener subcentavos— y guarda `source_line_total_cents`, `normalized_unit_price_cents`, `normalized_line_total_cents` y `variance_cents` como enteros JSON expresados en centavos. Esos nombres son claves dentro del documento JSON, no columnas SQL ni declaraciones `BIGINT`; el precio fuente subcentavo sirve de trazabilidad y el dinero oficial del dominio son exclusivamente los centavos enteros normalizados.
 
 ## Diagrama de clases
 
@@ -248,22 +252,34 @@ classDiagram
         +rate
         +amount_cents
     }
-    class CostCalculator {
+    class AuditEvent {
+        +entity_type
+        +entity_id
+        +action
+        +correlation_id
+    }
+    class costs_calculator["costs.calculator"] {
+        <<module>>
+        +effective_coefficient()
         +component_total()
         +percentage_total()
         +item_total()
     }
-    class ReferenceBudgetImporter {
+    class imports_reference_budget["imports.reference_budget"] {
+        <<module>>
         +parse_reference_budget()
         +import_reference_budget()
     }
-    class ApuExcelExporter {
-        +export_selected_apus()
+    class apus_export["apus.export"] {
+        <<module>>
+        +build_selected_apu_workbook()
     }
-    class BudgetExcelExporter {
-        +export_budget()
+    class budgets_export["budgets.export"] {
+        <<module>>
+        +build_budget_workbook()
     }
-    class AuditLog {
+    class core_audit["core.audit"] {
+        <<module>>
         +write_audit_event()
     }
 
@@ -284,15 +300,15 @@ classDiagram
     BudgetSection "1" *-- "0..*" BudgetItem
     BudgetSection "0..1" <-- "0..*" BudgetSection : parent
     ApuVersion "1" <-- "0..*" BudgetItem : published version
-    CostCalculator ..> ApuVersion : recalculates
-    CostCalculator ..> Budget : recalculates
-    ReferenceBudgetImporter ..> Budget : creates/reuses
-    ApuExcelExporter ..> ApuVersion : exports
-    BudgetExcelExporter ..> Budget : exports
-    AuditLog ..> Project : traces mutations
+    costs_calculator ..> ApuVersion : recalculates
+    costs_calculator ..> Budget : recalculates
+    imports_reference_budget ..> Budget : creates/reuses
+    apus_export ..> ApuVersion : reads
+    budgets_export ..> Budget : reads
+    core_audit ..> AuditEvent : creates
 ```
 
-Responsabilidades públicas representadas: `CostCalculator.component_total()`, `CostCalculator.percentage_total()`, `CostCalculator.item_total()`, `ReferenceBudgetImporter.parse_reference_budget()`, `ReferenceBudgetImporter.import_reference_budget()`, `ApuExcelExporter.export_selected_apus()` y `BudgetExcelExporter.export_budget()`.
+Los estereotipos `<<module>>` representan módulos Python reales, no clases de servicio: `costs.calculator` expone `effective_coefficient()`, `component_total()`, `percentage_total()` e `item_total()`; `imports.reference_budget` expone `parse_reference_budget()` e `import_reference_budget()`; `apus.export` construye libros con `build_selected_apu_workbook()`; `budgets.export` usa `build_budget_workbook()`; y `core.audit.write_audit_event()` crea entidades `AuditEvent`.
 
 ## Casos de uso
 
@@ -343,7 +359,7 @@ sequenceDiagram
     API->>DB: guarda Resource, ResourcePrice y AuditEvent
     Usuario->>React: crea APU borrador
     React->>API: POST /api/v1/apus
-    API-->>React: Apu con apu_id y version_id draft
+    API-->>React: ApuDetail.id y ApuDetail.versions[].id (draft)
     Usuario->>React: añade componente
     React->>API: POST /api/v1/apus/{apu_id}/versions/{version_id}/components
     API->>API: calcula componentes, indirectos y PU
@@ -369,7 +385,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     actor Usuario as Arquitecto / usuario local
-    participant Importer as ReferenceBudgetImporter
+    participant Importer as imports.reference_budget
     participant Formula as Libro formulas
     participant Cache as Libro valores cacheados
     participant DB as PostgreSQL
@@ -384,7 +400,7 @@ sequenceDiagram
     else nueva importacion valida
         Importer->>DB: crea Budget publicado, 9 secciones y 85 partidas enlazadas
         Importer->>DB: guarda APU publicado auxiliar si falta detalle
-        Importer->>DB: guarda ExternalReference.details JSON con fuente subcentavo y BIGINT normalizados/variación
+        Importer->>DB: guarda details JSON: decimal fuente exacto y enteros en centavos normalizados/variación
     end
     Importer-->>Usuario: presupuesto reutilizado o importado
 ```

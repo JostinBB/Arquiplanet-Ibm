@@ -32,7 +32,7 @@ Un `classDiagram` agrupará las clases por responsabilidad:
 - presupuesto, capítulos, partidas y ajustes;
 - cálculo, auditoría, importación y exportación.
 
-Las clases de dominio mostrarán sus propiedades esenciales y las clases de servicio sus operaciones públicas más importantes. El diagrama distinguirá composición de datos y dependencias de servicios.
+Las clases de dominio mostrarán sus propiedades esenciales. Cálculo, importación, exportación y auditoría se representarán como módulos Python reales con estereotipo `<<module>>`: `costs.calculator`, `imports.reference_budget`, `apus.export`, `budgets.export` y `core.audit`. Sus funciones serán las que existen en runtime; no se inventarán clases contenedoras para funciones de módulo. El diagrama distinguirá composición de datos y dependencias de módulos, incluido `core.audit` hacia `AuditEvent`.
 
 ### 3. Casos de uso
 
@@ -51,17 +51,17 @@ Mermaid no ofrece sintaxis UML de casos de uso nativa, así que se usará un `fl
 
 Se incluirán dos `sequenceDiagram`:
 
-1. Flujo operativo: recurso y precio → APU borrador → componentes y cálculo → publicación → capítulo/partida → publicación del presupuesto → exportación.
+1. Flujo operativo: recurso y precio → APU borrador → respuesta `ApuDetail.id`/`ApuDetail.versions[].id` → componentes y cálculo → publicación → capítulo/partida → publicación del presupuesto → exportación.
 2. Importación Excel: usuario → importador → libro en modo fórmulas/valores → conciliación → normalización a centavos → PostgreSQL → presupuesto idempotente y trazabilidad de diferencias.
 
 ## Reglas de exactitud
 
 - No se documentarán tablas, columnas o servicios inexistentes.
 - Los nombres del catálogo de clasificaciones coincidirán con `WORK_CLASSIFICATIONS`.
-- La fórmula de APU será coherente con el calculador: equipo/mano de obra usan cantidad, tarifa y rendimiento; materiales/transporte usan cantidad y precio; el desperdicio se aplica al coeficiente efectivo.
+- La fórmula de APU será coherente con el calculador: para equipo/mano de obra se cuantiza primero `Q × rendimiento` a seis decimales con `ROUND_HALF_UP` y luego se multiplica por precio en centavos y desperdicio; materiales/transporte usan cantidad, precio en centavos y desperdicio. Cada resultado monetario se redondea con `ROUND_HALF_UP`.
 - El total de partida será `ROUND_HALF_UP(precio_unitario_centavos × cantidad)`.
 - Se explicará que los publicados son inmutables y que las copias/revisiones conservan trazabilidad.
-- La importación mostrará la diferencia entre los importes subcentavo del libro fuente y los importes normalizados a centavos enteros.
+- La importación mostrará la diferencia entre los importes subcentavo del libro fuente y los importes normalizados a centavos enteros. `external_references.details` es una columna JSON: conserva `source_unit_price` como string decimal exacto y los importes/variación en centavos como enteros JSON, no como columnas SQL `BIGINT`.
 
 ## Verificación
 
