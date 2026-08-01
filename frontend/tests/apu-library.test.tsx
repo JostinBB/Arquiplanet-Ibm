@@ -16,6 +16,12 @@ const replanteo: Apu = {
   id: "apu-replanteo", code: "APU-001", name: "Replanteo", description: null,
   output_unit_id: "unit-1", scope: "general", project_id: null, source_apu_id: null,
   classification: "preliminares", status: "published", archived_at: null,
+  versions: [{
+    id: "apu-version-traced", apu_id: "apu-replanteo", version_number: 2, status: "published",
+    base_date: "2026-08-01", direct_cost_cents: 1000, category_subtotals_cents: { labor: 1000 },
+    indirect_rate: "0.150000", indirect_cost_cents: 150, other_indirect_cents: 0, unit_price_cents: 1150,
+    notes: null, change_reason: null, published_at: "2026-08-01T12:00:00Z", row_version: 3, components: [],
+  }],
 };
 const project: Project = {
   id: "project-1", code: "PRJ-001", name: "Casa Cuenca", description: null,
@@ -29,6 +35,7 @@ const outputUnit = { id: "unit-1", code: "m3", name: "Metro cúbico", symbol: "m
 function renderLibrary() {
   vi.spyOn(api, "get").mockImplementation(async (path) => {
     if (path.startsWith("/apus?")) return [replanteo];
+    if (path === `/apus/${replanteo.id}`) return replanteo;
     if (path === "/projects") return [project, sourceProject];
     if (path === "/units") return [outputUnit];
     if (path === "/resources") return [];
@@ -41,6 +48,7 @@ function renderLibrary() {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  window.history.replaceState({}, "", "/");
 });
 
 describe("biblioteca de APUs", () => {
@@ -90,6 +98,14 @@ describe("biblioteca de APUs", () => {
     renderLibrary();
     await user.selectOptions(screen.getByLabelText("Estado"), "archived");
     await waitFor(() => expect(api.get).toHaveBeenCalledWith(expect.stringContaining("include_archived=true")));
+  });
+
+  it("abre el APU y la versión indicados por un enlace de trazabilidad", async () => {
+    window.history.replaceState({}, "", `/apus?apu=${replanteo.id}&version=apu-version-traced`);
+    renderLibrary();
+
+    expect(await screen.findByText("APU-001 / V2")).toBeInTheDocument();
+    expect(screen.getByTestId("apu-unit-price")).toHaveTextContent("$11,50");
   });
 
   it("crea un APU clasificado sin solicitar código", async () => {

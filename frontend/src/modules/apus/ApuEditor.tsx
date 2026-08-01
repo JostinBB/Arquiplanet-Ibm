@@ -18,27 +18,35 @@ import { ApuComponentsTable } from "./ApuComponentsTable";
 
 export function ApuEditor({
   initialApu,
+  initialVersionId,
   resources,
   units,
   onChanged,
 }: {
   initialApu: Apu;
+  initialVersionId?: string;
   resources: Resource[];
   units: Unit[];
   onChanged: () => void;
 }) {
   const [apu, setApu] = useState(initialApu);
+  const [preferredVersionId, setPreferredVersionId] = useState(initialVersionId);
   const [resourceId, setResourceId] = useState("");
   const [showComponent, setShowComponent] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>();
-  useEffect(() => setApu(initialApu), [initialApu]);
+  useEffect(() => {
+    setApu(initialApu);
+    setPreferredVersionId(initialVersionId);
+  }, [initialApu, initialVersionId]);
   const version = useMemo(
     () =>
       [...(apu.versions ?? [])].sort(
         (a, b) => b.version_number - a.version_number,
+      ).find((candidate) => candidate.id === preferredVersionId) ?? [...(apu.versions ?? [])].sort(
+        (a, b) => b.version_number - a.version_number,
       )[0],
-    [apu],
+    [apu, preferredVersionId],
   );
   const prices = useQuery({
     queryKey: ["resource-prices", resourceId],
@@ -91,6 +99,7 @@ export function ApuEditor({
         status: "draft",
         versions: [...(current.versions ?? []), draft],
       }));
+      setPreferredVersionId(draft.id);
       onChanged();
     } catch (caught) {
       setError(caught);

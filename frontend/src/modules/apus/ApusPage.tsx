@@ -22,10 +22,15 @@ function apuListPath(context: LibraryContext, projectId: string, classification:
   return `/apus?${params.toString()}`;
 }
 
+function traceParameter(name: string) {
+  return typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get(name);
+}
+
 export function ApusPage() {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(() => traceParameter("apu"));
+  const [selectedVersionId, setSelectedVersionId] = useState<string | undefined>(() => traceParameter("version") ?? undefined);
   const [checked, setChecked] = useState<Set<string>>(() => new Set());
   const [context, setContext] = useState<LibraryContext>("general");
   const [sourceProjectId, setSourceProjectId] = useState("");
@@ -47,6 +52,7 @@ export function ApusPage() {
     onSuccess: async (apu) => {
       setOpen(false);
       setSelected(apu.id);
+      setSelectedVersionId(undefined);
       await queryClient.invalidateQueries({ queryKey: ["apus"] });
     },
   });
@@ -106,7 +112,7 @@ export function ApusPage() {
       <Feedback error={create.error} />
       <div className="form-actions span-2"><button className="button ghost" type="button" onClick={() => setOpen(false)}>Cancelar</button><button className="button primary">Crear borrador</button></div>
     </form> : null}
-    <ApuLibraryToolbar context={context} projectId={sourceProjectId} classification={classification} status={status} search={search} destinationId={currentProjectId} projects={projects.data ?? []} selectedCount={checked.size} pending={copy.isPending || exportApus.isPending} onContextChange={(value) => { setContext(value); setSelected(null); setOpen(false); }} onProjectChange={setSourceProjectId} onClassificationChange={setClassification} onStatusChange={setStatus} onSearchChange={setSearch} onDestinationChange={setCurrentProjectId} onCopy={() => copy.mutate()} onExport={() => exportApus.mutate()} />
+    <ApuLibraryToolbar context={context} projectId={sourceProjectId} classification={classification} status={status} search={search} destinationId={currentProjectId} projects={projects.data ?? []} selectedCount={checked.size} pending={copy.isPending || exportApus.isPending} onContextChange={(value) => { setContext(value); setSelected(null); setSelectedVersionId(undefined); setOpen(false); }} onProjectChange={setSourceProjectId} onClassificationChange={setClassification} onStatusChange={setStatus} onSearchChange={setSearch} onDestinationChange={setCurrentProjectId} onCopy={() => copy.mutate()} onExport={() => exportApus.mutate()} />
     <Feedback error={copy.error ?? exportApus.error} />
     {copy.isSuccess ? <p className="success-note" role="status">{copy.data.length} APU{copy.data.length === 1 ? "" : "s"} copiado{copy.data.length === 1 ? "" : "s"} al proyecto.</p> : null}
     <div className="apu-workspace">
@@ -114,10 +120,10 @@ export function ApusPage() {
         <div className="table-title"><div><span>Biblioteca</span><h2>Análisis</h2></div><strong>{apus.data?.length ?? 0}</strong></div>
         {apus.isLoading ? <LoadingBlock /> : apus.data?.length ? <div className="record-list">{apus.data.map((apu) => <article key={apu.id} className={selected === apu.id ? "active" : ""}>
           <label className="record-check"><input type="checkbox" disabled={apu.status !== "published"} checked={checked.has(apu.id)} onChange={() => toggleChecked(apu.id)} aria-label={`Seleccionar ${apu.name}`} /></label>
-          <button type="button" onClick={() => setSelected(apu.id)}><span className="code-cell">{apu.code}</span><strong>{apu.name}</strong><StatusBadge status={apu.status} /></button>
+          <button type="button" onClick={() => { setSelected(apu.id); setSelectedVersionId(undefined); }}><span className="code-cell">{apu.code}</span><strong>{apu.name}</strong><StatusBadge status={apu.status} /></button>
         </article>)}</div> : <EmptyRows>{waitingForProject ? "Selecciona un proyecto para consultar su biblioteca." : "No hay APUs para estos filtros."}</EmptyRows>}
       </aside>
-      <section className="table-panel apu-detail">{detail.data ? <ApuEditor initialApu={detail.data} resources={resources.data ?? []} units={units.data ?? []} onChanged={() => queryClient.invalidateQueries({ queryKey: ["apu", selected] })} /> : <div className="detail-empty"><span className="coordinate">APU / V</span><h2>Selecciona un análisis</h2><p>Revisa componentes, costo directo y estado de publicación.</p></div>}</section>
+      <section className="table-panel apu-detail">{detail.data ? <ApuEditor initialApu={detail.data} initialVersionId={selectedVersionId} resources={resources.data ?? []} units={units.data ?? []} onChanged={() => queryClient.invalidateQueries({ queryKey: ["apu", selected] })} /> : <div className="detail-empty"><span className="coordinate">APU / V</span><h2>Selecciona un análisis</h2><p>Revisa componentes, costo directo y estado de publicación.</p></div>}</section>
     </div>
   </section>;
 }

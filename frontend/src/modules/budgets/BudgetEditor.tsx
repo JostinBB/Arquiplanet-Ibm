@@ -6,11 +6,11 @@ import {
   formatUsd,
   normalizeDecimal,
 } from "../../shared/format";
-import type { Apu, ApuVersion, Budget, Unit } from "../../shared/types";
+import type { Apu, Budget, Unit } from "../../shared/types";
 import { Feedback } from "../../shared/components/Feedback";
 import { StatusBadge } from "../../shared/components/StatusBadge";
 import { AuditTimeline } from "./AuditTimeline";
-import { CostSummary } from "./CostSummary";
+import { classificationCatalog, CostSummary } from "./CostSummary";
 
 export function BudgetEditor({
   initialBudget,
@@ -29,17 +29,25 @@ export function BudgetEditor({
   );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>();
+  const [itemSectionId, setItemSectionId] = useState("");
+  const [selectedApuVersionId, setSelectedApuVersionId] = useState("");
   useEffect(() => setBudget(initialBudget), [initialBudget]);
   const publishedVersions = useMemo(
     () =>
-      apus.flatMap((apu) =>
+      apus
+        .filter((apu) => !apu.archived_at && (apu.scope === "general" || apu.project_id === budget.project_id))
+        .flatMap((apu) =>
         (apu.versions ?? [])
           .filter((version) => version.status === "published")
           .map((version) => ({ apu, version })),
       ),
-    [apus],
+    [apus, budget.project_id],
   );
   const unitMap = new Map(units.map((unit) => [unit.id, unit]));
+  const selectedSection = budget.sections.find((section) => section.id === itemSectionId) ?? budget.sections[0];
+  const sectionApuVersions = publishedVersions.filter(({ apu }) => !selectedSection?.classification || apu.classification === selectedSection.classification);
+  const selectedApu = sectionApuVersions.find(({ version }) => version.id === selectedApuVersionId);
+  const apuVersionMap = new Map(publishedVersions.map((entry) => [entry.version.id, entry]));
   const locked = budget.status === "published";
   async function mutate(path: string, body: Record<string, unknown>) {
     setPending(true);
@@ -59,10 +67,13 @@ export function BudgetEditor({
   function addSection(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    const classification = classificationCatalog.find((entry) => entry.value === data.get("classification"));
+    if (!classification) return;
     void mutate(`/budgets/${budget.id}/sections`, {
-      code: data.get("code"),
-      name: data.get("name"),
-      parent_id: data.get("parent_id") || null,
+      code: classification.code,
+      name: classification.label,
+      classification: classification.value,
+      parent_id: null,
       sort_order: budget.sections.length + 1,
       row_version: budget.row_version,
     });
@@ -71,11 +82,14 @@ export function BudgetEditor({
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const sectionId = String(data.get("section_id"));
+    const selected = publishedVersions.find(({ version }) => version.id === data.get("apu_version_id"));
+    if (!selected) return;
     try {
-      const quantity = normalizeDecimal(String(data.get("quantity")));
+      const [whole, fraction = ""] = normalizeDecimal(String(data.get("quantity"))).split(".");
+      const quantity = `${whole}.${fraction.padEnd(6, "0")}`;
       void mutate(`/budgets/${budget.id}/sections/${sectionId}/items`, {
-        code: data.get("code"),
-        description: data.get("description"),
+        code: selected.apu.code,
+        description: selected.apu.name,
         quantity,
         apu_version_id: data.get("apu_version_id"),
         sort_order: 1,
@@ -180,7 +194,7 @@ export function BudgetEditor({
         <div className="budget-actions">
           <button onClick={() => setMode("section")}>+ Rubro</button>
           <button
-            onClick={() => setMode("item")}
+            onClick={() => { setItemSectionId(budget.sections[0]?.id ?? ""); setSelectedApuVersionId(""); setMode("item"); }}
             disabled={budget.sections.length === 0}
           >
             + Partida
@@ -191,25 +205,17 @@ export function BudgetEditor({
       {mode === "section" ? (
         <form className="component-form budget-form" onSubmit={addSection}>
           <label>
-            Código
-            <input name="code" placeholder="01" required />
-          </label>
-          <label>
-            Nombre
-            <input name="name" placeholder="Obra gris" required />
-          </label>
-          <label>
-            Rubro padre
-            <select name="parent_id">
-              <option value="">Sin padre</option>
-              {budget.sections.map((section) => (
-                <option key={section.id} value={section.id}>
-                  {section.code} — {section.name}
+            Clasificación oficial
+            <select name="classification" required defaultValue="">
+              <option value="" disabled>Selecciona…</option>
+              {classificationCatalog.map((classification) => (
+                <option key={classification.value} value={classification.value} disabled={budget.sections.some((section) => section.classification === classification.value)}>
+                  {classification.code} — {classification.label}
                 </option>
               ))}
             </select>
           </label>
-          <button className="button primary">Guardar rubro</button>
+          <button className="button primary">Guardar capítulo</button>
         </form>
       ) : null}
       {mode === "item" ? (
@@ -219,7 +225,7 @@ export function BudgetEditor({
         >
           <label>
             Rubro
-            <select name="section_id" required>
+            <select name="section_id" required value={selectedSection?.id ?? ""} onChange={(event) => { setItemSectionId(event.target.value); setSelectedApuVersionId(""); }}>
               {budget.sections.map((section) => (
                 <option key={section.id} value={section.id}>
                   {section.code} — {section.name}
@@ -228,12 +234,23 @@ export function BudgetEditor({
             </select>
           </label>
           <label>
-            Código
-            <input name="code" placeholder="01.001" required />
+            APU publicado
+            <select name="apu_version_id" required value={selectedApuVersionId} onChange={(event) => setSelectedApuVersionId(event.target.value)}>
+              <option value="">Selecciona…</option>
+              {sectionApuVersions.map(({ apu, version }) => (
+                <option key={version.id} value={version.id}>
+                  {apu.code} V{version.version_number} — {formatUsd(version.unit_price_cents)}
+                </option>
+              ))}
+            </select>
           </label>
           <label>
             Descripción
-            <input name="description" required />
+            <input value={selectedApu?.apu.name ?? ""} readOnly placeholder="Selecciona un APU" />
+          </label>
+          <label>
+            Unidad
+            <input value={selectedApu ? unitMap.get(selectedApu.apu.output_unit_id)?.symbol ?? "" : ""} readOnly />
           </label>
           <label>
             Cantidad
@@ -244,18 +261,7 @@ export function BudgetEditor({
               required
             />
           </label>
-          <label>
-            APU publicado
-            <select name="apu_version_id" required defaultValue="">
-              <option value="">Selecciona…</option>
-              {publishedVersions.map(({ apu, version }) => (
-                <option key={version.id} value={version.id}>
-                  {apu.code} V{version.version_number} —{" "}
-                  {formatUsd(version.direct_cost_cents)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <output className="item-price-preview" aria-live="polite">Precio unitario · {selectedApu ? formatUsd(selectedApu.version.unit_price_cents) : "—"}</output>
           <button className="button primary">Guardar partida</button>
         </form>
       ) : null}
@@ -315,7 +321,7 @@ export function BudgetEditor({
                             <span className="code-cell">{section.code}</span>
                             <small>{section.name}</small>
                           </td>
-                          <td className="code-cell">{item.code}</td>
+                          <td className="code-cell">{apuVersionMap.has(item.apu_version_id) ? <a className="apu-source-link" href={`/apus?apu=${apuVersionMap.get(item.apu_version_id)!.apu.id}&version=${item.apu_version_id}`}>{apuVersionMap.get(item.apu_version_id)!.apu.code} V{apuVersionMap.get(item.apu_version_id)!.version.version_number}</a> : item.code}</td>
                           <td>{item.description}</td>
                           <td className="code-cell">
                             {unitMap.get(item.unit_id)?.symbol ?? "—"}
