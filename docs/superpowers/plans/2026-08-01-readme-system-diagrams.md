@@ -114,7 +114,7 @@ Expected: exit 0.
 Run from `backend`:
 
 ```powershell
-python -c "from app.core.models import Base; from pathlib import Path; text=Path('../README.md').read_text(encoding='utf-8'); missing=[t for t in Base.metadata.tables if t.upper() not in text]; assert not missing, missing; print(len(Base.metadata.tables), 'tablas documentadas')"
+python -c "from app.core.models import Base; from pathlib import Path; text=Path('../README.md').read_text(encoding='utf-8').casefold(); missing=[t for t in Base.metadata.tables if t.casefold() not in text]; assert not missing, missing; print(len(Base.metadata.tables), 'tablas documentadas')"
 ```
 
 Expected: `16 tablas documentadas`.
