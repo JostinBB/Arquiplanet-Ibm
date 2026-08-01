@@ -9,12 +9,15 @@ import type { Apu } from "../src/shared/types";
 
 const apu: Apu = {
   id: "apu-1", code: "APU-001", name: "Hormigón simple", description: null,
-  output_unit_id: "unit-1", status: "draft", archived_at: null,
+  output_unit_id: "unit-1", scope: "general", project_id: null, source_apu_id: null,
+  classification: "cimentacion", status: "draft", archived_at: null,
   versions: [{
     id: "version-1", apu_id: "apu-1", version_number: 1, status: "draft",
-    base_date: "2026-07-31", direct_cost_cents: 6577, notes: null, change_reason: null,
+    base_date: "2026-07-31", direct_cost_cents: 6577, category_subtotals_cents: { material: 6577 },
+    indirect_rate: "0.000000", indirect_cost_cents: 0, other_indirect_cents: 0, unit_price_cents: 6577,
+    notes: null, change_reason: null,
     published_at: null, row_version: 2,
-    components: [{ id: "component-1", resource_id: "resource-1", resource_price_id: "price-1", consumption_coefficient: "7.200000", waste_rate: "0.050000", performance: "12.000000", sort_order: 1, unit_price_cents: 870, subtotal_cents: 6577 }],
+    components: [{ id: "component-1", resource_id: "resource-1", resource_price_id: "price-1", input_quantity: "7.200000", consumption_coefficient: "7.200000", waste_rate: "0.050000", performance: "12.000000", sort_order: 1, unit_price_cents: 870, subtotal_cents: 6577 }],
   }],
 };
 
@@ -39,7 +42,7 @@ describe("editor APU", () => {
 
   it("solo ofrece precios vigentes en la fecha base", async () => {
     const user = userEvent.setup();
-    const resource = { id: "resource-1", code: "MAT-001", name: "Cemento", category: "material", unit_id: "unit-1", description: null, classification_code: null, archived_at: null };
+    const resource = { id: "resource-1", code: "MAT-001", name: "Cemento", category: "material", unit_id: "unit-1", description: null, classification_code: null, archived_at: null } as const;
     const basePrice = { resource_id: resource.id, amount_cents: 870, supplier: null, country: "Ecuador", province: null, canton: null, parish: null, captured_at: "2026-07-20", tax_included: false, tax_rate: null, notes: null };
     vi.spyOn(api, "get").mockResolvedValue([
       { ...basePrice, id: "expired", source: "Expirado", valid_from: "2026-07-01", valid_to: "2026-07-30" },
