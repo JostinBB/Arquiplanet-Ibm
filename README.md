@@ -139,6 +139,7 @@ erDiagram
         uuid entity_id
         string system
         string external_id
+        json details
     }
     classification_references {
         uuid id PK
@@ -182,6 +183,8 @@ erDiagram
 ```
 
 `audit_events`, `external_references` y `classification_references` son polimórficas mediante `entity_type + entity_id`; por diseño no tienen una clave foránea de base de datos hacia una sola tabla de dominio. `quantity_measurements` usa ese mismo par polimórfico además de sus FK de proyecto y unidad.
+
+Para cada partida importada, `external_references.details` (JSON) preserva `source_unit_price` como cadena decimal exacta del libro —puede contener subcentavos— y `source_line_total_cents` como `BIGINT`. También conserva los importes oficiales normalizados `normalized_unit_price_cents` y `normalized_line_total_cents` como `BIGINT`, más `variance_cents` como `BIGINT`. El precio fuente subcentavo sirve de trazabilidad; el dinero oficial del dominio son exclusivamente los centavos enteros normalizados.
 
 ## Diagrama de clases
 
@@ -264,7 +267,7 @@ classDiagram
         +write_audit_event()
     }
 
-    Project "1" o-- "0..*" Apu : project scope
+    Project "0..1" <-- "0..*" Apu : project_id
     Project "1" o-- "0..*" Budget
     Unit "1" <-- "0..*" Resource
     Unit "1" <-- "0..*" Apu : output
@@ -338,14 +341,18 @@ sequenceDiagram
     Usuario->>React: registra recurso y precio
     React->>API: POST /resources y /resources/{resource_id}/prices
     API->>DB: guarda Resource, ResourcePrice y AuditEvent
-    Usuario->>React: crea APU borrador y componentes
-    React->>API: POST /apus, /versions, /components
+    Usuario->>React: crea APU borrador
+    React->>API: POST /apus
+    API-->>React: Apu con apu_id y version_id draft
+    Usuario->>React: añade componente
+    React->>API: POST /apus/{apu_id}/versions/{version_id}/components
     API->>API: calcula componentes, indirectos y PU
     API->>DB: guarda ApuVersion y ApuComponent
     React->>API: publica versión APU
     API->>DB: valida, publica e inmoviliza la versión
     Usuario->>React: crea capítulo y partida clasificada
-    React->>API: POST /budgets/{id}/sections/{id}/items
+    React->>API: POST /budgets/{budget_id}/sections
+    React->>API: POST /budgets/{budget_id}/sections/{section_id}/items
     API->>DB: exige ApuVersion published y guarda BudgetItem
     React->>API: publica y consulta resumen
     API->>DB: recalcula, publica Budget y lee totales
@@ -374,7 +381,7 @@ sequenceDiagram
     else nueva importacion valida
         Importer->>DB: crea Budget publicado, 9 secciones y 85 partidas enlazadas
         Importer->>DB: guarda APU publicado auxiliar si falta detalle
-        Importer->>DB: guarda ExternalReference con variacion fuente-normalizada
+        Importer->>DB: guarda ExternalReference.details JSON con fuente subcentavo y BIGINT normalizados/variación
     end
     Importer-->>Usuario: presupuesto reutilizado o importado
 ```
