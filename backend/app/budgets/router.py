@@ -1,9 +1,11 @@
 from uuid import UUID
+from hashlib import sha256
 
 from fastapi import APIRouter, Depends, Request, status
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from app.budgets import repository, service
+from app.budgets import export, repository, service
 from app.budgets.schemas import (
     AdjustmentCreate,
     BudgetCreate,
@@ -18,6 +20,7 @@ from app.budgets.schemas import (
 )
 from app.core.database import get_session
 from app.projects.models import Project
+from app.core.audit import write_audit_event
 
 
 router = APIRouter(prefix="/budgets", tags=["budgets"])
@@ -129,4 +132,39 @@ def summary(budget_id: UUID, session: Session = Depends(get_session)):
         adjustment_total_cents=budget.adjustment_total_cents,
         total_cents=budget.total_cents,
         section_totals=section_totals,
+    )
+
+
+@router.get("/{budget_id}/export.xlsx")
+def export_excel(
+    budget_id: UUID,
+    request: Request,
+    session: Session = Depends(get_session),
+):
+    budget = service._get_budget(session, budget_id)
+    project = session.get(Project, budget.project_id)
+    filename = export.export_filename(project, budget)
+    content = export.build_budget_workbook(
+        budget,
+        session,
+        exported_at=export.export_timestamp(),
+    )
+    write_audit_event(
+        session,
+        entity_type="budget",
+        entity_id=budget.id,
+        action="export",
+        before=None,
+        after={
+            "filename": filename,
+            "revision_number": budget.revision_number,
+            "sha256": sha256(content).hexdigest(),
+        },
+        correlation_id=request.state.correlation_id,
+    )
+    session.commit()
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

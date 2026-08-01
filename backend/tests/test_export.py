@@ -1,0 +1,53 @@
+from hashlib import sha256
+from io import BytesIO
+
+from openpyxl import load_workbook
+
+from tests.test_budgets import create_budget_with_item
+
+
+def create_published_budget(client) -> dict:
+    budget, _ = create_budget_with_item(client)
+    response = client.post(
+        f"/api/v1/budgets/{budget['id']}/publish",
+        json={"row_version": budget["row_version"], "reason": "Listo para exportar"},
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_export_contains_official_values_and_traceability(client):
+    budget = create_published_budget(client)
+
+    response = client.get(f"/api/v1/budgets/{budget['id']}/export.xlsx")
+
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"].startswith(
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    assert "PRJ-001_PRES-001_R1_2026-07-31.xlsx" in response.headers["content-disposition"]
+
+    workbook = load_workbook(BytesIO(response.content), data_only=False)
+    assert workbook.sheetnames == ["Resumen", "Presupuesto", "APUs", "Recursos", "Trazabilidad"]
+    assert workbook["Resumen"]["B8"].value == 164.43
+    assert workbook["Presupuesto"]["F3"].value == 65.77
+    assert workbook["Presupuesto"]["G3"].value == 164.43
+    assert workbook["APUs"]["J3"].value == 65.77
+    assert workbook["Recursos"]["F3"].value == 8.7
+    assert workbook["Trazabilidad"]["B6"].value == "local-admin"
+    assert workbook["Presupuesto"].freeze_panes == "A3"
+    assert workbook["Presupuesto"].auto_filter.ref == "A2:G3"
+    assert all(
+        cell.data_type != "f"
+        for worksheet in workbook.worksheets
+        for row in worksheet.iter_rows()
+        for cell in row
+    )
+
+    events = client.get(
+        "/api/v1/audit",
+        params={"entity_type": "budget", "entity_id": budget["id"], "action": "export"},
+    ).json()
+    assert len(events) == 1
+    assert events[0]["after"]["sha256"] == sha256(response.content).hexdigest()
+    assert events[0]["after"]["filename"] == "PRJ-001_PRES-001_R1_2026-07-31.xlsx"
