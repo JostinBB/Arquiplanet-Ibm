@@ -4,6 +4,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from app.costs import calculator
 from app.costs.calculator import component_total, item_total, percentage_total
 
 
@@ -17,6 +18,29 @@ def test_budget_item_uses_decimal_quantity():
 
 def test_percentage_uses_decimal_rate():
     assert percentage_total(3196527, Decimal("0.130000")) == 415549
+
+
+@pytest.mark.parametrize(
+    ("category", "quantity", "performance", "price", "expected"),
+    [
+        ("equipment", Decimal("2.000000"), Decimal("0.500000"), 333, 333),
+        ("labor", Decimal("0.500000"), Decimal("0.015000"), 439, 3),
+        ("material", Decimal("2.500000"), None, 101, 253),
+        ("transport", Decimal("1.250000"), None, 400, 500),
+    ],
+)
+def test_excel_component_formulas(category, quantity, performance, price, expected):
+    coefficient = calculator.effective_coefficient(category, quantity, performance)
+    assert component_total(price, coefficient, Decimal("0.000000")) == expected
+
+
+def test_excel_component_rejects_unrepresentable_coefficient():
+    with pytest.raises(ValueError, match="coeficiente"):
+        calculator.effective_coefficient(
+            "equipment",
+            Decimal("999999999999.999999"),
+            Decimal("999999999999.999999"),
+        )
 
 
 @pytest.mark.parametrize(

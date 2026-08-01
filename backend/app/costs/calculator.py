@@ -1,6 +1,27 @@
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation, localcontext
 
 from app.costs.money import require_non_negative, round_cents
+
+
+def effective_coefficient(
+    category: str,
+    quantity: Decimal,
+    performance: Decimal | None,
+) -> Decimal:
+    require_non_negative(cantidad=quantity)
+    if category in {"equipment", "labor"}:
+        if performance is None or performance <= 0:
+            raise ValueError("Equipo y mano de obra requieren rendimiento positivo.")
+        try:
+            with localcontext() as context:
+                context.prec = 42
+                coefficient = (quantity * performance).quantize(Decimal("0.000001"))
+        except InvalidOperation as error:
+            raise ValueError("El coeficiente calculado no es representable.") from error
+        if coefficient.adjusted() > 11:
+            raise ValueError("El coeficiente calculado no es representable.")
+        return coefficient
+    return quantity
 
 
 def component_total(

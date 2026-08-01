@@ -17,7 +17,7 @@ from app.apus.schemas import (
 )
 from app.core.audit import write_audit_event
 from app.core.errors import DomainError
-from app.costs.calculator import component_total
+from app.costs.calculator import component_total, effective_coefficient, percentage_total
 from app.projects import repository as project_repository
 from app.resources import repository as resource_repository
 
@@ -83,7 +83,11 @@ def recalculate_version(version: ApuVersion) -> int:
             component.waste_rate,
         )
     version.direct_cost_cents = sum(item.subtotal_cents for item in version.components)
-    return version.direct_cost_cents
+    indirect_cost_cents = percentage_total(version.direct_cost_cents, version.indirect_rate)
+    version.unit_price_cents = (
+        version.direct_cost_cents + indirect_cost_cents + version.other_indirect_cents
+    )
+    return version.unit_price_cents
 
 
 def create_apu(session: Session, data: ApuCreate, correlation_id: UUID) -> Apu:
@@ -150,20 +154,34 @@ def add_component(
             field="resource_price_id",
         )
     ensure_price_valid(price, version.base_date)
+    input_quantity = data.input_quantity
+    if input_quantity is not None:
+        try:
+            consumption_coefficient = effective_coefficient(
+                resource.category,
+                input_quantity,
+                data.performance,
+            )
+        except ValueError as error:
+            raise DomainError(
+                "APU_COMPONENT_INVALID",
+                str(error),
+                status_code=422,
+                field="performance",
+            ) from error
+    else:
+        consumption_coefficient = data.consumption_coefficient
+        input_quantity = consumption_coefficient
     component = ApuComponent(
         version=version,
         resource_id=resource.id,
         resource_price_id=price.id,
-        consumption_coefficient=data.consumption_coefficient,
+        input_quantity=input_quantity,
+        consumption_coefficient=consumption_coefficient,
         waste_rate=data.waste_rate,
         performance=data.performance,
         sort_order=data.sort_order,
         unit_price_cents=price.amount_cents,
-    )
-    component.subtotal_cents = component_total(
-        component.unit_price_cents,
-        component.consumption_coefficient,
-        component.waste_rate,
     )
     session.add(component)
     version.row_version += 1
@@ -227,7 +245,13 @@ def update_version(
     version = require_version(session, apu_id, version_id, for_update=True)
     require_editable(version, data.row_version)
     before = _version_snapshot(version)
-    version.notes = data.notes
+    if "notes" in data.model_fields_set:
+        version.notes = data.notes
+    if data.indirect_rate is not None:
+        version.indirect_rate = data.indirect_rate
+    if data.other_indirect_cents is not None:
+        version.other_indirect_cents = data.other_indirect_cents
+    recalculate_version(version)
     version.row_version += 1
     session.flush()
     write_audit_event(
@@ -300,6 +324,9 @@ def duplicate(
         status="draft",
         base_date=source.base_date,
         direct_cost_cents=source.direct_cost_cents,
+        indirect_rate=source.indirect_rate,
+        other_indirect_cents=source.other_indirect_cents,
+        unit_price_cents=source.unit_price_cents,
         notes=source.notes,
         change_reason=data.reason,
     )
@@ -311,6 +338,7 @@ def duplicate(
                 apu_version_id=draft.id,
                 resource_id=original.resource_id,
                 resource_price_id=original.resource_price_id,
+                input_quantity=original.input_quantity,
                 consumption_coefficient=original.consumption_coefficient,
                 waste_rate=original.waste_rate,
                 performance=original.performance,

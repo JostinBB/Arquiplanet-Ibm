@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class OrmSchema(BaseModel):
@@ -25,17 +25,25 @@ class ApuCreate(BaseModel):
 class ApuComponentCreate(BaseModel):
     resource_id: UUID
     resource_price_id: UUID
-    consumption_coefficient: Decimal = Field(gt=0, max_digits=18, decimal_places=6)
+    input_quantity: Decimal | None = Field(default=None, gt=0, max_digits=18, decimal_places=6)
+    consumption_coefficient: Decimal | None = Field(default=None, gt=0, max_digits=18, decimal_places=6)
     waste_rate: Decimal = Field(default=Decimal("0"), ge=0, max_digits=18, decimal_places=6)
     performance: Decimal | None = Field(default=None, gt=0, max_digits=18, decimal_places=6)
     sort_order: int = Field(default=0, ge=0)
     row_version: int = Field(ge=1)
+
+    @model_validator(mode="after")
+    def require_quantity_or_legacy_coefficient(self):
+        if self.input_quantity is None and self.consumption_coefficient is None:
+            raise ValueError("Ingresa una cantidad o coeficiente de consumo.")
+        return self
 
 
 class ApuComponentRead(OrmSchema):
     id: UUID
     resource_id: UUID
     resource_price_id: UUID
+    input_quantity: Decimal
     consumption_coefficient: Decimal
     waste_rate: Decimal
     performance: Decimal | None
@@ -51,6 +59,11 @@ class ApuVersionRead(OrmSchema):
     status: str
     base_date: date
     direct_cost_cents: int
+    category_subtotals_cents: dict[str, int]
+    indirect_rate: Decimal
+    indirect_cost_cents: int
+    other_indirect_cents: int
+    unit_price_cents: int
     notes: str | None
     change_reason: str | None
     published_at: datetime | None
@@ -78,6 +91,8 @@ class VersionMutation(BaseModel):
 
 class VersionUpdate(VersionMutation):
     notes: str | None = None
+    indirect_rate: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=6)
+    other_indirect_cents: int | None = Field(default=None, ge=0)
 
 
 class PublishRequest(VersionMutation):
