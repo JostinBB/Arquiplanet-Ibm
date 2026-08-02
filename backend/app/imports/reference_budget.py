@@ -101,12 +101,26 @@ class ParsedApu:
 
 
 @dataclass(frozen=True)
+class ParsedUnavailableApu:
+    source_row: int
+    source_name: str
+    source_direct_cost_cents: int
+    component_subtotal_cents: int
+    indirect_rate: Decimal
+    other_indirect_cents: int
+    source_complete_price_cents: int
+    expected_complete_price_cents: int
+    reasons: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class ParsedReferenceBudget:
     source_name: str
     source_date: date
     sections: tuple[ParsedBudgetSection, ...]
     adjustment: ParsedAdjustment
     apus: tuple[ParsedApu, ...]
+    unavailable_apus: tuple[ParsedUnavailableApu, ...]
     direct_total_cents: int
     total_cents: int
     diagnostics: tuple[ImportDiagnostic, ...]
@@ -160,6 +174,59 @@ def _difference_error(cell: str, expected_cents: int, actual_cents: int) -> Impo
         "RECONCILIATION_MISMATCH",
         f"{cell} difiere por {actual_cents - expected_cents} centavos (fuente {expected_cents}, calculado {actual_cents}).",
         cell,
+    )
+
+
+def _unavailable_apu(
+    apu: ParsedApu,
+    diagnostics: list[ImportDiagnostic],
+) -> ParsedUnavailableApu | None:
+    component_subtotal_cents = sum(component.subtotal_cents for component in apu.components)
+    expected_complete_price_cents = (
+        apu.direct_cost_cents
+        + percentage_total(apu.direct_cost_cents, apu.indirect_rate)
+        + apu.other_indirect_cents
+    )
+    reasons: list[str] = []
+    cell = f"APUS!F{apu.source_row}"
+    if FORMULA_ERROR.fullmatch(apu.name.strip()):
+        reasons.append("APU_TEXT_IDENTITY_INVALID")
+        diagnostics.append(ImportDiagnostic(
+            "warning",
+            "APU_TEXT_IDENTITY_INVALID",
+            f"El bloque detallado usa {apu.name!r} como identidad de texto; se importará solo el precio de la partida.",
+            cell,
+        ))
+    component_variance_cents = component_subtotal_cents - apu.direct_cost_cents
+    if abs(component_variance_cents) > 1:
+        reasons.append("APU_COMPONENT_TOTAL_MISMATCH")
+        diagnostics.append(ImportDiagnostic(
+            "warning",
+            "APU_COMPONENT_TOTAL_MISMATCH",
+            f"Los componentes difieren del costo directo fuente por {component_variance_cents} centavos; se importará solo el precio de la partida.",
+            cell,
+        ))
+    complete_price_variance_cents = apu.unit_price_cents - expected_complete_price_cents
+    if abs(complete_price_variance_cents) > 1:
+        reasons.append("APU_COMPLETE_PRICE_MISMATCH")
+        diagnostics.append(ImportDiagnostic(
+            "warning",
+            "APU_COMPLETE_PRICE_MISMATCH",
+            f"El precio completo difiere del costo directo más indirectos por {complete_price_variance_cents} centavos; se importará solo el precio de la partida.",
+            cell,
+        ))
+    if not reasons:
+        return None
+    return ParsedUnavailableApu(
+        source_row=apu.source_row,
+        source_name=apu.name,
+        source_direct_cost_cents=apu.direct_cost_cents,
+        component_subtotal_cents=component_subtotal_cents,
+        indirect_rate=apu.indirect_rate,
+        other_indirect_cents=apu.other_indirect_cents,
+        source_complete_price_cents=apu.unit_price_cents,
+        expected_complete_price_cents=expected_complete_price_cents,
+        reasons=tuple(reasons),
     )
 
 
@@ -378,11 +445,20 @@ def parse_reference_budget(workbook_path: str | Path) -> ParsedReferenceBudget:
         if abs(direct_total_cents + adjustment.amount_cents - total_cents) > 1:
             diagnostics.append(_difference_error("F105", total_cents, direct_total_cents + adjustment.amount_cents))
         referenced_rows = sorted({item.apu_source_row for section in sections for item in section.items if item.apu_source_row is not None})
-        apus = tuple(
+        parsed_apus = tuple(
             parsed_apu
             for source_row in referenced_rows
             if (parsed_apu := _parse_apu_block(values["APUS"], source_row, diagnostics)) is not None
         )
+        unavailable_apus: list[ParsedUnavailableApu] = []
+        accepted_apus: list[ParsedApu] = []
+        for parsed_apu in parsed_apus:
+            unavailable = _unavailable_apu(parsed_apu, diagnostics)
+            if unavailable is None:
+                accepted_apus.append(parsed_apu)
+            else:
+                unavailable_apus.append(unavailable)
+        apus = tuple(accepted_apus)
         parsed_apu_rows = {apu.source_row for apu in apus}
         for section in sections:
             for item in section.items:
@@ -393,7 +469,17 @@ def parse_reference_budget(workbook_path: str | Path) -> ParsedReferenceBudget:
                         f"La referencia APUS!F{item.apu_source_row} no contiene un bloque APU interpretable; se importará solo el precio.",
                         f"E{item.source_row}",
                     ))
-        return ParsedReferenceBudget(path.name, source_date, sections, adjustment, apus, direct_total_cents, total_cents, tuple(diagnostics))
+        return ParsedReferenceBudget(
+            path.name,
+            source_date,
+            sections,
+            adjustment,
+            apus,
+            tuple(unavailable_apus),
+            direct_total_cents,
+            total_cents,
+            tuple(diagnostics),
+        )
     finally:
         formulas.close()
         values.close()
@@ -432,6 +518,24 @@ def _resource_code(name: str, category: str, unit_symbol: str) -> str:
     return f"XLS-R-{_slug(name)[:25]}-{digest}"[:50]
 
 
+def _unavailable_details(apu: ParsedUnavailableApu) -> dict[str, object]:
+    return {
+        "source_row": apu.source_row,
+        "source_name": apu.source_name,
+        "source_direct_cost_cents": apu.source_direct_cost_cents,
+        "component_subtotal_cents": apu.component_subtotal_cents,
+        "component_variance_cents": apu.component_subtotal_cents - apu.source_direct_cost_cents,
+        "source_indirect_rate": str(apu.indirect_rate),
+        "source_other_indirect_cents": apu.other_indirect_cents,
+        "source_complete_price_cents": apu.source_complete_price_cents,
+        "expected_complete_price_cents": apu.expected_complete_price_cents,
+        "complete_price_variance_cents": (
+            apu.source_complete_price_cents - apu.expected_complete_price_cents
+        ),
+        "reasons": list(apu.reasons),
+    }
+
+
 def _published_price_apu(
     session: Session,
     item: ParsedBudgetItem,
@@ -439,6 +543,7 @@ def _published_price_apu(
     unit: Unit,
     source_date: date,
     apu_details: dict[int, ParsedApu],
+    unavailable_apu_details: dict[int, ParsedUnavailableApu],
     unit_cache: dict[str, Unit],
 ) -> ApuVersion:
     source_key = f"APU-{item.apu_source_row}" if item.apu_source_row else f"REF-{item.source_row}"
@@ -644,6 +749,13 @@ def _published_price_apu(
         )
         session.add_all([existing, version, component])
         session.flush()
+        external_details: dict[str, object] = {
+            "source_row": item.apu_source_row or item.source_row,
+            "price_only": True,
+        }
+        unavailable = unavailable_apu_details.get(item.apu_source_row or -1)
+        if unavailable is not None:
+            external_details["detailed_apu_unavailable"] = _unavailable_details(unavailable)
         session.add(ExternalReference(
             entity_type="apu",
             entity_id=existing.id,
@@ -652,7 +764,7 @@ def _published_price_apu(
             external_id=source_key,
             scope_id=None,
             uri=f"APUS!F{item.apu_source_row}" if item.apu_source_row else item.total_cell,
-            details={"source_row": item.apu_source_row or item.source_row, "price_only": True},
+            details=external_details,
         ))
         return version
     raise ReferenceImportError(f"El APU {apu_code} existe sin versión publicada.")
@@ -701,6 +813,7 @@ def import_reference_budget(
     session.flush()
     unit_cache: dict[str, Unit] = {}
     apu_details = {apu.source_row: apu for apu in parsed.apus}
+    unavailable_apu_details = {apu.source_row: apu for apu in parsed.unavailable_apus}
     normalized_direct_cents = 0
     for section_index, parsed_section in enumerate(parsed.sections, start=1):
         label, prefix = WORK_CLASSIFICATIONS[parsed_section.classification]
@@ -724,6 +837,7 @@ def import_reference_budget(
                 unit,
                 parsed.source_date,
                 apu_details,
+                unavailable_apu_details,
                 unit_cache,
             )
             item_code = parsed_item.code
@@ -745,6 +859,20 @@ def import_reference_budget(
             )
             session.add(budget_item)
             session.flush()
+            item_reference_details: dict[str, object] = {
+                "source_row": parsed_item.source_row,
+                "source_unit_price": str(parsed_item.unit_price),
+                "source_unit_price_cell": f"E{parsed_item.source_row}",
+                "source_line_total_cents": parsed_item.line_total_cents,
+                "source_line_total_cell": parsed_item.total_cell,
+                "normalized_unit_price_cents": version.unit_price_cents,
+                "normalized_line_total_cents": normalized_line_total_cents,
+                "variance_cents": normalized_line_total_cents - parsed_item.line_total_cents,
+                "price_only": parsed_item.apu_source_row is None or parsed_item.apu_source_row not in apu_details,
+            }
+            unavailable = unavailable_apu_details.get(parsed_item.apu_source_row or -1)
+            if unavailable is not None:
+                item_reference_details["detailed_apu_unavailable"] = _unavailable_details(unavailable)
             session.add(ExternalReference(
                 entity_type="budget_item",
                 entity_id=budget_item.id,
@@ -753,17 +881,7 @@ def import_reference_budget(
                 external_id=f"{import_key}|ITEM-{parsed_item.source_row}",
                 scope_id=str(project_id),
                 uri=parsed_item.total_cell,
-                details={
-                    "source_row": parsed_item.source_row,
-                    "source_unit_price": str(parsed_item.unit_price),
-                    "source_unit_price_cell": f"E{parsed_item.source_row}",
-                    "source_line_total_cents": parsed_item.line_total_cents,
-                    "source_line_total_cell": parsed_item.total_cell,
-                    "normalized_unit_price_cents": version.unit_price_cents,
-                    "normalized_line_total_cents": normalized_line_total_cents,
-                    "variance_cents": normalized_line_total_cents - parsed_item.line_total_cents,
-                    "price_only": parsed_item.apu_source_row is None or parsed_item.apu_source_row not in apu_details,
-                },
+                details=item_reference_details,
             ))
     normalized_adjustment_cents = percentage_total(normalized_direct_cents, parsed.adjustment.rate)
     normalized_total_cents = normalized_direct_cents + normalized_adjustment_cents

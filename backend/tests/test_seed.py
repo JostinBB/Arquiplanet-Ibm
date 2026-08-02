@@ -3,7 +3,7 @@ from uuid import UUID, uuid4
 
 from app.apus.models import Apu, ApuVersion
 from app.budgets import service as budget_service
-from app.budgets.models import Budget
+from app.budgets.models import Budget, BudgetSection
 from app.core.seed import seed_demo
 from app.projects.models import Project, Unit
 from app.resources.models import Resource
@@ -57,3 +57,37 @@ def test_demo_seed_never_publishes_a_user_revision(session):
 
     assert second["budget_id"] == first["budget_id"]
     assert revision.status == "draft"
+
+
+def test_demo_seed_repairs_only_its_known_legacy_classifications(session):
+    seeded = seed_demo(session)
+    apu = session.get(Apu, UUID(seeded["apu_id"]))
+    budget = session.get(Budget, UUID(seeded["budget_id"]))
+    section = session.scalar(select(BudgetSection).where(BudgetSection.budget_id == budget.id))
+    version = apu.versions[0]
+    original = {
+        "apu_id": apu.id,
+        "section_id": section.id,
+        "version_id": version.id,
+        "unit_price_cents": version.unit_price_cents,
+        "total_cents": budget.total_cents,
+    }
+    apu.classification = None
+    section.classification = None
+    section.code = "01"
+    session.commit()
+
+    repaired = seed_demo(session)
+    session.refresh(apu)
+    session.refresh(section)
+    session.refresh(budget)
+
+    assert repaired == seeded
+    assert apu.classification == "cimentacion"
+    assert section.classification == "cimentacion"
+    assert section.code == "01"
+    assert apu.id == original["apu_id"]
+    assert section.id == original["section_id"]
+    assert version.id == original["version_id"]
+    assert version.unit_price_cents == original["unit_price_cents"]
+    assert budget.total_cents == original["total_cents"]

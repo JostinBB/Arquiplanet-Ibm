@@ -443,6 +443,7 @@ def duplicate(
     data: DuplicateRequest,
     correlation_id: UUID,
 ) -> ApuVersion:
+    apu = require_apu(session, apu_id)
     source = require_version(session, apu_id, version_id)
     if source.status != "published":
         raise DomainError("APU_DUPLICATION_BLOCKED", "Solo se duplican versiones publicadas.", status_code=409)
@@ -458,6 +459,8 @@ def duplicate(
         notes=source.notes,
         change_reason=data.reason,
     )
+    apu_before = {"status": apu.status}
+    apu.status = "draft"
     session.add(draft)
     session.flush()
     for original in source.components:
@@ -485,6 +488,16 @@ def duplicate(
         before=None,
         after=_version_snapshot(draft),
         reason=data.reason,
+        correlation_id=correlation_id,
+    )
+    write_audit_event(
+        session,
+        entity_type="apu",
+        entity_id=apu.id,
+        action="update",
+        before=apu_before,
+        after={"status": apu.status},
+        reason=data.reason or "Nueva versión borrador",
         correlation_id=correlation_id,
     )
     session.commit()

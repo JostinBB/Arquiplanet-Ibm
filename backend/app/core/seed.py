@@ -171,6 +171,26 @@ def seed_demo(session: Session) -> dict[str, str]:
             ),
         )
     )
+    known_demo_graph = (
+        project.code == DEMO_PROJECT_CODE
+        and budget.code == "PRES-001"
+        and budget.revision_number == 1
+        and apu.code == "APU-001"
+    )
+    repaired_legacy_classification = False
+    if known_demo_graph and apu.classification is None:
+        apu.classification = "cimentacion"
+        repaired_legacy_classification = True
+    if (
+        known_demo_graph
+        and section is not None
+        and section.code == "01"
+        and section.classification is None
+    ):
+        section.classification = "cimentacion"
+        repaired_legacy_classification = True
+    if repaired_legacy_classification:
+        session.commit()
     if budget.status == "draft" and section is None:
         budget = budget_service.add_section(
             session,

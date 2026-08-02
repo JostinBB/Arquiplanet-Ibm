@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.apus.models import Apu, ApuComponent, ApuVersion
 from app.budgets.models import Budget
+from app.core.excel import safe_excel_row, safe_excel_value
 from app.projects.models import Project, Unit
 from app.resources.models import Resource, ResourcePrice
 
@@ -133,8 +134,8 @@ def build_budget_workbook(
         ("Total", _dollars(budget.total_cents)),
     ]
     for row_number, values in enumerate(summary_rows, start=3):
-        summary.cell(row_number, 1, values[0])
-        summary.cell(row_number, 2, values[1])
+        summary.cell(row_number, 1, safe_excel_value(values[0]))
+        summary.cell(row_number, 2, safe_excel_value(values[1]))
         summary.cell(row_number, 1).font = Font(bold=True, color=GREEN)
         if row_number in (7, 8, 9, 10):
             summary.cell(row_number, 2).number_format = MONEY_FORMAT
@@ -156,7 +157,7 @@ def build_budget_workbook(
     for section in budget.sections:
         for item in section.items:
             budget_sheet.append(
-                [
+                safe_excel_row([
                     section.code,
                     item.code,
                     item.description,
@@ -165,7 +166,7 @@ def build_budget_workbook(
                     _dollars(item.unit_price_cents),
                     _dollars(item.subtotal_cents),
                     section.classification,
-                ]
+                ])
             )
             budget_sheet.cell(row_number, 1).number_format = "@"
             budget_sheet.cell(row_number, 2).number_format = "@"
@@ -208,7 +209,7 @@ def build_budget_workbook(
         for component in version.components:
             resource = resources[component.resource_id]
             apu_sheet.append(
-                [
+                safe_excel_row([
                     apu.code,
                     version.version_number,
                     version.status,
@@ -228,7 +229,7 @@ def build_budget_workbook(
                     _dollars(version.indirect_cost_cents),
                     _dollars(version.other_indirect_cents),
                     _dollars(version.unit_price_cents),
-                ]
+                ])
             )
             apu_sheet.cell(row_number, 1).number_format = "@"
             for column in (6, 7, 8):
@@ -253,14 +254,14 @@ def build_budget_workbook(
         resource = resources[component.resource_id]
         price = prices[component.resource_price_id]
         resource_sheet.append(
-            [
+            safe_excel_row([
                 resource.code,
                 resource.name,
                 resource.category,
                 units[resource.unit_id].symbol,
                 price.source,
                 _dollars(component.unit_price_cents),
-            ]
+            ])
         )
         resource_sheet.cell(row_number, 1).number_format = "@"
         resource_sheet.cell(row_number, 6).number_format = MONEY_FORMAT
@@ -281,7 +282,7 @@ def build_budget_workbook(
     for component in component_list:
         trace_rows.append((f"Precio {resources[component.resource_id].code}", str(component.resource_price_id)))
     for row in trace_rows:
-        trace.append(row)
+        trace.append(safe_excel_row(row))
     trace["B5"].number_format = "yyyy-mm-dd hh:mm:ss"
     _finish_table(trace, len(trace_rows) + 2, 2)
 

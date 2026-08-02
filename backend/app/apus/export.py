@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.apus.models import Apu, ApuVersion
+from app.core.excel import safe_excel_row
 from app.core.errors import DomainError
 from app.projects.models import Unit
 from app.resources.models import Resource, ResourcePrice
@@ -23,6 +24,15 @@ DECIMAL_FORMAT = "0.000000"
 
 def _dollars(cents: int) -> Decimal:
     return Decimal(cents) / Decimal("100")
+
+
+def _calculation_description(category: str) -> str:
+    if category in {"equipment", "labor"}:
+        return (
+            "Coeficiente efectivo = cantidad de entrada × rendimiento; subtotal = "
+            "coeficiente efectivo × (1 + desperdicio) × precio del recurso"
+        )
+    return "Subtotal = cantidad de entrada × (1 + desperdicio) × precio del recurso"
 
 
 def _style_sheet(sheet, title: str, headers: list[str], widths: list[int]) -> None:
@@ -97,7 +107,7 @@ def build_selected_apu_workbook(session: Session, apu_ids: list[UUID], *, export
     index = workbook["Índice"]
     _style_sheet(index, "Índice de APUs seleccionados", ["N.º", "APU", "Código", "Clasificación", "Alcance", "Versión", "Precio unitario"], [8, 40, 18, 24, 14, 12, 18])
     for row_number, (apu, version) in enumerate(selected, start=3):
-        index.append([row_number - 2, apu.name, apu.code, apu.classification, apu.scope, version.version_number, _dollars(version.unit_price_cents)])
+        index.append(safe_excel_row([row_number - 2, apu.name, apu.code, apu.classification, apu.scope, version.version_number, _dollars(version.unit_price_cents)]))
         index.cell(row_number, 3).number_format = "@"
         index.cell(row_number, 7).number_format = MONEY_FORMAT
     _finish_table(index, len(selected) + 2, 7)
@@ -106,7 +116,7 @@ def build_selected_apu_workbook(session: Session, apu_ids: list[UUID], *, export
     _style_sheet(apu_sheet, "Precios unitarios APU congelados", ["Código", "APU", "Clasificación", "Alcance", "APU origen", "Versión", "Estado", "Unidad", "Costo directo", "Indirectos", "Otros indirectos", "Precio unitario"], [16, 38, 23, 14, 18, 12, 14, 12, 17, 17, 18, 19])
     for row_number, (apu, version) in enumerate(selected, start=3):
         source_code = sources[apu.source_apu_id].code if apu.source_apu_id else None
-        apu_sheet.append([apu.code, apu.name, apu.classification, apu.scope, source_code, version.version_number, version.status, units[apu.output_unit_id].symbol, _dollars(version.direct_cost_cents), _dollars(version.indirect_cost_cents), _dollars(version.other_indirect_cents), _dollars(version.unit_price_cents)])
+        apu_sheet.append(safe_excel_row([apu.code, apu.name, apu.classification, apu.scope, source_code, version.version_number, version.status, units[apu.output_unit_id].symbol, _dollars(version.direct_cost_cents), _dollars(version.indirect_cost_cents), _dollars(version.other_indirect_cents), _dollars(version.unit_price_cents)]))
         for column in (1, 5):
             apu_sheet.cell(row_number, column).number_format = "@"
         for column in (9, 10, 11, 12):
@@ -119,7 +129,7 @@ def build_selected_apu_workbook(session: Session, apu_ids: list[UUID], *, export
     for apu, version in selected:
         for component in version.components:
             resource, price = resources[component.resource_id], prices[component.resource_price_id]
-            resource_sheet.append([apu.code, version.version_number, resource.code, resource.name, resource.category, component.input_quantity, component.consumption_coefficient, component.waste_rate, component.performance, _dollars(component.unit_price_cents), _dollars(component.subtotal_cents), price.source, str(price.id), "Cantidad entrada × (1 + desperdicio) × precio del recurso"])
+            resource_sheet.append(safe_excel_row([apu.code, version.version_number, resource.code, resource.name, resource.category, component.input_quantity, component.consumption_coefficient, component.waste_rate, component.performance, _dollars(component.unit_price_cents), _dollars(component.subtotal_cents), price.source, str(price.id), _calculation_description(resource.category)]))
             for column in (1, 3, 13):
                 resource_sheet.cell(resource_row, column).number_format = "@"
             for column in (6, 7, 8, 9):
@@ -135,7 +145,7 @@ def build_selected_apu_workbook(session: Session, apu_ids: list[UUID], *, export
     for apu, version in selected:
         trace_rows.extend([(f"APU {apu.code} ID", str(apu.id)), (f"APU {apu.code} versión", f"{version.version_number} — {version.id}"), (f"APU {apu.code} fecha base", version.base_date)])
     for row_number, row in enumerate(trace_rows, start=3):
-        trace.append(row)
+        trace.append(safe_excel_row(row))
         trace.cell(row_number, 1).font = Font(bold=True, color=GREEN)
         if row[0] == "Fecha de exportación":
             trace.cell(row_number, 2).number_format = "yyyy-mm-dd hh:mm:ss"

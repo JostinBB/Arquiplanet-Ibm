@@ -161,6 +161,33 @@ def test_list_apus_filters_library_and_project_scope(client):
     assert [apu["id"] for apu in by_code.json()] == [general["id"]]
 
 
+def test_duplicate_marks_parent_apu_as_draft_for_filters_and_audits_transition(client):
+    source = create_published_apu(client)
+    version = source["versions"][0]
+
+    response = client.post(
+        f"/api/v1/apus/{source['id']}/versions/{version['id']}/duplicate",
+        json={"reason": "Actualizar costos"},
+    )
+
+    assert response.status_code == 201, response.text
+    assert response.json()["status"] == "draft"
+    detail = client.get(f"/api/v1/apus/{source['id']}").json()
+    assert detail["status"] == "draft"
+    drafts = client.get("/api/v1/apus", params={"status": "draft"}).json()
+    assert [apu["id"] for apu in drafts] == [source["id"]]
+    assert source["id"] not in {
+        apu["id"] for apu in client.get("/api/v1/apus", params={"status": "published"}).json()
+    }
+    events = client.get(
+        "/api/v1/audit",
+        params={"entity_type": "apu", "entity_id": source["id"], "action": "update"},
+    ).json()
+    assert len(events) == 1
+    assert events[0]["before"] == {"status": "published"}
+    assert events[0]["after"] == {"status": "draft"}
+
+
 def test_create_rejects_a_whitespace_only_explicit_code(client):
     unit = create_unit(client, code="blank-code-output")
 

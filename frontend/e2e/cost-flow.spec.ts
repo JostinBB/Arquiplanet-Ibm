@@ -119,11 +119,15 @@ for (const route of ["/resources", "/apus", "/budgets"]) {
       await expect(library).toBeVisible();
       const dimensions = await library.evaluate((element) => ({
         clientHeight: element.clientHeight,
-        scrollHeight: element.scrollHeight,
+        maxHeight: Number.parseFloat(window.getComputedStyle(element).maxHeight),
+        overflowY: window.getComputedStyle(element).overflowY,
+        overscrollBehaviorY: window.getComputedStyle(element).overscrollBehaviorY,
         viewportHeight: window.innerHeight,
       }));
       expect(dimensions.clientHeight).toBeLessThanOrEqual(dimensions.viewportHeight * 0.6);
-      expect(dimensions.scrollHeight).toBeGreaterThan(dimensions.clientHeight);
+      expect(dimensions.maxHeight).toBeCloseTo(dimensions.viewportHeight * 0.55, 0);
+      expect(dimensions.overflowY).toBe("auto");
+      expect(dimensions.overscrollBehaviorY).toBe("contain");
 
       await library.locator("article > button").first().click();
       const technicalTable = page.locator(".apu-detail .technical-table").first();
@@ -131,8 +135,13 @@ for (const route of ["/resources", "/apus", "/budgets"]) {
       const tableWidths = await technicalTable.evaluate((table) => ({
         viewport: table.closest(".table-scroll")?.clientWidth ?? 0,
         panel: table.closest(".apu-detail")?.clientWidth ?? 0,
+        overflowX: table.closest(".table-scroll")
+          ? window.getComputedStyle(table.closest(".table-scroll")!).overflowX
+          : "",
       }));
+      expect(tableWidths.viewport).toBeGreaterThan(0);
       expect(tableWidths.viewport).toBeLessThanOrEqual(tableWidths.panel);
+      expect(tableWidths.overflowX).toBe("auto");
     }
   });
 }

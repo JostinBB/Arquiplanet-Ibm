@@ -1,4 +1,5 @@
 from tests.test_apus import create_apu_with_component, create_draft_with_component
+from tests.test_apu_library import copy_apu, create_published_apu as create_library_apu
 from tests.test_projects import create_project
 
 
@@ -192,6 +193,78 @@ def test_budget_requires_published_apu_version(client):
     assert response.json()["error"]["code"] == "APU_VERSION_NOT_PUBLISHED"
 
 
+def test_budget_rejects_project_apu_from_a_different_project(client):
+    source_project = create_project(client, code="PRJ-SOURCE")
+    target_project = create_project(client, code="PRJ-TARGET")
+    source = create_library_apu(client, classification="cimentacion")
+    project_apu = copy_apu(client, source, source_project)
+    project_version = project_apu["versions"][0]
+    published = client.post(
+        f"/api/v1/apus/{project_apu['id']}/versions/{project_version['id']}/publish",
+        json={"row_version": project_version["row_version"]},
+    )
+    assert published.status_code == 200, published.text
+    budget = client.post(
+        "/api/v1/budgets",
+        json={
+            "project_id": target_project["id"],
+            "code": "PRES-PROJECT-SCOPE",
+            "name": "Presupuesto destino",
+            "base_date": "2026-07-31",
+        },
+    ).json()
+    budget = client.post(
+        f"/api/v1/budgets/{budget['id']}/sections",
+        json={"classification": "cimentacion", "row_version": budget["row_version"]},
+    ).json()
+
+    response = client.post(
+        f"/api/v1/budgets/{budget['id']}/sections/{budget['sections'][0]['id']}/items",
+        json={
+            "code": "CIM-0001",
+            "description": "APU de otro proyecto",
+            "quantity": "1.000000",
+            "apu_version_id": published.json()["id"],
+            "row_version": budget["row_version"],
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "APU_PROJECT_MISMATCH"
+
+
+def test_budget_rejects_apu_with_a_different_official_classification(client):
+    project = create_project(client)
+    source = create_library_apu(client, classification="preliminares")
+    budget = client.post(
+        "/api/v1/budgets",
+        json={
+            "project_id": project["id"],
+            "code": "PRES-CLASSIFICATION",
+            "name": "Presupuesto clasificado",
+            "base_date": "2026-07-31",
+        },
+    ).json()
+    budget = client.post(
+        f"/api/v1/budgets/{budget['id']}/sections",
+        json={"classification": "cimentacion", "row_version": budget["row_version"]},
+    ).json()
+
+    response = client.post(
+        f"/api/v1/budgets/{budget['id']}/sections/{budget['sections'][0]['id']}/items",
+        json={
+            "code": "CIM-0001",
+            "description": "APU de otra clasificación",
+            "quantity": "1.000000",
+            "apu_version_id": source["versions"][0]["id"],
+            "row_version": budget["row_version"],
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "APU_CLASSIFICATION_MISMATCH"
+
+
 def test_budget_sections_can_be_nested_only_inside_same_budget(client):
     project = create_project(client)
     first = client.post(
@@ -304,7 +377,10 @@ def test_budget_summary_and_audit_are_available(client):
 
 
 def test_budget_summary_sections_follow_official_catalog_order(client):
-    published = create_published_apu(client, direct=1000)
+    published_by_classification = {
+        classification: create_library_apu(client, classification=classification)["versions"][0]
+        for classification in ["acabados", "preliminares"]
+    }
     budget = create_draft_budget(client, code="PRES-ORDER")
 
     for classification in ["acabados", "preliminares"]:
@@ -321,7 +397,7 @@ def test_budget_summary_sections_follow_official_catalog_order(client):
                 "code": f"{section['code']}-0001",
                 "description": f"Partida {classification}",
                 "quantity": "1.000000",
-                "apu_version_id": published["id"],
+                "apu_version_id": published_by_classification[classification]["id"],
                 "row_version": budget["row_version"],
             },
         )
@@ -330,7 +406,7 @@ def test_budget_summary_sections_follow_official_catalog_order(client):
 
     summary = client.get(f"/api/v1/budgets/{budget['id']}/summary").json()
     assert [section["code"] for section in summary["section_totals"]] == ["PRE", "ACA"]
-    assert [section["total_cents"] for section in summary["section_totals"]] == [1000, 1000]
+    assert [section["total_cents"] for section in summary["section_totals"]] == [6577, 6577]
 
 
 def test_published_budget_keeps_item_price_after_new_apu_version_is_published(client):

@@ -188,6 +188,18 @@ def add_item(
             field="apu_version_id",
         )
     apu = session.get(Apu, version.apu_id)
+    if apu.scope == "project" and apu.project_id != budget.project_id:
+        raise DomainError(
+            "APU_PROJECT_MISMATCH",
+            "El APU pertenece a un proyecto diferente al presupuesto.",
+            field="apu_version_id",
+        )
+    if apu.classification is not None and apu.classification != section.classification:
+        raise DomainError(
+            "APU_CLASSIFICATION_MISMATCH",
+            "La clasificación oficial del APU no coincide con el rubro.",
+            field="apu_version_id",
+        )
     before = _snapshot(budget)
     session.add(
         BudgetItem(
