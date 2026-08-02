@@ -33,8 +33,8 @@ def _component_snapshot(component: ApuComponent) -> dict:
     return ApuComponentRead.model_validate(component).model_dump(mode="json")
 
 
-def require_apu(session: Session, apu_id: UUID) -> Apu:
-    apu = repository.get_apu(session, apu_id)
+def require_apu(session: Session, apu_id: UUID, *, for_update: bool = False) -> Apu:
+    apu = repository.get_apu(session, apu_id, for_update=for_update)
     if not apu:
         raise DomainError("APU_NOT_FOUND", "APU no encontrado.", status_code=404)
     return apu
@@ -402,7 +402,7 @@ def publish(
     data: PublishRequest,
     correlation_id: UUID,
 ) -> ApuVersion:
-    apu = require_apu(session, apu_id)
+    apu = require_apu(session, apu_id, for_update=True)
     version = require_version(session, apu_id, version_id, for_update=True)
     require_editable(version, data.row_version)
     if not version.components:
@@ -420,7 +420,7 @@ def publish(
     version.change_reason = data.reason
     version.published_at = datetime.now(timezone.utc)
     version.row_version += 1
-    apu.status = "published"
+    apu.status = "draft" if repository.has_draft_version(session, apu_id) else "published"
     session.flush()
     write_audit_event(
         session,
@@ -443,10 +443,16 @@ def duplicate(
     data: DuplicateRequest,
     correlation_id: UUID,
 ) -> ApuVersion:
-    apu = require_apu(session, apu_id)
+    apu = require_apu(session, apu_id, for_update=True)
     source = require_version(session, apu_id, version_id)
     if source.status != "published":
         raise DomainError("APU_DUPLICATION_BLOCKED", "Solo se duplican versiones publicadas.", status_code=409)
+    if repository.has_draft_version(session, apu_id):
+        raise DomainError(
+            "APU_DRAFT_EXISTS",
+            "El APU ya tiene una versión borrador.",
+            status_code=409,
+        )
     draft = ApuVersion(
         apu_id=apu_id,
         version_number=repository.next_version_number(session, apu_id),

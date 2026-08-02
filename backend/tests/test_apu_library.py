@@ -1,3 +1,9 @@
+from uuid import UUID
+
+from sqlalchemy import func, select
+
+from app.apus.models import ApuComponent, ApuVersion
+
 from tests.test_projects import create_project
 from tests.test_resources import add_price, create_resource, create_unit
 
@@ -186,6 +192,78 @@ def test_duplicate_marks_parent_apu_as_draft_for_filters_and_audits_transition(c
     assert len(events) == 1
     assert events[0]["before"] == {"status": "published"}
     assert events[0]["after"] == {"status": "draft"}
+
+
+def test_duplicate_rejects_creating_a_second_draft_for_the_same_apu(client, session):
+    source = create_published_apu(client)
+    published = source["versions"][0]
+    first = client.post(
+        f"/api/v1/apus/{source['id']}/versions/{published['id']}/duplicate",
+        json={"reason": "Primera revisión"},
+    )
+
+    repeated = client.post(
+        f"/api/v1/apus/{source['id']}/versions/{published['id']}/duplicate",
+        json={"reason": "Segunda revisión"},
+    )
+
+    assert first.status_code == 201, first.text
+    assert repeated.status_code == 409, repeated.text
+    assert repeated.json()["error"]["code"] == "APU_DRAFT_EXISTS"
+    assert session.scalar(
+        select(func.count()).select_from(ApuVersion).where(
+            ApuVersion.apu_id == UUID(source["id"]),
+            ApuVersion.status == "draft",
+        )
+    ) == 1
+
+
+def test_publishing_one_of_two_legacy_drafts_keeps_parent_status_draft(client, session):
+    source = create_published_apu(client)
+    published = source["versions"][0]
+    first_draft = client.post(
+        f"/api/v1/apus/{source['id']}/versions/{published['id']}/duplicate",
+        json={"reason": "Borrador existente"},
+    ).json()
+    first_draft_model = session.get(ApuVersion, UUID(first_draft["id"]))
+    legacy_draft = ApuVersion(
+        apu_id=first_draft_model.apu_id,
+        version_number=first_draft_model.version_number + 1,
+        status="draft",
+        base_date=first_draft_model.base_date,
+        direct_cost_cents=first_draft_model.direct_cost_cents,
+        indirect_rate=first_draft_model.indirect_rate,
+        other_indirect_cents=first_draft_model.other_indirect_cents,
+        unit_price_cents=first_draft_model.unit_price_cents,
+        notes=first_draft_model.notes,
+    )
+    session.add(legacy_draft)
+    session.flush()
+    for original in first_draft_model.components:
+        session.add(ApuComponent(
+            apu_version_id=legacy_draft.id,
+            resource_id=original.resource_id,
+            resource_price_id=original.resource_price_id,
+            input_quantity=original.input_quantity,
+            consumption_coefficient=original.consumption_coefficient,
+            waste_rate=original.waste_rate,
+            performance=original.performance,
+            sort_order=original.sort_order,
+            unit_price_cents=original.unit_price_cents,
+            subtotal_cents=original.subtotal_cents,
+        ))
+    session.commit()
+
+    published_first_draft = client.post(
+        f"/api/v1/apus/{source['id']}/versions/{first_draft['id']}/publish",
+        json={"row_version": first_draft["row_version"], "reason": "Publicar uno"},
+    )
+
+    assert published_first_draft.status_code == 200, published_first_draft.text
+    session.expire_all()
+    detail = client.get(f"/api/v1/apus/{source['id']}").json()
+    assert detail["status"] == "draft"
+    assert len([version for version in detail["versions"] if version["status"] == "draft"]) == 1
 
 
 def test_create_rejects_a_whitespace_only_explicit_code(client):

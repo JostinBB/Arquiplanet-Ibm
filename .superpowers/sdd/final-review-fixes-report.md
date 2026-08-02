@@ -81,3 +81,35 @@ All seven final-review findings were implemented. The complete backend, frontend
 - The real workbook remains an optional integration input when unavailable, while the generated portable fixture always exercises the core importer path.
 - The preserved Docker volume already contained the same real-workbook import key, so counts before and after the first verification call were also equal. The required second-call idempotency, stable counts, stable budget ID, and invariant total were still directly verified.
 - Two pre-existing permission-denied pytest temp directories can cause harmless Git status warnings; they were not modified or removed.
+
+## Follow-up review fixes: classification identity and multi-draft lifecycle
+
+Date: 2026-08-01
+Starting commit: `65ee6018262607e5ea2268570157fc46dfd2c748`
+
+### Importer classification invariant and historical repair
+
+- Root cause: `_published_price_apu()` keyed imported APUs only by the referenced APUS row (or fallback item row), so a source row reused by different official sections returned the first classification's published version. In addition, the existing-budget fast path returned before validating or repairing stored links.
+- RED fresh import: `python -m pytest tests/test_reference_import.py::test_portable_reference_parser_and_import_are_reproducible ...` failed because the all-85-item assertion found `section.classification != apu.classification`.
+- RED repair: `python -m pytest tests/test_reference_import.py::test_reimport_repairs_legacy_cross_classification_links_without_replacing_budget_data ...` failed because re-import returned the existing budget with the malformed link unchanged.
+- GREEN: imported APU identity, code, APU external ID, auxiliary-resource identity, and component external IDs are now deterministic per `(source row or fallback item row, official classification)`. Examples include `XLS-APU-10-PRE` and `XLS-APU-10-HID`.
+- GREEN repair: an existing import is checked through its 85 budget-item trace references. Only links whose APU classification differs from the section are relinked to the deterministic classification variant. A price mismatch aborts rather than changing frozen values. Existing trace details are preserved and a `link_repairs` entry plus a correlated `budget_item`/`repair` audit are appended.
+- Focused portable GREEN: five tests passed, covering the fresh 85-item invariant, repair preservation/idempotency, and all three unavailable-detail fallbacks.
+- Complete importer GREEN: seven tests passed, including the real workbook invariant over all 85 items, nine sections, repeat import, and normalized total `10,490,040` cents. Per-class detailed variants correctly produce 258 component trace records while resources remain deduplicated by technical identity.
+
+### Multi-draft aggregate lifecycle
+
+- Root cause: duplicate never queried for an existing draft, and publish unconditionally assigned parent status `published` without considering sibling drafts.
+- RED repeated duplicate: expected `409`/`APU_DRAFT_EXISTS`; the second request returned `201` and created draft version 3.
+- RED malformed legacy aggregate: publishing one of two draft versions left the parent `published`, not `draft`.
+- GREEN: duplicate locks the APU aggregate and rejects when any draft already exists. Publish locks the aggregate and recomputes its status after publishing: `draft` while any draft remains, otherwise `published`.
+- Focused GREEN: the two new regressions and the existing duplicate/filter/audit transition regression passed (`3 passed`).
+
+### Follow-up full verification
+
+- Backend: `python -m pytest -v --cov=app --basetemp=C:\Users\josti\AppData\Local\Temp\arquiplanet-final-review-followup-backend-final-20260801` passed `96` tests in `32.61s`; total coverage remained `93%`.
+- Frontend source/configuration was not changed in this follow-up, so standalone Vitest/lint/build were not rerun. The rebuilt frontend image and full browser suite were verified.
+- Docker: `docker compose up -d --build` exited `0` without deleting volumes; database, backend, and frontend are healthy; `alembic current` reports `0004 (head)`.
+- Playwright: `npm run e2e` passed all `4` tests against the rebuilt stack.
+- Preserved-volume real workbook repair: the existing budget had `8` mismatched links before re-import and `0` afterward. The same budget ID, nine sections, 85 items, every item unit-price/subtotal pair, aggregate totals, and `10,490,040`-cent total were preserved. Exactly eight repair audits existed after repair; a second import left audit count and all table counts unchanged.
+- Stable post-repair table counts: budgets 16, sections 30, items 180, APUs 166, versions 169, components 799, resources 385, prices 439, external references 573, audit events 1650.

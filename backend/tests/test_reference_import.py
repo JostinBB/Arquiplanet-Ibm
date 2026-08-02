@@ -13,9 +13,9 @@ from sqlalchemy import func, select
 
 from app.apus.models import Apu, ApuComponent, ApuVersion
 from app.resources.models import Resource
-from app.budgets.models import BudgetItem
+from app.budgets.models import BudgetItem, BudgetSection
 from app.core.catalogs import WORK_CLASSIFICATIONS
-from app.core.models import ExternalReference
+from app.core.models import AuditEvent, ExternalReference
 from app.costs.calculator import item_total, percentage_total
 from app.imports.reference_budget import import_reference_budget, parse_reference_budget
 from app.projects import service as project_service
@@ -108,6 +108,7 @@ def _synthetic_reference_workbook(
 
     budget_formulas = {
         "E9": ("APUS!F10", Decimal("1.00")),
+        "E20": ("APUS!F10", Decimal("1.00")),
         "F103": ("SUM(F8:F101)", Decimal("85.00")),
         "F104": ("F103*0.15", Decimal("12.75")),
         "F105": ("F103+F104", Decimal("97.75")),
@@ -143,6 +144,21 @@ def reference_project(session):
     )
 
 
+def _classification_link_rows(session, budget_id):
+    return session.execute(
+        select(
+            BudgetItem.id,
+            BudgetItem.apu_version_id,
+            BudgetSection.classification,
+            Apu.classification,
+        )
+        .join(BudgetSection, BudgetItem.section_id == BudgetSection.id)
+        .join(ApuVersion, BudgetItem.apu_version_id == ApuVersion.id)
+        .join(Apu, ApuVersion.apu_id == Apu.id)
+        .where(BudgetSection.budget_id == budget_id)
+    ).all()
+
+
 def test_portable_reference_parser_and_import_are_reproducible(
     session, reference_workbook, reference_project,
 ):
@@ -169,13 +185,120 @@ def test_portable_reference_parser_and_import_are_reproducible(
     assert len(first.sections) == 9
     assert sum(len(section.items) for section in first.sections) == 85
     assert first.total_cents == 9_775
+    assert len(_classification_link_rows(session, first.id)) == 85
+    assert all(
+        section_classification == apu_classification
+        for _, _, section_classification, apu_classification
+        in _classification_link_rows(session, first.id)
+    )
     assert counts == {
         "apus": session.scalar(select(func.count()).select_from(Apu)),
         "items": session.scalar(select(func.count()).select_from(BudgetItem)),
         "components": session.scalar(select(func.count()).select_from(ApuComponent)),
     }
-    assert session.scalar(select(Apu).where(Apu.code == "XLS-APU-10")) is not None
-    assert session.scalar(select(Apu).where(Apu.code == "XLS-REF-11")) is not None
+    assert session.scalar(select(Apu).where(Apu.code == "XLS-APU-10-PRE")) is not None
+    assert session.scalar(select(Apu).where(Apu.code == "XLS-APU-10-HID")) is not None
+    assert session.scalar(select(Apu).where(Apu.code == "XLS-REF-11-DRE")) is not None
+    assert set(session.execute(
+        select(Apu.code, ExternalReference.external_id)
+        .join(ExternalReference, ExternalReference.entity_id == Apu.id)
+        .where(Apu.code.in_(("XLS-APU-10-PRE", "XLS-APU-10-HID")))
+    ).all()) == {
+        ("XLS-APU-10-PRE", "APU-10|CLASS-preliminares"),
+        ("XLS-APU-10-HID", "APU-10|CLASS-hidrosanitarias"),
+    }
+
+
+def test_reimport_repairs_legacy_cross_classification_links_without_replacing_budget_data(
+    session, reference_workbook, reference_project,
+):
+    first = import_reference_budget(session, reference_workbook, reference_project.id, uuid4())
+    item_references = {
+        reference.details["source_row"]: reference
+        for reference in session.scalars(
+            select(ExternalReference).where(
+                ExternalReference.entity_type == "budget_item",
+                ExternalReference.system == "arquiplanet.reference_excel",
+            )
+        )
+    }
+    source_item = session.get(BudgetItem, item_references[9].entity_id)
+    malformed_item = session.get(BudgetItem, item_references[20].entity_id)
+    malformed_item.apu_version_id = source_item.apu_version_id
+    session.commit()
+    malformed_link = next(
+        row for row in _classification_link_rows(session, first.id)
+        if row[0] == malformed_item.id
+    )
+    assert malformed_link[2:] == (
+        "hidrosanitarias",
+        "preliminares",
+    )
+
+    budget_snapshot = {
+        "id": first.id,
+        "section_ids": {section.id for section in first.sections},
+        "item_ids": {item.id for section in first.sections for item in section.items},
+        "item_values": {
+            item.id: (item.unit_price_cents, item.subtotal_cents)
+            for section in first.sections
+            for item in section.items
+        },
+        "totals": (first.direct_total_cents, first.adjustment_total_cents, first.total_cents),
+    }
+    original_trace = dict(item_references[20].details)
+    correlation_id = uuid4()
+
+    repaired = import_reference_budget(
+        session, reference_workbook, reference_project.id, correlation_id,
+    )
+
+    assert repaired.id == budget_snapshot["id"]
+    assert {section.id for section in repaired.sections} == budget_snapshot["section_ids"]
+    assert {item.id for section in repaired.sections for item in section.items} == budget_snapshot["item_ids"]
+    assert {
+        item.id: (item.unit_price_cents, item.subtotal_cents)
+        for section in repaired.sections
+        for item in section.items
+    } == budget_snapshot["item_values"]
+    assert (repaired.direct_total_cents, repaired.adjustment_total_cents, repaired.total_cents) == budget_snapshot["totals"]
+    assert len(repaired.sections) == 9
+    assert sum(len(section.items) for section in repaired.sections) == 85
+    assert all(
+        section_classification == apu_classification
+        for _, _, section_classification, apu_classification
+        in _classification_link_rows(session, repaired.id)
+    )
+    repaired_trace = session.get(ExternalReference, item_references[20].id).details
+    assert all(repaired_trace[key] == value for key, value in original_trace.items())
+    assert len(repaired_trace["link_repairs"]) == 1
+    assert repaired_trace["link_repairs"][0]["before_apu_version_id"] == str(source_item.apu_version_id)
+    repair_events = session.scalars(
+        select(AuditEvent).where(
+            AuditEvent.entity_type == "budget_item",
+            AuditEvent.entity_id == malformed_item.id,
+            AuditEvent.action == "repair",
+        )
+    ).all()
+    assert len(repair_events) == 1
+    assert repair_events[0].correlation_id == correlation_id
+
+    counts_after_repair = {
+        "apus": session.scalar(select(func.count()).select_from(Apu)),
+        "versions": session.scalar(select(func.count()).select_from(ApuVersion)),
+        "items": session.scalar(select(func.count()).select_from(BudgetItem)),
+        "references": session.scalar(select(func.count()).select_from(ExternalReference)),
+        "audits": session.scalar(select(func.count()).select_from(AuditEvent)),
+    }
+    repeated = import_reference_budget(session, reference_workbook, reference_project.id, uuid4())
+    assert repeated.id == repaired.id
+    assert counts_after_repair == {
+        "apus": session.scalar(select(func.count()).select_from(Apu)),
+        "versions": session.scalar(select(func.count()).select_from(ApuVersion)),
+        "items": session.scalar(select(func.count()).select_from(BudgetItem)),
+        "references": session.scalar(select(func.count()).select_from(ExternalReference)),
+        "audits": session.scalar(select(func.count()).select_from(AuditEvent)),
+    }
 
 
 @pytest.mark.parametrize(
@@ -211,7 +334,7 @@ def test_unreconciled_apu_detail_falls_back_to_budget_identity_and_price(
         for diagnostic in parsed.diagnostics
     )
     imported = import_reference_budget(session, workbook_path, reference_project.id, uuid4())
-    fallback = session.scalar(select(Apu).where(Apu.code == "XLS-APU-10"))
+    fallback = session.scalar(select(Apu).where(Apu.code == "XLS-APU-10-PRE"))
     assert fallback.name == "Detailed budget item"
     assert fallback.versions[0].direct_cost_cents == 100
     assert fallback.versions[0].unit_price_cents == 100
@@ -264,6 +387,12 @@ def test_real_reference_import_is_idempotent_and_links_every_item(session, real_
     assert sum(len(section.items) for section in first.sections) == 85
     assert all(item.apu_version_id for section in first.sections for item in section.items)
     imported_items = [item for section in first.sections for item in section.items]
+    classification_links = _classification_link_rows(session, first.id)
+    assert len(classification_links) == 85
+    assert all(
+        section_classification == apu_classification
+        for _, _, section_classification, apu_classification in classification_links
+    )
     assert all(item.subtotal_cents == item_total(item.unit_price_cents, item.quantity) for item in imported_items)
     normalized_direct = sum(item.subtotal_cents for item in imported_items)
     normalized_adjustment = percentage_total(normalized_direct, Decimal("0.150000"))
@@ -276,7 +405,7 @@ def test_real_reference_import_is_idempotent_and_links_every_item(session, real_
         select(ApuVersion.status).join(BudgetItem, BudgetItem.apu_version_id == ApuVersion.id)
     ).all()
     assert linked_statuses and set(linked_statuses) == {"published"}
-    imported_apu = session.scalar(select(Apu).where(Apu.code == "XLS-APU-28"))
+    imported_apu = session.scalar(select(Apu).where(Apu.code == "XLS-APU-28-PRE"))
     assert imported_apu is not None
     assert session.scalar(select(func.count()).select_from(ApuComponent).where(ApuComponent.apu_version_id == imported_apu.versions[0].id)) > 1
     detailed_categories = set(session.scalars(
@@ -299,7 +428,17 @@ def test_real_reference_import_is_idempotent_and_links_every_item(session, real_
             ExternalReference.system == "arquiplanet.reference_excel",
         )
     ).all()
-    assert len(component_references) == sum(len(apu.components) for apu in parsed.apus)
+    detailed_apus_by_row = {apu.source_row: apu for apu in parsed.apus}
+    detailed_classification_variants = {
+        (item.apu_source_row, section.classification)
+        for section in parsed.sections
+        for item in section.items
+        if item.apu_source_row in detailed_apus_by_row
+    }
+    assert len(component_references) == sum(
+        len(detailed_apus_by_row[source_row].components)
+        for source_row, _ in detailed_classification_variants
+    )
     assert all(reference.details["subtotal_cell"].startswith("APUS!F") for reference in component_references)
     item_references = session.scalars(
         select(ExternalReference).where(

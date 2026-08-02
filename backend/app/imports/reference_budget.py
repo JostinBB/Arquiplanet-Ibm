@@ -536,6 +536,16 @@ def _unavailable_details(apu: ParsedUnavailableApu) -> dict[str, object]:
     }
 
 
+def _apu_source_identity(item: ParsedBudgetItem, classification: str) -> tuple[str, str]:
+    source_key = (
+        f"APU-{item.apu_source_row}"
+        if item.apu_source_row is not None
+        else f"REF-{item.source_row}"
+    )
+    classification_prefix = WORK_CLASSIFICATIONS[classification][1]
+    return f"{source_key}|CLASS-{classification}", f"XLS-{source_key}-{classification_prefix}"
+
+
 def _published_price_apu(
     session: Session,
     item: ParsedBudgetItem,
@@ -546,10 +556,13 @@ def _published_price_apu(
     unavailable_apu_details: dict[int, ParsedUnavailableApu],
     unit_cache: dict[str, Unit],
 ) -> ApuVersion:
-    source_key = f"APU-{item.apu_source_row}" if item.apu_source_row else f"REF-{item.source_row}"
-    apu_code = f"XLS-{source_key}"
+    source_key, apu_code = _apu_source_identity(item, classification)
     existing = session.scalar(select(Apu).where(Apu.code == apu_code))
     if existing is not None:
+        if existing.classification != classification:
+            raise ReferenceImportError(
+                f"El APU importado {apu_code} no coincide con la clasificación {classification}."
+            )
         version = next((candidate for candidate in existing.versions if candidate.status == "published"), None)
         if version is not None:
             return version
@@ -645,7 +658,7 @@ def _published_price_apu(
                 entity_id=component.id,
                 system=REFERENCE_SYSTEM,
                 system_version=source_date.isoformat(),
-                external_id=f"APU-{detail.source_row}-COMPONENT-{parsed_component.source_row}",
+                external_id=f"{source_key}-COMPONENT-{parsed_component.source_row}",
                 scope_id=None,
                 uri=f"APUS!F{parsed_component.source_row}",
                 details={
@@ -770,6 +783,105 @@ def _published_price_apu(
     raise ReferenceImportError(f"El APU {apu_code} existe sin versión publicada.")
 
 
+def _repair_existing_budget_links(
+    session: Session,
+    budget: Budget,
+    parsed: ParsedReferenceBudget,
+    import_key: str,
+    correlation_id: UUID,
+) -> Budget:
+    parsed_items = {
+        item.source_row: (section.classification, item)
+        for section in parsed.sections
+        for item in section.items
+    }
+    references = session.scalars(
+        select(ExternalReference).where(
+            ExternalReference.entity_type == "budget_item",
+            ExternalReference.system == REFERENCE_SYSTEM,
+            ExternalReference.scope_id == str(budget.project_id),
+        )
+    ).all()
+    references_by_external_id = {reference.external_id: reference for reference in references}
+    apu_details = {apu.source_row: apu for apu in parsed.apus}
+    unavailable_apu_details = {apu.source_row: apu for apu in parsed.unavailable_apus}
+    unit_cache: dict[str, Unit] = {}
+    repaired = False
+
+    for source_row, (parsed_classification, parsed_item) in parsed_items.items():
+        item_reference = references_by_external_id.get(f"{import_key}|ITEM-{source_row}")
+        if item_reference is None:
+            continue
+        budget_item = session.get(BudgetItem, item_reference.entity_id)
+        if budget_item is None:
+            continue
+        section = session.get(BudgetSection, budget_item.section_id)
+        current_version = session.get(ApuVersion, budget_item.apu_version_id)
+        if section is None or current_version is None:
+            continue
+        classification = section.classification or parsed_classification
+        if current_version.apu.classification == classification:
+            continue
+        unit = session.get(Unit, budget_item.unit_id)
+        if unit is None:
+            raise ReferenceImportError(
+                f"La partida importada {budget_item.code} no tiene una unidad válida."
+            )
+        target_version = _published_price_apu(
+            session,
+            parsed_item,
+            classification,
+            unit,
+            parsed.source_date,
+            apu_details,
+            unavailable_apu_details,
+            unit_cache,
+        )
+        if target_version.unit_price_cents != budget_item.unit_price_cents:
+            raise ReferenceImportError(
+                f"La reparación de {budget_item.code} cambiaría su precio unitario congelado."
+            )
+        before = {
+            "apu_version_id": str(current_version.id),
+            "apu_classification": current_version.apu.classification,
+        }
+        after = {
+            "apu_version_id": str(target_version.id),
+            "apu_classification": target_version.apu.classification,
+        }
+        budget_item.apu_version_id = target_version.id
+        details = dict(item_reference.details or {})
+        link_repairs = list(details.get("link_repairs", []))
+        link_repairs.append({
+            "before_apu_version_id": str(current_version.id),
+            "before_apu_classification": current_version.apu.classification,
+            "after_apu_version_id": str(target_version.id),
+            "after_apu_classification": target_version.apu.classification,
+        })
+        details["link_repairs"] = link_repairs
+        item_reference.details = details
+        write_audit_event(
+            session,
+            entity_type="budget_item",
+            entity_id=budget_item.id,
+            action="repair",
+            before=before,
+            after=after,
+            correlation_id=correlation_id,
+            reason="Reparación idempotente de clasificación APU importada",
+        )
+        repaired = True
+
+    if repaired:
+        session.commit()
+        session.expire_all()
+        refreshed = budget_repository.get_budget(session, budget.id)
+        if refreshed is None:
+            raise ReferenceImportError("No se pudo recuperar el presupuesto reparado.")
+        return refreshed
+    return budget
+
+
 def import_reference_budget(
     session: Session,
     workbook_path: str | Path,
@@ -792,7 +904,13 @@ def import_reference_budget(
     if reference is not None:
         existing_budget = budget_repository.get_budget(session, reference.entity_id)
         if existing_budget is not None:
-            return existing_budget
+            return _repair_existing_budget_links(
+                session,
+                existing_budget,
+                parsed,
+                import_key,
+                correlation_id,
+            )
 
     digest = hashlib.sha256(import_key.encode("utf-8")).hexdigest()[:10].upper()
     budget = Budget(
