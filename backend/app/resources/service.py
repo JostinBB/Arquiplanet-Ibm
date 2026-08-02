@@ -18,6 +18,7 @@ from app.resources.schemas import (
     ResourceRead,
     ResourceUpdate,
 )
+from app.locations.models import Canton, Country, Parish, Province
 
 
 RESOURCE_CODE_PREFIXES = {
@@ -156,6 +157,14 @@ def add_price(
     correlation_id: UUID,
 ) -> ResourcePrice:
     require_resource(session, resource_id)
+    for model, value, field in (
+        (Country, data.country_id, "country_id"),
+        (Province, data.province_id, "province_id"),
+        (Canton, data.canton_id, "canton_id"),
+        (Parish, data.parish_id, "parish_id"),
+    ):
+        if value is not None and session.get(model, value) is None:
+            raise DomainError("PRICE_LOCATION_NOT_FOUND", "Selecciona una ubicación válida.", status_code=422, field=field)
     price = ResourcePrice(resource_id=resource_id, **data.model_dump())
     session.add(price)
     session.flush()
@@ -180,11 +189,24 @@ def suggest_prices(session: Session, resource_id: UUID, project_id: UUID) -> lis
     prices = repository.valid_prices(session, resource_id, project.base_date)
 
     def rank(price: ResourcePrice) -> tuple[int, int]:
-        if price.canton and price.canton.casefold() == project.canton.casefold():
+        price_canton_id = price.canton_id or (price.parish_ref.canton_id if price.parish_ref else None)
+        price_province_id = price.province_id
+        if price.canton_ref:
+            price_province_id = price.canton_ref.province_id
+        elif price.parish_ref:
+            price_province_id = price.parish_ref.canton.province_id
+        price_country_id = price.country_id
+        if price.province_ref:
+            price_country_id = price.province_ref.country_id
+        elif price.canton_ref:
+            price_country_id = price.canton_ref.province.country_id
+        elif price.parish_ref:
+            price_country_id = price.parish_ref.canton.province.country_id
+        if price_canton_id == project.canton_id:
             location = 0
-        elif price.province and price.province.casefold() == project.province.casefold():
+        elif price_province_id == project.canton_ref.province_id:
             location = 1
-        elif price.country.casefold() == project.country.casefold():
+        elif price_country_id == project.canton_ref.province.country_id:
             location = 2
         else:
             location = 3

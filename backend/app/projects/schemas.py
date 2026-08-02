@@ -13,10 +13,8 @@ class ProjectCreate(BaseModel):
     code: str = Field(min_length=1, max_length=50)
     name: str = Field(min_length=1, max_length=255)
     description: str | None = None
-    country: str = "Ecuador"
-    province: str = "Azuay"
-    canton: str = "Cuenca"
-    parish: str | None = None
+    canton_id: UUID
+    parish_id: UUID | None = None
     address: str | None = None
     currency: str = Field(default="USD", min_length=3, max_length=3)
     base_date: date
@@ -33,10 +31,8 @@ class ProjectUpdate(BaseModel):
     code: str | None = Field(default=None, min_length=1, max_length=50)
     name: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = None
-    country: str | None = None
-    province: str | None = None
-    canton: str | None = None
-    parish: str | None = None
+    canton_id: UUID | None = None
+    parish_id: UUID | None = None
     address: str | None = None
     base_date: date | None = None
     default_indirect_rate: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=6)
@@ -50,6 +46,7 @@ class ProjectUpdate(BaseModel):
 
 class ProjectRead(OrmSchema):
     id: UUID
+    display_number: int
     code: str
     name: str
     description: str | None
@@ -57,6 +54,8 @@ class ProjectRead(OrmSchema):
     province: str
     canton: str
     parish: str | None
+    canton_id: UUID
+    parish_id: UUID | None
     address: str | None
     currency: str
     base_date: date

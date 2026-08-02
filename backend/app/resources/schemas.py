@@ -43,6 +43,7 @@ class ResourceUpdate(BaseModel):
 
 class ResourceRead(OrmSchema):
     id: UUID
+    display_number: int
     code: str
     name: str
     category: str
@@ -58,10 +59,10 @@ class ResourcePriceCreate(BaseModel):
     amount_cents: int = Field(ge=0)
     source: str = Field(min_length=1, max_length=255)
     supplier: str | None = None
-    country: str = "Ecuador"
-    province: str | None = None
-    canton: str | None = None
-    parish: str | None = None
+    country_id: UUID | None = None
+    province_id: UUID | None = None
+    canton_id: UUID | None = None
+    parish_id: UUID | None = None
     captured_at: date
     valid_from: date
     valid_to: date | None = None
@@ -75,6 +76,14 @@ class ResourcePriceCreate(BaseModel):
             raise ValueError("La fecha final no puede ser anterior a la fecha inicial.")
         return self
 
+    @model_validator(mode="after")
+    def validate_location_level(self):
+        if sum(value is not None for value in (
+            self.country_id, self.province_id, self.canton_id, self.parish_id
+        )) != 1:
+            raise ValueError("Selecciona una sola ubicación para el precio.")
+        return self
+
 
 class ResourcePriceRead(OrmSchema):
     id: UUID
@@ -86,6 +95,10 @@ class ResourcePriceRead(OrmSchema):
     province: str | None
     canton: str | None
     parish: str | None
+    country_id: UUID | None
+    province_id: UUID | None
+    canton_id: UUID | None
+    parish_id: UUID | None
     captured_at: date
     valid_from: date
     valid_to: date | None

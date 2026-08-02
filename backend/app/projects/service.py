@@ -8,6 +8,7 @@ from app.core.errors import DomainError
 from app.projects import repository
 from app.projects.models import Project, Unit
 from app.projects.schemas import ProjectCreate, ProjectRead, ProjectUpdate, UnitCreate, UnitRead
+from app.locations.repository import validate_location
 
 
 def _project_snapshot(project: Project) -> dict:
@@ -22,6 +23,7 @@ def create_project(session: Session, data: ProjectCreate, correlation_id: UUID) 
             status_code=409,
             field="code",
         )
+    validate_location(session, data.canton_id, data.parish_id)
     project = Project(**data.model_dump())
     session.add(project)
     session.flush()
@@ -54,6 +56,9 @@ def update_project(
     project = require_project(session, project_id)
     before = _project_snapshot(project)
     updates = data.model_dump(exclude_unset=True)
+    next_canton_id = updates.get("canton_id", project.canton_id)
+    next_parish_id = updates.get("parish_id", project.parish_id)
+    validate_location(session, next_canton_id, next_parish_id)
     if code := updates.get("code"):
         existing = repository.get_project_by_code(session, code)
         if existing and existing.id != project.id:

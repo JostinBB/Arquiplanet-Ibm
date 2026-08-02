@@ -2,16 +2,14 @@ from datetime import date
 
 
 def create_project(client, *, code: str = "PRJ-001") -> dict:
+    cuenca = client.get("/api/v1/locations/cantons", params={"province": "Azuay"}).json()[0]
     response = client.post(
         "/api/v1/projects",
         json={
             "code": code,
             "name": "Casa Bellavista",
             "description": "Vivienda unifamiliar",
-            "country": "Ecuador",
-            "province": "Azuay",
-            "canton": "Cuenca",
-            "parish": "Sayausí",
+            "canton_id": cuenca["id"],
             "currency": "USD",
             "base_date": date(2026, 7, 31).isoformat(),
             "default_indirect_rate": "0.120000",
@@ -46,11 +44,13 @@ def test_create_list_update_and_archive_project(client):
 
 def test_duplicate_project_code_returns_conflict(client):
     create_project(client)
+    cuenca = client.get("/api/v1/locations/cantons", params={"province": "Azuay"}).json()[0]
     response = client.post(
         "/api/v1/projects",
         json={
             "code": "PRJ-001",
             "name": "Otro proyecto",
+            "canton_id": cuenca["id"],
             "base_date": "2026-07-31",
         },
     )
@@ -72,10 +72,11 @@ def test_project_mutations_are_audited(client):
 
 
 def test_project_rates_reject_more_than_six_decimal_places(client):
+    cuenca = client.get("/api/v1/locations/cantons", params={"province": "Azuay"}).json()[0]
     response = client.post(
         "/api/v1/projects",
         json={
-            "code": "PRJ-DEC", "name": "Precision", "base_date": "2026-07-31",
+            "code": "PRJ-DEC", "name": "Precision", "canton_id": cuenca["id"], "base_date": "2026-07-31",
             "default_indirect_rate": "0.1234567",
         },
     )
