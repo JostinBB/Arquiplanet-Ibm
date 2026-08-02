@@ -12,8 +12,8 @@ import type { Resource, Unit } from "../src/shared/types";
 const kilogram: Unit = { id: "unit-kg", code: "kg", name: "Kilogramo", symbol: "kg", dimension: "mass", display_precision: 3, archived_at: null };
 const units: Unit[] = [kilogram];
 const resources: Resource[] = [
-  { id: "resource-cement", code: "MAT-0001", name: "Cemento", category: "material", unit_id: kilogram.id, description: null, classification_code: null, archived_at: null },
-  { id: "resource-mason", code: "LAB-0001", name: "Albañil", category: "labor", unit_id: kilogram.id, description: null, classification_code: null, archived_at: null },
+  { id: "resource-cement", display_number: 1, code: "MAT-0001", name: "Cemento", category: "material", unit_id: kilogram.id, description: null, classification_code: null, archived_at: null },
+  { id: "resource-mason", display_number: 2, code: "LAB-0001", name: "Albañil", category: "labor", unit_id: kilogram.id, description: null, classification_code: null, archived_at: null },
 ];
 
 afterEach(() => {

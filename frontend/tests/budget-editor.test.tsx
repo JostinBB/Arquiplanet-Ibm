@@ -9,7 +9,7 @@ import { api } from "../src/shared/api";
 import type { Apu, Budget, Unit } from "../src/shared/types";
 
 const budget: Budget = {
-  id: "budget-1", project_id: "project-1", code: "PRES-001", name: "Casa Bellavista",
+  id: "budget-1", display_number: 1, project_id: "project-1", code: "PRES-001", name: "Casa Bellavista",
   revision_number: 1, previous_budget_id: null, base_date: "2026-07-31", status: "draft",
   direct_total_cents: 100000, adjustment_total_cents: 25000, total_cents: 125000,
   published_at: null, row_version: 3, archived_at: null, sections: [],
@@ -25,7 +25,7 @@ const cubicMeter: Unit = {
 };
 
 const publishedApu: Apu = {
-  id: "apu-foundation", code: "APU-0401", name: "Hormigón de cimentación",
+  id: "apu-foundation", display_number: 1, code: "APU-0401", name: "Hormigón de cimentación",
   description: "Hormigón simple para zapatas", output_unit_id: cubicMeter.id,
   scope: "general", project_id: null, source_apu_id: null,
   classification: "cimentacion", status: "published", archived_at: null,

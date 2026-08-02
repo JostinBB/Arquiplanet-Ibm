@@ -13,7 +13,7 @@ vi.mock("../src/shared/api", async (importOriginal) => {
 });
 
 const replanteo: Apu = {
-  id: "apu-replanteo", code: "APU-001", name: "Replanteo", description: null,
+  id: "apu-replanteo", display_number: 1, code: "APU-001", name: "Replanteo", description: null,
   output_unit_id: "unit-1", scope: "general", project_id: null, source_apu_id: null,
   classification: "preliminares", status: "published", archived_at: null,
   versions: [{
@@ -40,12 +40,12 @@ const draftReplanteo: Apu = {
   }],
 };
 const project: Project = {
-  id: "project-1", code: "PRJ-001", name: "Casa Cuenca", description: null,
+  id: "project-1", display_number: 1, code: "PRJ-001", name: "Casa Cuenca", description: null,
   country: "Ecuador", province: "Azuay", canton: "Cuenca", parish: null, address: null,
   currency: "USD", base_date: "2026-08-01", default_indirect_rate: "0.150000",
   default_tax_rate: "0.130000", status: "active", archived_at: null,
 };
-const sourceProject: Project = { ...project, id: "project-2", code: "PRJ-002", name: "Edificio Centro" };
+const sourceProject: Project = { ...project, id: "project-2", display_number: 2, code: "PRJ-002", name: "Edificio Centro" };
 const outputUnit = { id: "unit-1", code: "m3", name: "Metro cúbico", symbol: "m³", dimension: "volume", display_precision: 3, archived_at: null };
 
 function renderLibrary(source: Apu | (() => Apu) = replanteo) {

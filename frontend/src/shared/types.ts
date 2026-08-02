@@ -18,7 +18,7 @@ export type ResourceCategory =
   | "auxiliary";
 
 export interface Project {
-  id: string; code: string; name: string; description: string | null; country: string;
+  id: string; display_number: number; code: string; name: string; description: string | null; country: string;
   province: string; canton: string; parish: string | null; address: string | null;
   currency: string; base_date: string; default_indirect_rate: string; default_tax_rate: string;
   status: string; archived_at: string | null;
@@ -30,7 +30,7 @@ export interface Unit {
 }
 
 export interface Resource {
-  id: string; code: string; name: string; category: ResourceCategory; unit_id: string;
+  id: string; display_number: number; code: string; name: string; category: ResourceCategory; unit_id: string;
   description: string | null; classification_code: string | null; archived_at: string | null;
 }
 
@@ -56,7 +56,7 @@ export interface ApuVersion {
 }
 
 export interface Apu {
-  id: string; code: string; name: string; description: string | null; output_unit_id: string;
+  id: string; display_number: number; code: string; name: string; description: string | null; output_unit_id: string;
   scope: ApuScope; project_id: string | null; source_apu_id: string | null;
   classification: WorkClassification | null; status: string; archived_at: string | null; versions?: ApuVersion[];
 }
@@ -97,10 +97,18 @@ export interface BudgetAdjustment {
 }
 
 export interface Budget {
-  id: string; project_id: string; code: string; name: string; revision_number: number;
+  id: string; display_number: number; project_id: string; code: string; name: string; revision_number: number;
   previous_budget_id: string | null; base_date: string; status: string; direct_total_cents: number;
   adjustment_total_cents: number; total_cents: number; published_at: string | null;
   row_version: number; archived_at: string | null; sections: BudgetSection[]; adjustments: BudgetAdjustment[];
+}
+
+export interface Canton {
+  id: string; province_id: string; name: string;
+}
+
+export interface Parish {
+  id: string; canton_id: string; name: string;
 }
 
 export interface AuditEvent {
