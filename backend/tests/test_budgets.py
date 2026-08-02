@@ -486,3 +486,14 @@ def test_budget_quantity_rejects_more_than_six_decimal_places(client):
     )
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_budget_code_and_display_number_are_generated(client):
+    project = create_project(client)
+    response = client.post(
+        "/api/v1/budgets",
+        json={"project_id": project["id"], "name": "Presupuesto simple", "base_date": "2026-08-02"},
+    )
+    assert response.status_code == 201
+    assert response.json()["code"] == "PRES-0001"
+    assert response.json()["display_number"] == 1

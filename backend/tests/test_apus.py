@@ -294,3 +294,8 @@ def test_draft_mutations_lock_the_version_row(client, monkeypatch):
     monkeypatch.setattr(apu_repository, "get_version", tracked)
     create_apu_with_component(client)
     assert True in calls
+
+
+def test_apu_has_a_stable_human_number(client):
+    apu, _, _ = create_apu_with_component(client)
+    assert apu["display_number"] == 1

@@ -103,6 +103,7 @@ class ApuVersionRead(OrmSchema):
 
 class ApuRead(OrmSchema):
     id: UUID
+    display_number: int
     code: str
     name: str
     description: str | None

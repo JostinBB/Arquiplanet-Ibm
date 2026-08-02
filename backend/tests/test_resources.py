@@ -48,6 +48,7 @@ def test_resource_code_is_generated_when_omitted(client):
     assert first.status_code == second.status_code == 201
     assert first.json()["code"] == "MAT-0001"
     assert second.json()["code"] == "MAT-0002"
+    assert [first.json()["display_number"], second.json()["display_number"]] == [1, 2]
 
 
 def test_explicit_matching_code_advances_automatic_resource_codes(client):

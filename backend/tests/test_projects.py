@@ -82,3 +82,13 @@ def test_project_rates_reject_more_than_six_decimal_places(client):
     )
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_project_code_and_display_number_are_generated(client):
+    cuenca = client.get("/api/v1/locations/cantons").json()[0]
+    payload = {"name": "Proyecto simple", "canton_id": cuenca["id"], "base_date": "2026-08-02"}
+    first = client.post("/api/v1/projects", json=payload)
+    second = client.post("/api/v1/projects", json={**payload, "name": "Proyecto dos"})
+    assert first.status_code == second.status_code == 201
+    assert [first.json()["code"], second.json()["code"]] == ["PRJ-0001", "PRJ-0002"]
+    assert [first.json()["display_number"], second.json()["display_number"]] == [1, 2]

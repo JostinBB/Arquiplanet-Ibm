@@ -12,6 +12,7 @@ from app.core.audit import write_audit_event
 from app.core.catalogs import WORK_CLASSIFICATIONS
 from app.core.errors import DomainError
 from app.costs.calculator import item_total, percentage_total
+from app.core.codes import internal_code, next_number, reconcile_code
 from app.projects.models import Project
 
 
@@ -83,7 +84,11 @@ def create_budget(session: Session, data: BudgetCreate, correlation_id: UUID) ->
     project = session.get(Project, data.project_id)
     if project is None or project.archived_at is not None:
         raise DomainError("PROJECT_NOT_FOUND", "No se encontró el proyecto.", status_code=404)
-    if repository.latest_revision(session, project_id=data.project_id, code=data.code):
+    display_number = next_number(session, f"budget:{data.project_id}")
+    code = data.code or internal_code("PRES", display_number)
+    if data.code:
+        reconcile_code(session, f"budget:{data.project_id}", "PRES", data.code)
+    if repository.latest_revision(session, project_id=data.project_id, code=code):
         raise DomainError(
             "BUDGET_CODE_EXISTS",
             "Ya existe un presupuesto con este código en el proyecto.",
@@ -92,7 +97,8 @@ def create_budget(session: Session, data: BudgetCreate, correlation_id: UUID) ->
         )
     budget = Budget(
         project_id=data.project_id,
-        code=data.code,
+        code=code,
+        display_number=display_number,
         name=data.name,
         base_date=data.base_date,
         revision_number=1,
@@ -348,6 +354,7 @@ def duplicate_budget(
     draft = Budget(
         project_id=source.project_id,
         code=source.code,
+        display_number=source.display_number,
         name=source.name,
         revision_number=revision,
         previous_budget_id=source.id,

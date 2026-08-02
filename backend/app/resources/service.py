@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.apus.models import ApuComponent, ApuVersion
 from app.core.audit import write_audit_event
-from app.core.codes import next_code, reconcile_code
+from app.core.codes import next_code, next_number, reconcile_code
 from app.core.errors import DomainError
 from app.projects import repository as project_repository
 from app.resources import repository
@@ -62,6 +62,7 @@ def create_resource(session: Session, data: ResourceCreate, correlation_id: UUID
             code = next_code(session, namespace, prefix)
     resource_payload = data.model_dump()
     resource_payload["code"] = code
+    resource_payload["display_number"] = next_number(session, "resource")
     resource = Resource(**resource_payload)
     session.add(resource)
     session.flush()

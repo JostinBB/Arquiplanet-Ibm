@@ -9,6 +9,7 @@ from app.projects import repository
 from app.projects.models import Project, Unit
 from app.projects.schemas import ProjectCreate, ProjectRead, ProjectUpdate, UnitCreate, UnitRead
 from app.locations.repository import validate_location
+from app.core.codes import internal_code, next_number, reconcile_code
 
 
 def _project_snapshot(project: Project) -> dict:
@@ -16,7 +17,7 @@ def _project_snapshot(project: Project) -> dict:
 
 
 def create_project(session: Session, data: ProjectCreate, correlation_id: UUID) -> Project:
-    if repository.get_project_by_code(session, data.code):
+    if data.code and repository.get_project_by_code(session, data.code):
         raise DomainError(
             "PROJECT_CODE_EXISTS",
             "Ya existe un proyecto con ese código.",
@@ -24,7 +25,12 @@ def create_project(session: Session, data: ProjectCreate, correlation_id: UUID) 
             field="code",
         )
     validate_location(session, data.canton_id, data.parish_id)
-    project = Project(**data.model_dump())
+    display_number = next_number(session, "project")
+    code = data.code or internal_code("PRJ", display_number)
+    if data.code:
+        reconcile_code(session, "project", "PRJ", data.code)
+    payload = data.model_dump(exclude={"code"})
+    project = Project(code=code, display_number=display_number, **payload)
     session.add(project)
     session.flush()
     write_audit_event(

@@ -14,13 +14,13 @@ class OrmSchema(BaseModel):
 
 class BudgetCreate(BaseModel):
     project_id: UUID
-    code: str = Field(min_length=1, max_length=50)
+    code: str | None = Field(default=None, min_length=1, max_length=50)
     name: str = Field(min_length=1, max_length=255)
     base_date: date
 
     @model_validator(mode="after")
     def normalize(self):
-        self.code = self.code.strip().upper()
+        self.code = self.code.strip().upper() if self.code else None
         return self
 
 
@@ -115,6 +115,7 @@ class BudgetAdjustmentRead(OrmSchema):
 
 class BudgetRead(OrmSchema):
     id: UUID
+    display_number: int
     project_id: UUID
     code: str
     name: str

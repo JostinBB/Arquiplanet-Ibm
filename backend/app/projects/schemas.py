@@ -10,7 +10,7 @@ class OrmSchema(BaseModel):
 
 
 class ProjectCreate(BaseModel):
-    code: str = Field(min_length=1, max_length=50)
+    code: str | None = Field(default=None, min_length=1, max_length=50)
     name: str = Field(min_length=1, max_length=255)
     description: str | None = None
     canton_id: UUID
@@ -21,10 +21,15 @@ class ProjectCreate(BaseModel):
     default_indirect_rate: Decimal = Field(default=Decimal("0"), ge=0, max_digits=18, decimal_places=6)
     default_tax_rate: Decimal = Field(default=Decimal("0.13"), ge=0, max_digits=18, decimal_places=6)
 
-    @field_validator("code", "currency")
+    @field_validator("currency")
     @classmethod
     def uppercase_codes(cls, value: str) -> str:
         return value.strip().upper()
+
+    @field_validator("code")
+    @classmethod
+    def uppercase_optional_code(cls, value: str | None) -> str | None:
+        return value.strip().upper() if value else None
 
 
 class ProjectUpdate(BaseModel):

@@ -18,7 +18,7 @@ from app.apus.schemas import (
 )
 from app.core.audit import write_audit_event
 from app.core.catalogs import WORK_CLASSIFICATIONS
-from app.core.codes import next_code, reconcile_code
+from app.core.codes import next_code, next_number, reconcile_code
 from app.core.errors import DomainError
 from app.costs.calculator import component_total, effective_coefficient, percentage_total
 from app.projects import repository as project_repository
@@ -111,6 +111,9 @@ def create_apu(session: Session, data: ApuCreate, correlation_id: UUID) -> Apu:
             code = next_code(session, namespace, prefix)
     apu = Apu(
         code=code,
+        display_number=next_number(
+            session, "apu:general" if data.scope == "general" else f"apu:project:{data.project_id}"
+        ),
         name=data.name,
         description=data.description,
         output_unit_id=data.output_unit_id,
@@ -186,6 +189,7 @@ def copy_to_project(
             code = next_code(session, f"apu:{source.classification}", prefix)
         copy = Apu(
             code=code,
+            display_number=next_number(session, f"apu:project:{data.target_project_id}"),
             name=source.name,
             description=source.description,
             output_unit_id=source.output_unit_id,
