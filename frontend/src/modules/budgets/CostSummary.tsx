@@ -20,8 +20,8 @@ export function CostSummary({ budget }: { budget: Budget }) {
   return <>
     <section className="cost-summary" aria-label="Resumen de costos">{cards.map(([label, cents], index) => <article key={label} className={index === 3 ? "grand-total" : ""}><span>{label}</span><strong>{formatUsd(cents)}</strong><small>{index === 3 ? "USD · valor oficial" : "centavos sumados"}</small></article>)}</section>
     {classifiedTotals.size ? <section className="classification-summary" aria-labelledby="classification-summary-title">
-      <div><span className="coordinate">PRES / CAP</span><h3 id="classification-summary-title">Resumen por clasificación</h3></div>
-      <div className="classification-summary-grid">{classificationCatalog.filter(({ value }) => classifiedTotals.has(value)).map(({ value, code, label }) => <article key={value}><span><small>{code}</small>{label}</span><strong>{formatUsd(classifiedTotals.get(value) ?? 0)}</strong></article>)}</div>
+      <div><span className="coordinate">Costos por rubro</span><h3 id="classification-summary-title">Resumen por clasificación</h3></div>
+      <div className="classification-summary-grid">{classificationCatalog.filter(({ value }) => classifiedTotals.has(value)).map(({ value, label }) => <article key={value}><span>{label}</span><strong>{formatUsd(classifiedTotals.get(value) ?? 0)}</strong></article>)}</div>
     </section> : null}
   </>;
 }

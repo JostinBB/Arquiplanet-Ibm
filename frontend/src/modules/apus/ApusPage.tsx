@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, copyApusToProject, exportSelectedApus } from "../../shared/api";
 import { workClassifications } from "../../shared/catalogs";
 import { todayIso } from "../../shared/format";
+import { humanRecordLabel } from "../../shared/recordLabels";
 import type { Apu, Project, Resource, Unit, WorkClassification } from "../../shared/types";
 import { EmptyRows, Feedback, LoadingBlock } from "../../shared/components/Feedback";
 import { PageHeader } from "../../shared/components/PageHeader";
@@ -103,7 +104,7 @@ export function ApusPage() {
   return <section className="page-stack">
     <PageHeader index="04" title="APUs" description="Versiona cada análisis y congela los precios exactos usados en su publicación." actions={<button className="button primary" disabled={context === "other" || (context === "project" && !currentProjectId)} onClick={() => setOpen((value) => !value)}>Nuevo APU</button>} />
     {open ? <form className="editor-panel form-grid" onSubmit={submit}>
-      <div className="panel-title"><span>APU / ALTA</span><h2>Crear análisis</h2></div>
+      <div className="panel-title"><span>Nuevo análisis</span><h2>Crear análisis</h2></div>
       <label>Nombre<input name="name" placeholder="Hormigón simple" required /></label>
       <label>Clasificación<select name="classification" required defaultValue=""><option value="">Selecciona…</option>{workClassifications.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
       <label>Unidad de salida<select name="unit_id" required defaultValue=""><option value="">Selecciona…</option>{units.data?.map((unit) => <option key={unit.id} value={unit.id}>{unit.symbol} — {unit.name}</option>)}</select></label>
@@ -120,13 +121,13 @@ export function ApusPage() {
         <div className="table-title"><div><span>Biblioteca</span><h2>Análisis</h2></div><strong>{apus.data?.length ?? 0}</strong></div>
         {apus.isLoading ? <LoadingBlock /> : apus.data?.length ? <div className="record-list">{apus.data.map((apu) => <article key={apu.id} className={selected === apu.id ? "active" : ""}>
           <label className="record-check"><input type="checkbox" disabled={apu.status !== "published"} checked={checked.has(apu.id)} onChange={() => toggleChecked(apu.id)} aria-label={`Seleccionar ${apu.name}`} /></label>
-          <button type="button" onClick={() => { setSelected(apu.id); setSelectedVersionId(undefined); }}><span className="code-cell">{apu.code}</span><strong>{apu.name}</strong><StatusBadge status={apu.status} /></button>
+          <button type="button" onClick={() => { setSelected(apu.id); setSelectedVersionId(undefined); }}><span className="code-cell">{humanRecordLabel("APU", apu.display_number)}</span><strong>{apu.name}</strong><StatusBadge status={apu.status} /></button>
         </article>)}</div> : <EmptyRows>{waitingForProject ? "Selecciona un proyecto para consultar su biblioteca." : "No hay APUs para estos filtros."}</EmptyRows>}
       </aside>
       <section className="table-panel apu-detail">{detail.data ? <ApuEditor key={`${detail.data.id}:${detail.data.status}:${detail.data.versions?.map((version) => version.row_version).join(",")}`} initialApu={detail.data} initialVersionId={selectedVersionId} resources={resources.data ?? []} units={units.data ?? []} onChanged={() => Promise.all([
         queryClient.invalidateQueries({ queryKey: ["apu", selected] }),
         queryClient.invalidateQueries({ queryKey: ["apus"] }),
-      ]).then(() => undefined)} /> : <div className="detail-empty"><span className="coordinate">APU / V</span><h2>Selecciona un análisis</h2><p>Revisa componentes, costo directo y estado de publicación.</p></div>}</section>
+      ]).then(() => undefined)} /> : <div className="detail-empty"><span className="coordinate">Biblioteca de APUs</span><h2>Selecciona un análisis</h2><p>Revisa componentes, costo directo y estado de publicación.</p></div>}</section>
     </div>
   </section>;
 }

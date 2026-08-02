@@ -1,5 +1,6 @@
 import type { Project, WorkClassification } from "../../shared/types";
 import { workClassifications } from "../../shared/catalogs";
+import { humanRecordLabel } from "../../shared/recordLabels";
 
 export type LibraryContext = "general" | "project" | "other";
 
@@ -41,16 +42,16 @@ export function ApuLibraryToolbar(props: ApuLibraryToolbarProps) {
         ))}
       </div>
       {props.context === "other" ? (
-        <label>Proyecto de origen<select value={props.projectId} onChange={(event) => props.onProjectChange(event.target.value)}><option value="">Selecciona…</option>{props.projects.map((project) => <option key={project.id} value={project.id}>{project.code} — {project.name}</option>)}</select></label>
+        <label>Proyecto de origen<select value={props.projectId} onChange={(event) => props.onProjectChange(event.target.value)}><option value="">Selecciona…</option>{props.projects.map((project) => <option key={project.id} value={project.id}>{humanRecordLabel("Proyecto", project.display_number)} · {project.name}</option>)}</select></label>
       ) : null}
       <div className="library-filters">
-        <label>Buscar<input type="search" value={props.search} onChange={(event) => props.onSearchChange(event.target.value)} placeholder="Código o nombre" /></label>
+        <label>Buscar<input type="search" value={props.search} onChange={(event) => props.onSearchChange(event.target.value)} placeholder="Nombre del APU" /></label>
         <label>Clasificación<select value={props.classification} onChange={(event) => props.onClassificationChange(event.target.value as "" | WorkClassification)}><option value="">Todas</option>{workClassifications.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
         <label>Estado<select value={props.status} onChange={(event) => props.onStatusChange(event.target.value)}><option value="">Todos</option><option value="draft">Borrador</option><option value="published">Publicado</option><option value="archived">Archivado</option></select></label>
       </div>
       <div className="library-selection">
         <span>{countLabel} seleccionados</span>
-        <label>Proyecto destino<select value={props.destinationId} onChange={(event) => props.onDestinationChange(event.target.value)}><option value="">Selecciona…</option>{props.projects.map((project) => <option key={project.id} value={project.id}>{project.code} — {project.name}</option>)}</select></label>
+        <label>Proyecto destino<select value={props.destinationId} onChange={(event) => props.onDestinationChange(event.target.value)}><option value="">Selecciona…</option>{props.projects.map((project) => <option key={project.id} value={project.id}>{humanRecordLabel("Proyecto", project.display_number)} · {project.name}</option>)}</select></label>
         <button type="button" className="button ghost" disabled={props.selectedCount === 0 || props.pending} onClick={props.onExport}>Exportar {countLabel}</button>
         <button type="button" className="button copper" disabled={props.selectedCount === 0 || !props.destinationId || props.pending} onClick={props.onCopy}>Copiar {countLabel}</button>
       </div>

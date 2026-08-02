@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "../../shared/api";
 import { formatUsd, todayIso } from "../../shared/format";
+import { humanRecordLabel } from "../../shared/recordLabels";
 import type { Apu, Budget, Project, Unit } from "../../shared/types";
 import {
   EmptyRows,
@@ -59,7 +60,6 @@ export function BudgetsPage() {
     const data = new FormData(event.currentTarget);
     create.mutate({
       project_id: data.get("project_id"),
-      code: data.get("code"),
       name: data.get("name"),
       base_date: data.get("base_date"),
     });
@@ -83,7 +83,7 @@ export function BudgetsPage() {
       {open ? (
         <form className="editor-panel form-grid" onSubmit={submit}>
           <div className="panel-title">
-            <span>PRES / ALTA</span>
+            <span>Nuevo presupuesto</span>
             <h2>Crear presupuesto</h2>
           </div>
           <label>
@@ -92,14 +92,10 @@ export function BudgetsPage() {
               <option value="">Selecciona…</option>
               {projects.data?.map((project) => (
                 <option key={project.id} value={project.id}>
-                  {project.code} — {project.name}
+                  {humanRecordLabel("Proyecto", project.display_number)} · {project.name}
                 </option>
               ))}
             </select>
-          </label>
-          <label>
-            Código
-            <input name="code" placeholder="PRES-001" required />
           </label>
           <label>
             Nombre
@@ -123,7 +119,7 @@ export function BudgetsPage() {
             >
               Cancelar
             </button>
-            <button className="button primary">Crear borrador</button>
+            <button className="button primary">Crear presupuesto</button>
           </div>
         </form>
       ) : null}
@@ -147,7 +143,7 @@ export function BudgetsPage() {
                   onClick={() => setSelected(budget.id)}
                 >
                   <span className="code-cell">
-                    {budget.code} / R{budget.revision_number}
+                    {humanRecordLabel("Presupuesto", budget.display_number)} · Revisión {budget.revision_number}
                   </span>
                   <strong>{budget.name}</strong>
                   <span className="record-total">
@@ -175,7 +171,7 @@ export function BudgetsPage() {
             />
           ) : (
             <div className="detail-empty">
-              <span className="coordinate">PRES / R</span>
+              <span className="coordinate">Presupuestos del proyecto</span>
               <h2>Selecciona un presupuesto</h2>
               <p>Administra rubros, partidas, ajustes y exportación.</p>
             </div>

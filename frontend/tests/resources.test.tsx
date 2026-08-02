@@ -51,6 +51,7 @@ describe("precios exactos", () => {
     await user.click(screen.getByRole("button", { name: /materiales/i }));
 
     expect(await screen.findByText("Cemento")).toBeInTheDocument();
+    expect(screen.queryByText("MAT-0001")).not.toBeInTheDocument();
     expect(screen.queryByText("Albañil")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /materiales 1/i })).toHaveAttribute("aria-pressed", "true");
     vi.restoreAllMocks();

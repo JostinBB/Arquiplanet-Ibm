@@ -144,7 +144,8 @@ describe("biblioteca de APUs", () => {
     window.history.replaceState({}, "", `/apus?apu=${replanteo.id}&version=apu-version-traced`);
     renderLibrary();
 
-    expect(await screen.findByText("APU-001 / V2")).toBeInTheDocument();
+    expect(await screen.findByText("APU 01 · Versión 2")).toBeInTheDocument();
+    expect(screen.queryByText("APU-001")).not.toBeInTheDocument();
     expect(screen.getByTestId("apu-unit-price")).toHaveTextContent("$11,50");
   });
 

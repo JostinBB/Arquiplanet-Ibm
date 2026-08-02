@@ -128,7 +128,8 @@ describe("resumen del presupuesto", () => {
     const summary = screen.getByRole("heading", { name: /resumen por clasificación/i }).closest("section")!;
     expect(within(summary).getByText("CIMENTACIÓN")).toBeInTheDocument();
     expect(within(summary).getByText("$11,50")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /APU-0401 V2/i })).toHaveAttribute("href", "/apus?apu=apu-foundation&version=apu-version-published");
+    expect(screen.getByRole("link", { name: /APU 01 · Versión 2/i })).toHaveAttribute("href", "/apus?apu=apu-foundation&version=apu-version-published");
+    expect(screen.queryByText("APU-0401")).not.toBeInTheDocument();
   });
 
   it("entrega al contenedor el id de una nueva revision", async () => {
