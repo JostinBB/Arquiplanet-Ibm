@@ -10,12 +10,12 @@ import type { Budget, Project } from "../src/shared/types";
 const project: Project = {
   id: "project-1", display_number: 1, code: "PRJ-0001", name: "Casa Cuenca", description: null,
   country: "Ecuador", province: "Azuay", canton: "Cuenca", parish: null, address: null,
-  currency: "USD", base_date: "2026-08-02", default_indirect_rate: "0.120000",
+  currency: "USD", base_date: "2026-08-01", default_indirect_rate: "0.120000",
   default_tax_rate: "0.130000", status: "draft", archived_at: null,
 };
 const budget: Budget = {
   id: "budget-1", display_number: 1, project_id: project.id, code: "PRES-0001", name: "Presupuesto general",
-  revision_number: 1, previous_budget_id: null, base_date: "2026-08-02", status: "draft",
+  revision_number: 1, previous_budget_id: null, base_date: "2026-08-01", status: "draft",
   direct_total_cents: 0, adjustment_total_cents: 0, total_cents: 0, published_at: null,
   row_version: 1, archived_at: null, sections: [], adjustments: [],
 };
@@ -48,6 +48,7 @@ describe("presupuestos simples", () => {
     expect(screen.queryByLabelText(/código/i)).not.toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Proyecto 01 · Casa Cuenca" })).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText("Proyecto"), project.id);
+    expect(screen.getByLabelText("Fecha base")).toHaveValue(project.base_date);
     await user.type(screen.getByLabelText("Nombre"), "Presupuesto general");
     await user.click(screen.getByRole("button", { name: "Crear presupuesto" }));
 

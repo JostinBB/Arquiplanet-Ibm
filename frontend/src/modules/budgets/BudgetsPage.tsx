@@ -18,6 +18,8 @@ export function BudgetsPage() {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const [projectId, setProjectId] = useState("");
+  const [baseDate, setBaseDate] = useState(todayIso());
   const budgets = useQuery({
     queryKey: ["budgets"],
     queryFn: () => api.get<Budget[]>("/budgets"),
@@ -52,6 +54,8 @@ export function BudgetsPage() {
     onSuccess: async (budget) => {
       setOpen(false);
       setSelected(budget.id);
+      setProjectId("");
+      setBaseDate(todayIso());
       await queryClient.invalidateQueries({ queryKey: ["budgets"] });
     },
   });
@@ -74,7 +78,11 @@ export function BudgetsPage() {
         actions={
           <button
             className="button primary"
-            onClick={() => setOpen((value) => !value)}
+            onClick={() => {
+              setOpen((value) => !value);
+              setProjectId("");
+              setBaseDate(todayIso());
+            }}
           >
             Nuevo presupuesto
           </button>
@@ -88,7 +96,17 @@ export function BudgetsPage() {
           </div>
           <label>
             Proyecto
-            <select name="project_id" required defaultValue="">
+            <select
+              name="project_id"
+              required
+              value={projectId}
+              onChange={(event) => {
+                const nextProjectId = event.target.value;
+                setProjectId(nextProjectId);
+                const project = projects.data?.find((candidate) => candidate.id === nextProjectId);
+                if (project) setBaseDate(project.base_date);
+              }}
+            >
               <option value="">Selecciona…</option>
               {projects.data?.map((project) => (
                 <option key={project.id} value={project.id}>
@@ -106,7 +124,8 @@ export function BudgetsPage() {
             <input
               name="base_date"
               type="date"
-              defaultValue={todayIso()}
+              value={baseDate}
+              onChange={(event) => setBaseDate(event.target.value)}
               required
             />
           </label>

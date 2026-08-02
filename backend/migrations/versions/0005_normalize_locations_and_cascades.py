@@ -67,17 +67,43 @@ PROJECT_OWNERSHIP_FOREIGN_KEYS = (
 )
 
 
+def _find_foreign_key_name(
+    foreign_keys: list[dict[str, object]],
+    table_name: str,
+    column_name: str,
+    referred_table: str,
+) -> str:
+    expected_name = f"fk_{table_name}_{column_name}_{referred_table}"
+    matching = [
+        foreign_key
+        for foreign_key in foreign_keys
+        if foreign_key.get("constrained_columns") == [column_name]
+        and foreign_key.get("referred_table") == referred_table
+    ]
+    if len(matching) != 1:
+        raise RuntimeError(
+            f"Expected one foreign key for {table_name}.{column_name} -> {referred_table}.id"
+        )
+    return str(matching[0].get("name") or expected_name)
+
+
 def _replace_foreign_key(
     table_name: str,
     column_name: str,
     referred_table: str,
     ondelete: str | None,
 ) -> None:
-    constraint_name = f"fk_{table_name}_{column_name}_{referred_table}"
+    desired_name = f"fk_{table_name}_{column_name}_{referred_table}"
+    constraint_name = _find_foreign_key_name(
+        sa.inspect(op.get_bind()).get_foreign_keys(table_name),
+        table_name,
+        column_name,
+        referred_table,
+    )
     with op.batch_alter_table(table_name, naming_convention=FK_NAMING_CONVENTION) as batch:
         batch.drop_constraint(constraint_name, type_="foreignkey")
         batch.create_foreign_key(
-            constraint_name,
+            desired_name,
             referred_table,
             [column_name],
             ["id"],

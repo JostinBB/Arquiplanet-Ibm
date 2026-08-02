@@ -102,7 +102,7 @@ test("completes the simple workflow and deletes only project-owned records", asy
   await page.getByRole("button", { name: "+ Rubro" }).click();
   await page.getByLabel("Clasificación oficial").selectOption("preliminares");
   await page.getByRole("button", { name: "Guardar capítulo" }).click();
-  await expect(page.locator(".budget-table").getByText("OBRAS PRELIMINARES", { exact: true })).toBeVisible();
+  await expect(page.locator(".budget-table").getByRole("cell", { name: "OBRAS PRELIMINARES", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "+ Partida" }).click();
   await selectOptionContaining(page.getByLabel("APU publicado"), apuName);

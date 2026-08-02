@@ -1,5 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal
+import importlib
 from pathlib import Path
 from uuid import UUID
 
@@ -11,6 +12,40 @@ from sqlalchemy.orm import Session
 from app.apus.models import Apu, ApuVersion
 from app.budgets.models import Budget, BudgetSection
 from app.resources.models import ResourcePrice
+
+
+def test_fk_replacement_uses_the_constraint_name_stored_by_postgresql():
+    migration = importlib.import_module(
+        "migrations.versions.0005_normalize_locations_and_cascades"
+    )
+    foreign_keys = [
+        {
+            "name": "budgets_project_id_fkey",
+            "constrained_columns": ["project_id"],
+            "referred_table": "projects",
+        }
+    ]
+
+    assert migration._find_foreign_key_name(
+        foreign_keys, "budgets", "project_id", "projects"
+    ) == "budgets_project_id_fkey"
+
+
+def test_fk_replacement_names_an_unnamed_sqlite_constraint():
+    migration = importlib.import_module(
+        "migrations.versions.0005_normalize_locations_and_cascades"
+    )
+    foreign_keys = [
+        {
+            "name": None,
+            "constrained_columns": ["project_id"],
+            "referred_table": "projects",
+        }
+    ]
+
+    assert migration._find_foreign_key_name(
+        foreign_keys, "budgets", "project_id", "projects"
+    ) == "fk_budgets_project_id_projects"
 
 
 def _alembic_config(database_path: Path) -> Config:
