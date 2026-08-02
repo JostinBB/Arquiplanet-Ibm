@@ -30,6 +30,11 @@ EXPECTED_TABLES = {
     "classification_references",
     "quantity_measurements",
     "code_counters",
+    "countries",
+    "provinces",
+    "cantons",
+    "parishes",
+    "work_classifications",
 }
 
 EXPECTED_LIBRARY_COLUMNS = {
@@ -83,6 +88,17 @@ def test_technical_values_use_numeric_18_6():
 def test_published_aggregates_have_optimistic_versions():
     assert "row_version" in Base.metadata.tables["apu_versions"].c
     assert "row_version" in Base.metadata.tables["budgets"].c
+
+
+def test_normalized_catalog_keys_replace_transitive_text_columns():
+    project_columns = Base.metadata.tables["projects"].c
+    price_columns = Base.metadata.tables["resource_prices"].c
+    assert {"canton_id", "parish_id", "display_number"} <= set(project_columns.keys())
+    assert not ({"country", "province", "canton", "parish"} & set(project_columns.keys()))
+    assert {"canton_id", "parish_id"} <= set(price_columns.keys())
+    assert not ({"country", "province", "canton", "parish"} & set(price_columns.keys()))
+    assert "work_classification_id" in Base.metadata.tables["apus"].c
+    assert "work_classification_id" in Base.metadata.tables["budget_sections"].c
 
 
 def test_model_classification_constraints_match_the_official_catalog():
@@ -180,7 +196,7 @@ def test_scope_project_constraint_is_applied_by_successor_migration(tmp_path):
     }
     assert after_head == {"ck_apus_scope_project": SCOPE_PROJECT_CHECK}
     with engine.connect() as connection:
-        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0004"
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0005"
 
     command.upgrade(config, "head")
     final_checks = {

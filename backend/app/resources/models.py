@@ -2,7 +2,7 @@ from datetime import date
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, ForeignKey, Numeric, String, Text, Uuid
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, ForeignKey, Integer, Numeric, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.models import ArchiveMixin, Base, TimestampMixin
@@ -12,6 +12,7 @@ class Resource(Base, TimestampMixin, ArchiveMixin):
     __tablename__ = "resources"
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    display_number: Mapped[int] = mapped_column(Integer, default=0, index=True)
     code: Mapped[str] = mapped_column(String(50), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(255), index=True)
     category: Mapped[str] = mapped_column(String(40), index=True)
@@ -34,10 +35,14 @@ class ResourcePrice(Base, TimestampMixin):
     amount_cents: Mapped[int] = mapped_column(BigInteger)
     source: Mapped[str] = mapped_column(String(255))
     supplier: Mapped[str | None] = mapped_column(String(255))
-    country: Mapped[str] = mapped_column(String(80), default="Ecuador")
-    province: Mapped[str | None] = mapped_column(String(120))
-    canton: Mapped[str | None] = mapped_column(String(120))
-    parish: Mapped[str | None] = mapped_column(String(120))
+    country_id: Mapped[UUID | None] = mapped_column(ForeignKey("countries.id", ondelete="RESTRICT"), index=True)
+    province_id: Mapped[UUID | None] = mapped_column(ForeignKey("provinces.id", ondelete="RESTRICT"), index=True)
+    canton_id: Mapped[UUID | None] = mapped_column(ForeignKey("cantons.id", ondelete="RESTRICT"), index=True)
+    parish_id: Mapped[UUID | None] = mapped_column(ForeignKey("parishes.id", ondelete="RESTRICT"), index=True)
+    country_ref: Mapped["Country | None"] = relationship(foreign_keys=[country_id], lazy="joined")
+    province_ref: Mapped["Province | None"] = relationship(foreign_keys=[province_id], lazy="joined")
+    canton_ref: Mapped["Canton | None"] = relationship(foreign_keys=[canton_id], lazy="joined")
+    parish_ref: Mapped["Parish | None"] = relationship(foreign_keys=[parish_id], lazy="joined")
     captured_at: Mapped[date] = mapped_column(Date)
     valid_from: Mapped[date] = mapped_column(Date)
     valid_to: Mapped[date | None] = mapped_column(Date)
@@ -45,3 +50,40 @@ class ResourcePrice(Base, TimestampMixin):
     tax_rate: Mapped[Decimal | None] = mapped_column(Numeric(18, 6))
     notes: Mapped[str | None] = mapped_column(Text)
     resource: Mapped[Resource] = relationship(back_populates="prices")
+
+    @property
+    def country(self) -> str:
+        if self.country_ref:
+            return self.country_ref.name
+        if self.province_ref:
+            return self.province_ref.country.name
+        if self.canton_ref:
+            return self.canton_ref.province.country.name
+        if self.parish_ref:
+            return self.parish_ref.canton.province.country.name
+        return "Ecuador"
+
+    @property
+    def province(self) -> str | None:
+        if self.province_ref:
+            return self.province_ref.name
+        if self.canton_ref:
+            return self.canton_ref.province.name
+        if self.parish_ref:
+            return self.parish_ref.canton.province.name
+        return None
+
+    @property
+    def canton(self) -> str | None:
+        if self.canton_ref:
+            return self.canton_ref.name
+        if self.parish_ref:
+            return self.parish_ref.canton.name
+        return None
+
+    @property
+    def parish(self) -> str | None:
+        return self.parish_ref.name if self.parish_ref else None
+
+
+from app.locations.models import Canton, Country, Parish, Province  # noqa: E402

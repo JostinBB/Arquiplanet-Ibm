@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, CheckConstraint, Date, DateTime, ForeignKey, Numeric, String, Text, UniqueConstraint, Uuid
+from sqlalchemy import BigInteger, CheckConstraint, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.models import ArchiveMixin, Base, TimestampMixin, VersionMixin
@@ -15,6 +15,7 @@ class Budget(Base, TimestampMixin, ArchiveMixin, VersionMixin):
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    display_number: Mapped[int] = mapped_column(Integer, default=0, index=True)
     project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
     code: Mapped[str] = mapped_column(String(50), index=True)
     name: Mapped[str] = mapped_column(String(255))
@@ -56,6 +57,9 @@ class BudgetSection(Base, TimestampMixin):
     # Nullable only for sections imported before the official catalog existed.
     # New API-created sections always set an official key in the service layer.
     classification: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    work_classification_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("work_classifications.id", ondelete="RESTRICT"), index=True
+    )
     sort_order: Mapped[int] = mapped_column(default=0)
     budget: Mapped[Budget] = relationship(back_populates="sections")
     items: Mapped[list["BudgetItem"]] = relationship(

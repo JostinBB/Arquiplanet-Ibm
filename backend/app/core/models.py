@@ -105,6 +105,8 @@ class QuantityMeasurement(Base, TimestampMixin):
 
 
 # Register every domain model on Base.metadata for migrations and test setup.
+from app.core import catalog_models as catalog_models  # noqa: E402,F401
+from app.locations import models as location_models  # noqa: E402,F401
 from app.apus import models as apu_models  # noqa: E402,F401
 from app.budgets import models as budget_models  # noqa: E402,F401
 from app.projects import models as project_models  # noqa: E402,F401

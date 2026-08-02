@@ -5,7 +5,7 @@ from uuid import UUID
 
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import MetaData, create_engine, inspect, select
+from sqlalchemy import MetaData, create_engine, inspect, select, text
 from sqlalchemy.orm import Session
 
 from app.apus.models import Apu, ApuVersion
@@ -128,7 +128,36 @@ def test_upgrade_repairs_only_known_demo_graph_and_adds_apu_scope_indexes(tmp_pa
     assert {index["name"] for index in inspect(engine).get_indexes("apus")} & {
         "ix_apus_project_id", "ix_apus_source_apu_id",
     } == set()
-    with Session(engine) as session:
-        assert session.get(Apu, ids["apu"]).classification == "cimentacion"
-        assert session.get(BudgetSection, ids["section"]).classification == "cimentacion"
+    metadata = MetaData()
+    metadata.reflect(bind=engine)
+    with engine.connect() as connection:
+        assert connection.execute(
+            select(metadata.tables["apus"].c.classification).where(
+                metadata.tables["apus"].c.id == ids["apu"].hex
+            )
+        ).scalar_one() == "cimentacion"
+        assert connection.execute(
+            select(metadata.tables["budget_sections"].c.classification).where(
+                metadata.tables["budget_sections"].c.id == ids["section"].hex
+            )
+        ).scalar_one() == "cimentacion"
+    engine.dispose()
+
+
+def test_head_is_normalized_revision_0005(tmp_path):
+    database_path = tmp_path / "normalized-head.db"
+    config = _alembic_config(database_path)
+
+    command.upgrade(config, "head")
+
+    engine = create_engine(f"sqlite:///{database_path.as_posix()}")
+    inspector = inspect(engine)
+    assert {"countries", "provinces", "cantons", "parishes", "work_classifications"} <= set(
+        inspector.get_table_names()
+    )
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0005"
+    project_columns = {column["name"] for column in inspector.get_columns("projects")}
+    assert {"canton_id", "parish_id", "display_number"} <= project_columns
+    assert not ({"country", "province", "canton", "parish"} & project_columns)
     engine.dispose()
