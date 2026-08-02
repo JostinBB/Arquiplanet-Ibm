@@ -1,3 +1,9 @@
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.catalog_models import WorkClassification
+
+
 WORK_CLASSIFICATIONS = {
     "preliminares": ("OBRAS PRELIMINARES", "PRE"),
     "drenes_subdrenes": ("DRENES Y SUBDRENES", "DRE"),
@@ -13,3 +19,11 @@ WORK_CLASSIFICATIONS = {
 
 def classification_label(key: str) -> str:
     return WORK_CLASSIFICATIONS[key][0]
+
+
+def work_classification(session: Session, key: str) -> WorkClassification:
+    """Return the seeded normalized classification row for a public catalog key."""
+    value = session.scalar(select(WorkClassification).where(WorkClassification.key == key))
+    if value is None:
+        raise RuntimeError(f"Missing seeded work classification: {key}")
+    return value

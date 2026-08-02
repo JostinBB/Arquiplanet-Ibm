@@ -9,7 +9,7 @@ from app.budgets import repository
 from app.budgets.models import Budget, BudgetAdjustment, BudgetItem, BudgetSection
 from app.budgets.schemas import AdjustmentCreate, BudgetCreate, ItemCreate, SectionCreate
 from app.core.audit import write_audit_event
-from app.core.catalogs import WORK_CLASSIFICATIONS
+from app.core.catalogs import WORK_CLASSIFICATIONS, work_classification
 from app.core.errors import DomainError
 from app.costs.calculator import item_total, percentage_total
 from app.core.codes import internal_code, next_number, reconcile_code
@@ -145,6 +145,7 @@ def add_section(
             code=prefix,
             name=label,
             classification=data.classification,
+            work_classification_id=work_classification(session, data.classification).id,
             sort_order=list(WORK_CLASSIFICATIONS).index(data.classification) + 1,
         )
     )
@@ -371,6 +372,7 @@ def duplicate_budget(
             code=section.code,
             name=section.name,
             classification=section.classification,
+            work_classification_id=section.work_classification_id,
             sort_order=section.sort_order,
         )
         session.add(clone)

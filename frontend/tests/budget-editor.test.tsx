@@ -93,6 +93,7 @@ describe("resumen del presupuesto", () => {
 
     await user.click(screen.getByRole("button", { name: /partida/i }));
     expect(screen.queryByRole("option", { name: /APU-9999/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /APU 01 · Hormigón de cimentación/i })).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText(/apu publicado/i), "apu-version-published");
 
     expect(screen.getByLabelText(/unidad/i)).toHaveValue("m3");

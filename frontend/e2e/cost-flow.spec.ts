@@ -7,23 +7,31 @@ async function selectOptionContaining(select: Locator, text: string) {
   await select.selectOption(value!);
 }
 
-test("selects a general APU, copies it, publishes it, and adds it to a classified budget", async ({ page }) => {
-  test.setTimeout(60_000);
+test("completes the simple workflow and deletes only project-owned records", async ({ page }) => {
+  test.setTimeout(90_000);
   const suffix = Date.now().toString().slice(-6);
-  const projectCode = `PRJ-${suffix}`;
   const projectName = `Casa E2E ${suffix}`;
   const resourceName = `Cemento E2E ${suffix}`;
   const apuName = `Replanteo y nivelación E2E ${suffix}`;
-  const budgetCode = `PRES-${suffix}`;
+  const budgetName = `Presupuesto ${projectName}`;
 
   await page.goto("/");
   await page.getByRole("button", { name: "Nuevo proyecto" }).click();
-  await page.getByLabel("Código").fill(projectCode);
-  await page.getByLabel("Nombre").fill(projectName);
-  await page.getByLabel("Cantón").fill("Cuenca");
-  await page.getByLabel("Fecha base").fill("2026-08-01");
-  await page.getByRole("button", { name: "Guardar proyecto" }).click();
-  await expect(page.getByRole("row", { name: new RegExp(projectCode) })).toBeVisible();
+  await expect(page.getByLabel(/^Código$/)).toHaveCount(0);
+  await page.getByLabel("Nombre del proyecto").fill(projectName);
+  await selectOptionContaining(page.getByLabel("Ciudad o cantón"), "Gualaceo");
+  await page.getByLabel("Fecha de inicio de precios").fill("2026-08-01");
+  await page.getByRole("button", { name: "Crear proyecto" }).click();
+  const projectCard = page.locator(".project-card").filter({ hasText: projectName });
+  await expect(projectCard).toBeVisible();
+  await expect(projectCard).toContainText(/Proyecto\s*\d+/);
+
+  const projectsResponse = await page.request.get("/api/v1/projects");
+  expect(projectsResponse.ok()).toBeTruthy();
+  const projects = await projectsResponse.json() as Array<{ id: string; name: string; canton: string }>;
+  const project = projects.find((candidate) => candidate.name === projectName);
+  expect(project).toBeTruthy();
+  expect(project?.canton).toBe("Gualaceo");
 
   await page.getByRole("link", { name: /Recursos$/ }).click();
   await page.getByRole("button", { name: "Nuevo recurso" }).click();
@@ -32,12 +40,13 @@ test("selects a general APU, copies it, publishes it, and adds it to a classifie
   await page.getByRole("combobox", { name: "Categoría", exact: true }).selectOption("material");
   await selectOptionContaining(page.getByLabel("Unidad"), "Saco de 50 kg");
   await page.getByRole("button", { name: "Guardar recurso" }).click();
-  await expect(page.getByRole("status")).toContainText(/código interno MAT-\d{4}/i);
+  await expect(page.getByRole("status")).toContainText(`${resourceName} se creó correctamente`);
 
   const resourceRow = page.getByRole("row", { name: new RegExp(resourceName) });
   await resourceRow.getByRole("button", { name: "Ver precios" }).click();
   await page.getByLabel("Precio USD").fill("8,70");
   await page.getByLabel("Fuente").fill("Proveedor E2E Cuenca");
+  await expect(page.getByLabel("Ciudad o cantón").locator("option:checked")).toHaveText("Gualaceo");
   await page.getByRole("button", { name: "Guardar precio" }).click();
   await expect(page.getByText("$8,70")).toBeVisible();
 
@@ -48,7 +57,7 @@ test("selects a general APU, copies it, publishes it, and adds it to a classifie
   await page.locator("form.editor-panel").getByLabel("Clasificación").selectOption("preliminares");
   await selectOptionContaining(page.getByLabel("Unidad de salida"), "Metro cúbico");
   await page.getByRole("button", { name: "Crear borrador" }).click();
-  await expect(page.locator(".apu-detail .coordinate")).toContainText(/PRE-\d{4} \/ V1/);
+  await expect(page.locator(".apu-detail .coordinate")).toContainText(/APU \d+ · Versión 1/);
 
   await page.getByRole("button", { name: "Agregar componente" }).click();
   await selectOptionContaining(page.getByLabel("Recurso"), resourceName);
@@ -70,18 +79,25 @@ test("selects a general APU, copies it, publishes it, and adds it to a classifie
   await page.getByRole("button", { name: "Proyecto", exact: true }).click();
   await page.getByRole("button", { name: new RegExp(apuName, "i") }).click();
   await expect(page.locator(".apu-detail .status-badge")).toHaveText("Borrador");
-  const copiedApuCode = (await page.locator(".apu-detail .coordinate").textContent())?.split("/")[0].trim();
-  expect(copiedApuCode).toMatch(/^PRE-\d{4}$/);
   await expect(page.getByText("Precio unitario del APU")).toBeVisible();
   await page.getByRole("button", { name: "Publicar APU" }).click();
   await expect(page.locator(".apu-detail .status-badge")).toHaveText("Publicado");
 
+  const generalApusResponse = await page.request.get("/api/v1/apus?scope=general");
+  const generalApus = await generalApusResponse.json() as Array<{ id: string; name: string }>;
+  const generalApu = generalApus.find((candidate) => candidate.name === apuName);
+  expect(generalApu).toBeTruthy();
+  const projectApusResponse = await page.request.get(`/api/v1/apus?scope=project&project_id=${project!.id}`);
+  const projectApus = await projectApusResponse.json() as Array<{ id: string; name: string }>;
+  const projectApu = projectApus.find((candidate) => candidate.name === apuName);
+  expect(projectApu).toBeTruthy();
+
   await page.getByRole("link", { name: /Presupuestos$/ }).click();
   await page.getByRole("button", { name: "Nuevo presupuesto" }).click();
   await selectOptionContaining(page.getByLabel("Proyecto"), projectName);
-  await page.getByLabel("Código").fill(budgetCode);
-  await page.getByLabel("Nombre").fill(`Presupuesto ${projectName}`);
-  await page.getByRole("button", { name: "Crear borrador" }).click();
+  await expect(page.getByLabel(/^Código$/)).toHaveCount(0);
+  await page.getByLabel("Nombre").fill(budgetName);
+  await page.getByRole("button", { name: "Crear presupuesto" }).click();
 
   await page.getByRole("button", { name: "+ Rubro" }).click();
   await page.getByLabel("Clasificación oficial").selectOption("preliminares");
@@ -89,7 +105,7 @@ test("selects a general APU, copies it, publishes it, and adds it to a classifie
   await expect(page.locator(".budget-table").getByText("OBRAS PRELIMINARES", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "+ Partida" }).click();
-  await selectOptionContaining(page.getByLabel("APU publicado"), copiedApuCode!);
+  await selectOptionContaining(page.getByLabel("APU publicado"), apuName);
   await expect(page.getByLabel("Descripción")).toHaveValue(apuName);
   await page.getByLabel("Cantidad").fill("2.500000");
   await page.getByRole("button", { name: "Guardar partida" }).click();
@@ -100,7 +116,22 @@ test("selects a general APU, copies it, publishes it, and adds it to a classifie
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Exportar Excel" }).click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe(`${projectCode}_${budgetCode}_R1_2026-08-01.xlsx`);
+  expect(download.suggestedFilename()).toMatch(/^PRJ-\d+_PRES-\d+_R1_2026-08-01\.xlsx$/);
+
+  const budgetsResponse = await page.request.get(`/api/v1/budgets?project_id=${project!.id}`);
+  const budgets = await budgetsResponse.json() as Array<{ id: string; name: string }>;
+  const budget = budgets.find((candidate) => candidate.name === budgetName);
+  expect(budget).toBeTruthy();
+
+  await page.getByRole("link", { name: /Proyectos$/ }).click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.locator(".project-card").filter({ hasText: projectName }).getByRole("button", { name: `Eliminar ${projectName}` }).click();
+  await expect(page.locator(".project-card").filter({ hasText: projectName })).toHaveCount(0);
+
+  expect((await page.request.get(`/api/v1/projects/${project!.id}`)).status()).toBe(404);
+  expect((await page.request.get(`/api/v1/apus/${projectApu!.id}`)).status()).toBe(404);
+  expect((await page.request.get(`/api/v1/budgets/${budget!.id}`)).status()).toBe(404);
+  expect((await page.request.get(`/api/v1/apus/${generalApu!.id}`)).status()).toBe(200);
 });
 
 for (const route of ["/resources", "/apus", "/budgets"]) {

@@ -7,10 +7,14 @@ import { PriceForm } from "../src/modules/resources/PricesPanel";
 import { ResourcesPage } from "../src/modules/resources/ResourcesPage";
 import { api } from "../src/shared/api";
 import { normalizeDecimal, parseUsdCents, todayIso } from "../src/shared/format";
-import type { Resource, Unit } from "../src/shared/types";
+import type { Canton, Resource, Unit } from "../src/shared/types";
 
 const kilogram: Unit = { id: "unit-kg", code: "kg", name: "Kilogramo", symbol: "kg", dimension: "mass", display_precision: 3, archived_at: null };
 const units: Unit[] = [kilogram];
+const cantons: Canton[] = [
+  { id: "canton-cuenca", province_id: "province-azuay", name: "Cuenca" },
+  { id: "canton-gualaceo", province_id: "province-azuay", name: "Gualaceo" },
+];
 const resources: Resource[] = [
   { id: "resource-cement", display_number: 1, code: "MAT-0001", name: "Cemento", category: "material", unit_id: kilogram.id, description: null, classification_code: null, archived_at: null },
   { id: "resource-mason", display_number: 2, code: "LAB-0001", name: "Albañil", category: "labor", unit_id: kilogram.id, description: null, classification_code: null, archived_at: null },
@@ -29,6 +33,19 @@ function renderResourcesPage() {
     return Promise.resolve([]);
   });
   return render(<QueryClientProvider client={queryClient}><ResourcesPage /></QueryClientProvider>);
+}
+
+function renderPriceForm(onSaved = () => undefined) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  vi.spyOn(api, "get").mockImplementation((path) => {
+    if (path === "/locations/cantons?province=Azuay") return Promise.resolve(cantons);
+    return Promise.resolve([]);
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <PriceForm resourceId="resource-1" unitSymbol="kg" onSaved={onSaved} />
+    </QueryClientProvider>,
+  );
 }
 
 describe("precios exactos", () => {
@@ -59,7 +76,7 @@ describe("precios exactos", () => {
 
   it("muestra la vista previa de centavos exactos sin usar float", async () => {
     const user = userEvent.setup();
-    render(<PriceForm resourceId="resource-1" unitSymbol="kg" onSaved={() => undefined} />);
+    renderPriceForm();
 
     await user.type(screen.getByLabelText("Precio USD"), "1.250,07");
 
@@ -84,7 +101,10 @@ describe("precios exactos", () => {
   it("envía 1025 centavos para un precio visible de 10,25", async () => {
     const user = userEvent.setup();
     const post = vi.spyOn(api, "post").mockResolvedValue({ id: "price-1" });
-    render(<PriceForm resourceId="resource-1" onSaved={() => undefined} />);
+    renderPriceForm();
+
+    expect(await screen.findByRole("option", { name: "Cuenca" })).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Ciudad o cantón"), "canton-gualaceo");
 
     await user.type(screen.getByLabelText("Precio USD"), "10,25");
     await user.type(screen.getByLabelText("Fuente"), "Ferretería Cuenca");
@@ -92,8 +112,15 @@ describe("precios exactos", () => {
 
     expect(post).toHaveBeenCalledWith(
       "/resources/resource-1/prices",
-      expect.objectContaining({ amount_cents: 1025, source: "Ferretería Cuenca" }),
+      expect.objectContaining({
+        amount_cents: 1025,
+        source: "Ferretería Cuenca",
+        canton_id: "canton-gualaceo",
+      }),
     );
+    expect(post.mock.calls[0]?.[1]).not.toHaveProperty("country");
+    expect(post.mock.calls[0]?.[1]).not.toHaveProperty("province");
+    expect(post.mock.calls[0]?.[1]).not.toHaveProperty("canton");
     post.mockRestore();
   });
 });

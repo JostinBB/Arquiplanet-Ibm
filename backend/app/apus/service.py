@@ -17,7 +17,7 @@ from app.apus.schemas import (
     VersionUpdate,
 )
 from app.core.audit import write_audit_event
-from app.core.catalogs import WORK_CLASSIFICATIONS
+from app.core.catalogs import WORK_CLASSIFICATIONS, work_classification
 from app.core.codes import next_code, next_number, reconcile_code
 from app.core.errors import DomainError
 from app.costs.calculator import component_total, effective_coefficient, percentage_total
@@ -120,6 +120,7 @@ def create_apu(session: Session, data: ApuCreate, correlation_id: UUID) -> Apu:
         scope=data.scope,
         project_id=data.project_id,
         classification=data.classification,
+        work_classification_id=work_classification(session, data.classification).id,
     )
     version = ApuVersion(
         apu=apu,
@@ -197,6 +198,10 @@ def copy_to_project(
             project_id=data.target_project_id,
             source_apu_id=source.id,
             classification=source.classification,
+            work_classification_id=(
+                source.work_classification_id
+                or work_classification(session, source.classification).id
+            ),
             status="draft",
         )
         version = ApuVersion(

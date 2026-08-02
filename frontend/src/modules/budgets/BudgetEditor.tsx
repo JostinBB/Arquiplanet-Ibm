@@ -237,7 +237,7 @@ export function BudgetEditor({
               <option value="">Selecciona…</option>
               {sectionApuVersions.map(({ apu, version }) => (
                 <option key={version.id} value={version.id}>
-                  {humanRecordLabel("APU", apu.display_number)} · Versión {version.version_number} · {formatUsd(version.unit_price_cents)}
+                  {humanRecordLabel("APU", apu.display_number)} · {apu.name} · Versión {version.version_number} · {formatUsd(version.unit_price_cents)}
                 </option>
               ))}
             </select>

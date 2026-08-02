@@ -15,6 +15,8 @@ Primera demo local para proyectos de arquitectura y construcción en Cuenca, Ecu
 
 Arquiplanet Costos parte de un proyecto, sus unidades y un banco de recursos con historial de precios. Un APU conserva sus componentes y versiones; una partida de presupuesto siempre congela una versión publicada del APU. Los presupuestos y APUs publicados son inmutables: una revisión o copia crea otro registro que conserva el enlace con su origen.
 
+La interfaz no pide códigos técnicos. El usuario escribe nombres y selecciona ubicaciones; la aplicación genera identificadores internos y muestra rótulos sencillos como `Proyecto 01`, `Recurso 03`, `APU 07` y `Presupuesto 02`. Cuenca es la ciudad inicial y el navegador recuerda el último cantón elegido. El Excel es un adaptador de entrada/salida: sus códigos se conservan en `external_references` para trazabilidad, pero no gobiernan el modelo ni aparecen en el trabajo diario.
+
 Las fórmulas de cálculo se expresan sobre valores técnicos `decimal` y se persisten en centavos enteros. Para equipo y mano de obra, el coeficiente efectivo se cuantiza primero a seis decimales:
 
 $$K_{eq/mo}=\operatorname{quantize}_6(Q\times R,\mathrm{ROUND\_HALF\_UP})$$
@@ -37,11 +39,39 @@ Aquí `Q` es la cantidad de entrada, `R` el rendimiento, `D` la tasa de desperdi
 erDiagram
     projects {
         uuid id PK
-        string code
+        int display_number
+        uuid canton_id FK
+        uuid parish_id FK
         string name
         decimal default_indirect_rate
         decimal default_tax_rate
         string status
+    }
+    countries {
+        uuid id PK
+        string iso_code UK
+        string name
+    }
+    provinces {
+        uuid id PK
+        uuid country_id FK
+        string name
+    }
+    cantons {
+        uuid id PK
+        uuid province_id FK
+        string name
+    }
+    parishes {
+        uuid id PK
+        uuid canton_id FK
+        string name
+    }
+    work_classifications {
+        uuid id PK
+        string key UK
+        string name UK
+        int sort_order UK
     }
     units {
         uuid id PK
@@ -51,13 +81,18 @@ erDiagram
     }
     resources {
         uuid id PK
+        int display_number
         uuid unit_id FK
-        string code
+        string name
         string category
     }
     resource_prices {
         uuid id PK
         uuid resource_id FK
+        uuid country_id FK
+        uuid province_id FK
+        uuid canton_id FK
+        uuid parish_id FK
         bigint amount_cents
         decimal tax_rate
         date valid_from
@@ -65,11 +100,11 @@ erDiagram
     }
     apus {
         uuid id PK
+        int display_number
         uuid output_unit_id FK
         uuid project_id FK
         uuid source_apu_id FK
-        string code
-        string classification
+        uuid work_classification_id FK
         string scope
     }
     apu_versions {
@@ -96,9 +131,9 @@ erDiagram
     }
     budgets {
         uuid id PK
+        int display_number
         uuid project_id FK
         uuid previous_budget_id FK
-        string code
         int revision_number
         string status
         bigint direct_total_cents
@@ -109,8 +144,7 @@ erDiagram
         uuid id PK
         uuid budget_id FK
         uuid parent_id FK
-        string code
-        string classification
+        uuid work_classification_id FK
     }
     budget_items {
         uuid id PK
@@ -165,10 +199,20 @@ erDiagram
         int next_value
     }
 
+    countries ||--o{ provinces : "country_id"
+    provinces ||--o{ cantons : "province_id"
+    cantons ||--o{ parishes : "canton_id"
+    cantons ||--o{ projects : "canton_id"
+    parishes o|--o{ projects : "parish_id"
+    countries o|--o{ resource_prices : "country_id"
+    provinces o|--o{ resource_prices : "province_id"
+    cantons o|--o{ resource_prices : "canton_id"
+    parishes o|--o{ resource_prices : "parish_id"
     units ||--o{ resources : "unit_id"
     resources ||--o{ resource_prices : "resource_id"
     units ||--o{ apus : "output_unit_id"
     projects o|--o{ apus : "project_id"
+    work_classifications ||--o{ apus : "work_classification_id"
     apus o|--o{ apus : "source_apu_id"
     apus ||--o{ apu_versions : "apu_id"
     apu_versions ||--o{ apu_components : "apu_version_id"
@@ -177,6 +221,7 @@ erDiagram
     projects ||--o{ budgets : "project_id"
     budgets o|--o{ budgets : "previous_budget_id"
     budgets ||--o{ budget_sections : "budget_id"
+    work_classifications ||--o{ budget_sections : "work_classification_id"
     budget_sections o|--o{ budget_sections : "parent_id"
     budget_sections ||--o{ budget_items : "section_id"
     units ||--o{ budget_items : "unit_id"
@@ -185,6 +230,10 @@ erDiagram
     projects ||--o{ quantity_measurements : "project_id"
     units ||--o{ quantity_measurements : "unit_id"
 ```
+
+Las tablas operativas están normalizadas hasta 3FN: país, provincia, cantón, parroquia y clasificación se guardan una vez en catálogos y se referencian por clave foránea. En un precio se exige exactamente un nivel de ubicación (`country_id`, `province_id`, `canton_id` o `parish_id`), evitando textos repetidos o ubicaciones contradictorias. Las claves `code` que aún existen en el almacenamiento son identificadores internos o referencias de interoperabilidad y la API pública resuelve las clasificaciones mediante el catálogo normalizado.
+
+Al eliminar un proyecto, PostgreSQL borra en cascada sus presupuestos, rubros, partidas, ajustes, APUs propios, versiones, componentes y mediciones. No borra unidades, recursos, precios ni APUs generales porque son bancos compartidos. Si una copia apuntaba a un APU de origen o una revisión anterior, ese enlace se pone en `NULL` cuando corresponde para no dejar claves foráneas rotas. El evento de auditoría de la eliminación se conserva.
 
 `audit_events`, `external_references` y `classification_references` son polimórficas mediante `entity_type + entity_id`; por diseño no tienen una clave foránea de base de datos hacia una sola tabla de dominio. `quantity_measurements` usa ese mismo par polimórfico además de sus FK de proyecto y unidad.
 
@@ -195,8 +244,10 @@ Para cada partida importada, la columna JSON `external_references.details` prese
 ```mermaid
 classDiagram
     class Project {
-        +code
+        +display_number
         +name
+        +canton_id
+        +parish_id
         +default_indirect_rate
         +default_tax_rate
     }
@@ -206,7 +257,8 @@ classDiagram
         +dimension
     }
     class Resource {
-        +code
+        +display_number
+        +name
         +category
         +unit_id
     }
@@ -216,8 +268,8 @@ classDiagram
         +valid_to
     }
     class Apu {
-        +code
-        +classification
+        +display_number
+        +work_classification_id
         +scope
         +source_apu_id
     }
@@ -232,14 +284,13 @@ classDiagram
         +subtotal_cents
     }
     class Budget {
-        +code
+        +display_number
         +revision_number
         +status
         +total_cents
     }
     class BudgetSection {
-        +code
-        +classification
+        +work_classification_id
         +parent_id
     }
     class BudgetItem {
@@ -257,6 +308,19 @@ classDiagram
         +entity_id
         +action
         +correlation_id
+    }
+    class Canton {
+        +name
+        +province_id
+    }
+    class Parish {
+        +name
+        +canton_id
+    }
+    class WorkClassification {
+        +key
+        +name
+        +sort_order
     }
     class costs_calculator["costs.calculator"] {
         <<module>>
@@ -284,6 +348,10 @@ classDiagram
     }
 
     Project "0..1" <-- "0..*" Apu : project_id
+    Canton "1" <-- "0..*" Project
+    Parish "0..1" <-- "0..*" Project
+    WorkClassification "1" <-- "0..*" Apu
+    WorkClassification "1" <-- "0..*" BudgetSection
     Project "1" o-- "0..*" Budget
     Unit "1" <-- "0..*" Resource
     Unit "1" <-- "0..*" Apu : output
@@ -322,6 +390,7 @@ flowchart LR
     subgraph costs[Costos y APUs]
         apu[Crear, versionar y publicar APU]
         copy[Copiar APU selectivamente al proyecto]
+        deleteproject[Eliminar una obra y sus datos propios]
         classification[Clasificar rubros]
         audit[Consultar historial y trazabilidad]
     end
@@ -333,7 +402,7 @@ flowchart LR
         exportbudget[Exportar presupuesto a Excel]
     end
     actor --> project & units & resources & prices
-    actor --> apu & copy & classification & audit
+    actor --> apu & copy & deleteproject & classification & audit
     actor --> createbudget & summary & import & exportapu & exportbudget
     resources --> prices
     prices --> apu
@@ -376,6 +445,26 @@ sequenceDiagram
     React->>API: GET /api/v1/budgets/{budget_id}/export.xlsx
     API->>DB: lee datos congelados y registra AuditEvent
     API-->>React: archivo Excel
+```
+
+### Eliminación segura de un proyecto
+
+```mermaid
+sequenceDiagram
+    actor Usuario
+    participant React
+    participant API as FastAPI
+    participant DB as PostgreSQL
+    Usuario->>React: Eliminar proyecto
+    React-->>Usuario: confirma presupuestos y APUs propios afectados
+    Usuario->>React: confirma eliminación
+    React->>API: DELETE /api/v1/projects/{project_id}
+    API->>DB: registra AuditEvent de eliminación
+    API->>DB: DELETE Project
+    DB->>DB: CASCADE a budgets, sections, items, adjustments y APUs propios
+    DB->>DB: conserva resources, resource_prices y APUs generales
+    API-->>React: 204 No Content
+    React-->>Usuario: proyecto retirado de la lista
 ```
 
 ### Importación del Excel de referencia
