@@ -176,3 +176,14 @@ for (const route of ["/resources", "/apus", "/budgets"]) {
     }
   });
 }
+
+test("APUs no desborda en una ventana compacta", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 844 });
+  await page.goto("/apus");
+  await page.locator("main").waitFor();
+  const metrics = await page.evaluate(() => ({
+    clientWidth: document.documentElement.clientWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+  }));
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth);
+});
