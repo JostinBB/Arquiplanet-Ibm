@@ -90,11 +90,11 @@ class QuantityMeasurement(Base, TimestampMixin):
     __tablename__ = "quantity_measurements"
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
-    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id"), index=True)
+    project_id: Mapped[UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     entity_type: Mapped[str] = mapped_column(String(80), index=True)
     entity_id: Mapped[UUID] = mapped_column(Uuid, index=True)
     value: Mapped[Decimal] = mapped_column(TECHNICAL_NUMERIC)
-    unit_id: Mapped[UUID] = mapped_column(ForeignKey("units.id"))
+    unit_id: Mapped[UUID] = mapped_column(ForeignKey("units.id", ondelete="RESTRICT"))
     measurement_type: Mapped[str] = mapped_column(String(40))
     gross_net: Mapped[str] = mapped_column(String(20), default="net")
     method: Mapped[str | None] = mapped_column(String(120))

@@ -48,6 +48,42 @@ CLASSIFICATIONS = (
     ("exteriores", "EXTERIORES"),
 )
 
+FK_NAMING_CONVENTION = {
+    "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+}
+
+PROJECT_OWNERSHIP_FOREIGN_KEYS = (
+    ("budgets", "project_id", "projects", "CASCADE"),
+    ("apus", "project_id", "projects", "CASCADE"),
+    ("apus", "source_apu_id", "apus", "SET NULL"),
+    ("apu_versions", "apu_id", "apus", "CASCADE"),
+    ("apu_components", "apu_version_id", "apu_versions", "CASCADE"),
+    ("budget_sections", "budget_id", "budgets", "CASCADE"),
+    ("budget_sections", "parent_id", "budget_sections", "CASCADE"),
+    ("budget_items", "section_id", "budget_sections", "CASCADE"),
+    ("budget_adjustments", "budget_id", "budgets", "CASCADE"),
+    ("resource_prices", "resource_id", "resources", "CASCADE"),
+    ("quantity_measurements", "project_id", "projects", "CASCADE"),
+)
+
+
+def _replace_foreign_key(
+    table_name: str,
+    column_name: str,
+    referred_table: str,
+    ondelete: str | None,
+) -> None:
+    constraint_name = f"fk_{table_name}_{column_name}_{referred_table}"
+    with op.batch_alter_table(table_name, naming_convention=FK_NAMING_CONVENTION) as batch:
+        batch.drop_constraint(constraint_name, type_="foreignkey")
+        batch.create_foreign_key(
+            constraint_name,
+            referred_table,
+            [column_name],
+            ["id"],
+            ondelete=ondelete,
+        )
+
 
 def _id(path: str) -> UUID:
     return uuid5(NAMESPACE_URL, f"arquiplanet:{path.casefold()}")
@@ -308,9 +344,15 @@ def upgrade() -> None:
         batch.create_foreign_key("fk_budget_sections_work_classification_id", "work_classifications", ["work_classification_id"], ["id"], ondelete="RESTRICT")
         batch.create_index("ix_budget_sections_work_classification_id", ["work_classification_id"])
 
+    for table_name, column_name, referred_table, ondelete in PROJECT_OWNERSHIP_FOREIGN_KEYS:
+        _replace_foreign_key(table_name, column_name, referred_table, ondelete)
+
 
 def downgrade() -> None:
     bind = op.get_bind()
+    for table_name, column_name, referred_table, _ondelete in reversed(PROJECT_OWNERSHIP_FOREIGN_KEYS):
+        _replace_foreign_key(table_name, column_name, referred_table, None)
+
     with op.batch_alter_table("projects") as batch:
         batch.add_column(sa.Column("country", sa.String(80), nullable=True))
         batch.add_column(sa.Column("province", sa.String(120), nullable=True))

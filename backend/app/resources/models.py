@@ -16,10 +16,10 @@ class Resource(Base, TimestampMixin, ArchiveMixin):
     code: Mapped[str] = mapped_column(String(50), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(255), index=True)
     category: Mapped[str] = mapped_column(String(40), index=True)
-    unit_id: Mapped[UUID] = mapped_column(ForeignKey("units.id"))
+    unit_id: Mapped[UUID] = mapped_column(ForeignKey("units.id", ondelete="RESTRICT"))
     description: Mapped[str | None] = mapped_column(Text)
     classification_code: Mapped[str | None] = mapped_column(String(120))
-    prices: Mapped[list["ResourcePrice"]] = relationship(back_populates="resource")
+    prices: Mapped[list["ResourcePrice"]] = relationship(back_populates="resource", passive_deletes=True)
 
 
 class ResourcePrice(Base, TimestampMixin):
@@ -31,7 +31,7 @@ class ResourcePrice(Base, TimestampMixin):
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
-    resource_id: Mapped[UUID] = mapped_column(ForeignKey("resources.id"), index=True)
+    resource_id: Mapped[UUID] = mapped_column(ForeignKey("resources.id", ondelete="CASCADE"), index=True)
     amount_cents: Mapped[int] = mapped_column(BigInteger)
     source: Mapped[str] = mapped_column(String(255))
     supplier: Mapped[str | None] = mapped_column(String(255))

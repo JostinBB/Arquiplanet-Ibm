@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_session
@@ -41,6 +41,12 @@ def update_project(project_id: UUID, data: ProjectUpdate, request: Request, sess
 @project_router.post("/{project_id}/archive", response_model=ProjectRead)
 def archive_project(project_id: UUID, request: Request, session: SessionDependency):
     return service.archive_project(session, project_id, request.state.correlation_id)
+
+
+@project_router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_project(project_id: UUID, request: Request, session: SessionDependency) -> Response:
+    service.delete_project(session, project_id, request.state.correlation_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @unit_router.post("", response_model=UnitRead, status_code=status.HTTP_201_CREATED)

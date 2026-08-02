@@ -108,6 +108,23 @@ def archive_project(session: Session, project_id: UUID, correlation_id: UUID) ->
     return project
 
 
+def delete_project(session: Session, project_id: UUID, correlation_id: UUID) -> None:
+    project = require_project(session, project_id, include_archived=True)
+    before = _project_snapshot(project)
+    session.delete(project)
+    session.flush()
+    write_audit_event(
+        session,
+        entity_type="project",
+        entity_id=project_id,
+        action="delete",
+        before=before,
+        after=None,
+        correlation_id=correlation_id,
+    )
+    session.commit()
+
+
 def create_unit(session: Session, data: UnitCreate, correlation_id: UUID) -> Unit:
     if repository.get_unit_by_code(session, data.code):
         raise DomainError("UNIT_CODE_EXISTS", "Ya existe esa unidad.", status_code=409, field="code")

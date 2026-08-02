@@ -160,4 +160,21 @@ def test_head_is_normalized_revision_0005(tmp_path):
     project_columns = {column["name"] for column in inspector.get_columns("projects")}
     assert {"canton_id", "parish_id", "display_number"} <= project_columns
     assert not ({"country", "province", "canton", "parish"} & project_columns)
+
+    def ondelete(table: str, column: str) -> str | None:
+        foreign_key = next(
+            item for item in inspector.get_foreign_keys(table) if item["constrained_columns"] == [column]
+        )
+        return foreign_key.get("options", {}).get("ondelete")
+
+    assert ondelete("budgets", "project_id") == "CASCADE"
+    assert ondelete("apus", "project_id") == "CASCADE"
+    assert ondelete("apus", "source_apu_id") == "SET NULL"
+    assert ondelete("apu_versions", "apu_id") == "CASCADE"
+    assert ondelete("apu_components", "apu_version_id") == "CASCADE"
+    assert ondelete("budget_sections", "budget_id") == "CASCADE"
+    assert ondelete("budget_items", "section_id") == "CASCADE"
+    assert ondelete("budget_adjustments", "budget_id") == "CASCADE"
+    assert ondelete("resource_prices", "resource_id") == "CASCADE"
+    assert ondelete("quantity_measurements", "project_id") == "CASCADE"
     engine.dispose()
