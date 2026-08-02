@@ -2,7 +2,7 @@
 
 **Fecha:** 2026-08-02
 
-**Estado:** aprobado verbalmente; pendiente de revisión del documento
+**Estado:** aprobado por el usuario
 **Alcance:** Arquiplanet Costos (FastAPI, React, PostgreSQL)
 
 ## Objetivo
