@@ -1,0 +1,134 @@
+from datetime import date, datetime
+from decimal import Decimal
+from pathlib import Path
+from uuid import UUID
+
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import MetaData, create_engine, inspect, select
+from sqlalchemy.orm import Session
+
+from app.apus.models import Apu, ApuVersion
+from app.budgets.models import Budget, BudgetSection
+from app.resources.models import ResourcePrice
+
+
+def _alembic_config(database_path: Path) -> Config:
+    config = Config(str(Path(__file__).parents[1] / "alembic.ini"))
+    config.set_main_option("script_location", str(Path(__file__).parents[1] / "migrations"))
+    config.set_main_option("sqlalchemy.url", f"sqlite:///{database_path.as_posix()}")
+    return config
+
+
+def _insert_legacy_demo_graph(database_path: Path) -> dict[str, UUID]:
+    ids = {name: UUID(int=index) for index, name in enumerate(
+        ("unit", "project", "apu", "version", "budget", "section", "item", "resource", "price", "component"),
+        start=1,
+    )}
+    stored = {name: value.hex for name, value in ids.items()}
+    engine = create_engine(f"sqlite:///{database_path.as_posix()}")
+    metadata = MetaData()
+    metadata.reflect(bind=engine)
+    now = datetime(2026, 7, 31)
+    with engine.begin() as connection:
+        connection.execute(metadata.tables["units"].insert(), {
+            "id": stored["unit"], "code": "m3", "name": "Metro cubico", "symbol": "m3",
+            "dimension": "volume", "display_precision": 3, "created_at": now,
+            "updated_at": now, "archived_at": None,
+        })
+        connection.execute(metadata.tables["projects"].insert(), {
+            "id": stored["project"], "code": "PRJ-001", "name": "Demo legacy",
+            "description": None, "country": "Ecuador", "province": "Azuay", "canton": "Cuenca",
+            "parish": None, "address": None, "currency": "USD", "base_date": date(2026, 7, 31),
+            "default_indirect_rate": Decimal("0.120000"), "default_tax_rate": Decimal("0.130000"),
+            "status": "draft", "created_at": now, "updated_at": now, "archived_at": None,
+        })
+        connection.execute(metadata.tables["apus"].insert(), {
+            "id": stored["apu"], "code": "APU-001", "name": "Hormigon simple",
+            "description": "Demo", "output_unit_id": stored["unit"], "status": "published",
+            "created_at": now, "updated_at": now, "archived_at": None,
+        })
+        connection.execute(metadata.tables["apu_versions"].insert(), {
+            "id": stored["version"], "apu_id": stored["apu"], "version_number": 1,
+            "status": "published", "base_date": date(2026, 7, 31), "direct_cost_cents": 1000,
+            "notes": None, "change_reason": "Demo", "published_at": now, "created_at": now,
+            "updated_at": now, "row_version": 2,
+        })
+        connection.execute(metadata.tables["resources"].insert(), {
+            "id": stored["resource"], "code": "MAT-001", "name": "Material demo",
+            "category": "material", "unit_id": stored["unit"], "description": None,
+            "classification_code": None, "created_at": now, "updated_at": now, "archived_at": None,
+        })
+        connection.execute(metadata.tables["resource_prices"].insert(), {
+            "id": stored["price"], "resource_id": stored["resource"], "amount_cents": 1000,
+            "source": "Demo", "supplier": None, "country": "Ecuador", "province": "Azuay",
+            "canton": "Cuenca", "parish": None, "captured_at": date(2026, 7, 31),
+            "valid_from": date(2026, 7, 31), "valid_to": None, "tax_included": False,
+            "tax_rate": None, "notes": None, "created_at": now, "updated_at": now,
+        })
+        connection.execute(metadata.tables["apu_components"].insert(), {
+            "id": stored["component"], "apu_version_id": stored["version"],
+            "resource_id": stored["resource"], "resource_price_id": stored["price"],
+            "consumption_coefficient": Decimal("1.000000"), "waste_rate": Decimal("0.000000"),
+            "performance": None, "sort_order": 1, "unit_price_cents": 1000,
+            "subtotal_cents": 1000, "created_at": now, "updated_at": now,
+        })
+        connection.execute(metadata.tables["budgets"].insert(), {
+            "id": stored["budget"], "project_id": stored["project"], "code": "PRES-001",
+            "name": "Presupuesto demo", "revision_number": 1, "previous_budget_id": None,
+            "base_date": date(2026, 7, 31), "status": "published", "direct_total_cents": 2500,
+            "adjustment_total_cents": 300, "total_cents": 2800, "published_at": now,
+            "created_at": now, "updated_at": now, "archived_at": None, "row_version": 2,
+        })
+        connection.execute(metadata.tables["budget_sections"].insert(), {
+            "id": stored["section"], "budget_id": stored["budget"], "parent_id": None, "code": "01",
+            "name": "CIMENTACION", "sort_order": 1, "created_at": now, "updated_at": now,
+        })
+        connection.execute(metadata.tables["budget_items"].insert(), {
+            "id": stored["item"], "section_id": stored["section"], "code": "01.001",
+            "description": "Hormigon simple", "quantity": Decimal("2.500000"),
+            "unit_id": stored["unit"], "apu_version_id": stored["version"], "unit_price_cents": 1000,
+            "subtotal_cents": 2500, "sort_order": 1, "created_at": now, "updated_at": now,
+        })
+    engine.dispose()
+    return ids
+
+
+def test_upgrade_repairs_only_known_demo_graph_and_adds_apu_scope_indexes(tmp_path):
+    database_path = tmp_path / "legacy.db"
+    config = _alembic_config(database_path)
+    command.upgrade(config, "0001")
+    ids = _insert_legacy_demo_graph(database_path)
+
+    command.upgrade(config, "head")
+
+    engine = create_engine(f"sqlite:///{database_path.as_posix()}")
+    with Session(engine) as session:
+        apu = session.get(Apu, ids["apu"])
+        section = session.get(BudgetSection, ids["section"])
+        version = session.get(ApuVersion, ids["version"])
+        budget = session.get(Budget, ids["budget"])
+        price = session.get(ResourcePrice, ids["price"])
+        assert apu.code == "APU-001"
+        assert apu.classification == "cimentacion"
+        assert section.code == "01"
+        assert section.classification == "cimentacion"
+        assert version.direct_cost_cents == 1000
+        assert version.unit_price_cents == 1000
+        assert price.amount_cents == 1000
+        assert budget.direct_total_cents == 2500
+        assert budget.total_cents == 2800
+    assert {index["name"] for index in inspect(engine).get_indexes("apus")} >= {
+        "ix_apus_project_id", "ix_apus_source_apu_id",
+    }
+    engine.dispose()
+
+    command.downgrade(config, "0003")
+    engine = create_engine(f"sqlite:///{database_path.as_posix()}")
+    assert {index["name"] for index in inspect(engine).get_indexes("apus")} & {
+        "ix_apus_project_id", "ix_apus_source_apu_id",
+    } == set()
+    with Session(engine) as session:
+        assert session.get(Apu, ids["apu"]).classification == "cimentacion"
+        assert session.get(BudgetSection, ids["section"]).classification == "cimentacion"
+    engine.dispose()

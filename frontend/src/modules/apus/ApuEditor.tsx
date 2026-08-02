@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { api } from "../../shared/api";
@@ -11,32 +11,38 @@ import type {
   Unit,
 } from "../../shared/types";
 import { Feedback } from "../../shared/components/Feedback";
+import { Formula } from "../../shared/components/Formula";
 import { StatusBadge } from "../../shared/components/StatusBadge";
+import { ApuCostBreakdown } from "./ApuCostBreakdown";
 import { ApuComponentsTable } from "./ApuComponentsTable";
 
 export function ApuEditor({
   initialApu,
+  initialVersionId,
   resources,
   units,
   onChanged,
 }: {
   initialApu: Apu;
+  initialVersionId?: string;
   resources: Resource[];
   units: Unit[];
   onChanged: () => void;
 }) {
   const [apu, setApu] = useState(initialApu);
+  const [preferredVersionId, setPreferredVersionId] = useState(initialVersionId);
   const [resourceId, setResourceId] = useState("");
   const [showComponent, setShowComponent] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>();
-  useEffect(() => setApu(initialApu), [initialApu]);
   const version = useMemo(
     () =>
       [...(apu.versions ?? [])].sort(
         (a, b) => b.version_number - a.version_number,
+      ).find((candidate) => candidate.id === preferredVersionId) ?? [...(apu.versions ?? [])].sort(
+        (a, b) => b.version_number - a.version_number,
       )[0],
-    [apu],
+    [apu, preferredVersionId],
   );
   const prices = useQuery({
     queryKey: ["resource-prices", resourceId],
@@ -44,6 +50,7 @@ export function ApuEditor({
     enabled: Boolean(resourceId),
   });
   const locked = version.status === "published";
+  const selectedResource = resources.find((resource) => resource.id === resourceId);
   const validPrices = (prices.data ?? []).filter(
     (price) =>
       price.valid_from <= version.base_date &&
@@ -88,6 +95,7 @@ export function ApuEditor({
         status: "draft",
         versions: [...(current.versions ?? []), draft],
       }));
+      setPreferredVersionId(draft.id);
       onChanged();
     } catch (caught) {
       setError(caught);
@@ -106,9 +114,7 @@ export function ApuEditor({
         {
           resource_id: data.get("resource_id"),
           resource_price_id: data.get("resource_price_id"),
-          consumption_coefficient: normalizeDecimal(
-            String(data.get("coefficient")),
-          ),
+          input_quantity: normalizeDecimal(String(data.get("quantity"))),
           waste_rate: normalizeDecimal(
             String(data.get("waste_rate") || "0.000000"),
           ),
@@ -202,13 +208,17 @@ export function ApuEditor({
             </select>
           </label>
           <label>
-            Coeficiente
+            Cantidad
             <input
-              name="coefficient"
+              name="quantity"
               inputMode="decimal"
               defaultValue="1.000000"
               required
             />
+            {selectedResource ? <Formula
+              expression={selectedResource.category === "equipment" || selectedResource.category === "labor" ? "C=q\\times t\\times r\\times(1+d)" : "C=q\\times p\\times(1+d)"}
+              label={selectedResource.category === "equipment" || selectedResource.category === "labor" ? "Fórmula de equipo o mano de obra" : "Fórmula de material o transporte"}
+            /> : null}
           </label>
           <label>
             Desperdicio
@@ -231,15 +241,17 @@ export function ApuEditor({
           </button>
         </form>
       ) : null}
-      <div className="apu-total">
-        <span>Costo directo unitario</span>
-        <strong>{formatUsd(version.direct_cost_cents)}</strong>
-        <small>resultado oficial en centavos</small>
-      </div>
       <ApuComponentsTable
         components={version.components}
         resources={resources}
         units={units}
+      />
+      <ApuCostBreakdown
+        key={`${version.id}-${version.row_version}`}
+        apuId={apu.id}
+        version={version}
+        locked={locked}
+        onUpdated={(updated) => { replaceVersion(updated); onChanged(); }}
       />
     </div>
   );

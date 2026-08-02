@@ -1,12 +1,70 @@
-import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PriceForm } from "../src/modules/resources/PricesPanel";
+import { ResourcesPage } from "../src/modules/resources/ResourcesPage";
 import { api } from "../src/shared/api";
 import { normalizeDecimal, parseUsdCents, todayIso } from "../src/shared/format";
+import type { Resource, Unit } from "../src/shared/types";
+
+const kilogram: Unit = { id: "unit-kg", code: "kg", name: "Kilogramo", symbol: "kg", dimension: "mass", display_precision: 3, archived_at: null };
+const units: Unit[] = [kilogram];
+const resources: Resource[] = [
+  { id: "resource-cement", code: "MAT-0001", name: "Cemento", category: "material", unit_id: kilogram.id, description: null, classification_code: null, archived_at: null },
+  { id: "resource-mason", code: "LAB-0001", name: "Albañil", category: "labor", unit_id: kilogram.id, description: null, classification_code: null, archived_at: null },
+];
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+function renderResourcesPage() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  vi.spyOn(api, "get").mockImplementation((path) => {
+    if (path === "/resources") return Promise.resolve(resources);
+    if (path === "/units") return Promise.resolve(units);
+    return Promise.resolve([]);
+  });
+  return render(<QueryClientProvider client={queryClient}><ResourcesPage /></QueryClientProvider>);
+}
 
 describe("precios exactos", () => {
+  it("crea un recurso por kilogramo sin solicitar un código", async () => {
+    const user = userEvent.setup();
+    renderResourcesPage();
+
+    await user.click(screen.getByRole("button", { name: /nuevo recurso/i }));
+
+    expect(screen.queryByLabelText(/^código$/i)).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText(/unidad/i), kilogram.id);
+    expect(screen.getByText("El precio corresponde a 1 kg.")).toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+
+  it("filtra los recursos por categoría de precio", async () => {
+    const user = userEvent.setup();
+    renderResourcesPage();
+
+    await user.click(screen.getByRole("button", { name: /materiales/i }));
+
+    expect(await screen.findByText("Cemento")).toBeInTheDocument();
+    expect(screen.queryByText("Albañil")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /materiales 1/i })).toHaveAttribute("aria-pressed", "true");
+    vi.restoreAllMocks();
+  });
+
+  it("muestra la vista previa de centavos exactos sin usar float", async () => {
+    const user = userEvent.setup();
+    render(<PriceForm resourceId="resource-1" unitSymbol="kg" onSaved={() => undefined} />);
+
+    await user.type(screen.getByLabelText("Precio USD"), "1.250,07");
+
+    expect(screen.getByText("Se guardará como 125007 centavos.")).toBeInTheDocument();
+  });
+
   it("convierte moneda ecuatoriana a centavos sin float", () => {
     expect(parseUsdCents("10,25")).toBe(1025);
     expect(parseUsdCents("1.250,07")).toBe(125007);

@@ -38,13 +38,24 @@ class Budget(Base, TimestampMixin, ArchiveMixin, VersionMixin):
 
 class BudgetSection(Base, TimestampMixin):
     __tablename__ = "budget_sections"
-    __table_args__ = (UniqueConstraint("budget_id", "code", name="uq_budget_section_code"),)
+    __table_args__ = (
+        UniqueConstraint("budget_id", "code", name="uq_budget_section_code"),
+        CheckConstraint(
+            "classification IS NULL OR classification IN "
+            "('preliminares', 'drenes_subdrenes', 'hidrosanitarias', 'cimentacion', "
+            "'estructura_metalica', 'mamposteria', 'acabados', 'electrico', 'exteriores')",
+            name="ck_budget_sections_classification",
+        ),
+    )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
     budget_id: Mapped[UUID] = mapped_column(ForeignKey("budgets.id"), index=True)
     parent_id: Mapped[UUID | None] = mapped_column(ForeignKey("budget_sections.id"))
     code: Mapped[str] = mapped_column(String(50))
     name: Mapped[str] = mapped_column(String(255))
+    # Nullable only for sections imported before the official catalog existed.
+    # New API-created sections always set an official key in the service layer.
+    classification: Mapped[str | None] = mapped_column(String(50), nullable=True)
     sort_order: Mapped[int] = mapped_column(default=0)
     budget: Mapped[Budget] = relationship(back_populates="sections")
     items: Mapped[list["BudgetItem"]] = relationship(

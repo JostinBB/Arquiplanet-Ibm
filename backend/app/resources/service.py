@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.apus.models import ApuComponent, ApuVersion
 from app.core.audit import write_audit_event
+from app.core.codes import next_code, reconcile_code
 from app.core.errors import DomainError
 from app.projects import repository as project_repository
 from app.resources import repository
@@ -17,6 +18,15 @@ from app.resources.schemas import (
     ResourceRead,
     ResourceUpdate,
 )
+
+
+RESOURCE_CODE_PREFIXES = {
+    "material": "MAT",
+    "labor": "MO",
+    "equipment": "EQ",
+    "transport": "TR",
+    "auxiliary": "AUX",
+}
 
 
 def _resource_snapshot(resource: Resource) -> dict:
@@ -31,7 +41,9 @@ def require_resource(session: Session, resource_id: UUID, *, include_archived: b
 
 
 def create_resource(session: Session, data: ResourceCreate, correlation_id: UUID) -> Resource:
-    if repository.get_resource_by_code(session, data.code):
+    prefix = RESOURCE_CODE_PREFIXES[data.category]
+    namespace = f"resource:{data.category}"
+    if data.code and repository.get_resource_by_code(session, data.code):
         raise DomainError(
             "RESOURCE_CODE_EXISTS",
             "Ya existe un recurso con ese código.",
@@ -40,7 +52,16 @@ def create_resource(session: Session, data: ResourceCreate, correlation_id: UUID
         )
     if not project_repository.get_unit(session, data.unit_id):
         raise DomainError("UNIT_NOT_FOUND", "Unidad no encontrada.", status_code=404, field="unit_id")
-    resource = Resource(**data.model_dump())
+    if data.code:
+        code = data.code
+        reconcile_code(session, namespace, prefix, code)
+    else:
+        code = next_code(session, namespace, prefix)
+        while repository.get_resource_by_code(session, code):
+            code = next_code(session, namespace, prefix)
+    resource_payload = data.model_dump()
+    resource_payload["code"] = code
+    resource = Resource(**resource_payload)
     session.add(resource)
     session.flush()
     write_audit_event(

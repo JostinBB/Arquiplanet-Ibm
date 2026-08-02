@@ -106,7 +106,7 @@ def next_code(session: Session, namespace: str, prefix: str) -> str:
 
 - [ ] **Step 4: Add migration columns and constraints**
 
-The migration creates `code_counters`; adds `scope`, `project_id`, `source_apu_id`, and `classification` to `apus`; adds `indirect_rate`, `other_indirect_cents`, and `unit_price_cents` to `apu_versions`; adds `input_quantity` to `apu_components`; and adds `classification` to `budget_sections`. It backfills existing APUs as `general`, existing versions with `indirect_rate=0`, `other_indirect_cents=0`, and `unit_price_cents=direct_cost_cents`, and existing component `input_quantity=consumption_coefficient` without changing published totals.
+The migration creates `code_counters`; adds `scope`, `project_id`, `source_apu_id`, and `classification` to `apus`; adds `indirect_rate`, `other_indirect_cents`, and `unit_price_cents` to `apu_versions`; adds `input_quantity` to `apu_components`; and adds `classification` to `budget_sections`. It backfills existing APUs as `general`, existing versions with `indirect_rate=0`, `other_indirect_cents=0`, and `unit_price_cents=direct_cost_cents`. Existing equipment/labor components with positive performance use `input_quantity=consumption_coefficient/performance`; material, transport, auxiliary, or missing-performance components use `input_quantity=consumption_coefficient`. The persisted coefficient and every published subtotal remain unchanged.
 
 - [ ] **Step 5: Run schema and resource tests and verify GREEN**
 

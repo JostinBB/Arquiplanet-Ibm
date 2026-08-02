@@ -1,9 +1,9 @@
 import os
 from datetime import date
 from decimal import Decimal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.apus import service as apu_service
@@ -111,6 +111,7 @@ def seed_demo(session: Session) -> dict[str, str]:
                 description="Hormigón preparado en obra",
                 output_unit_id=cubic_meter.id,
                 base_date=date(2026, 7, 31),
+                classification="cimentacion",
             ),
             correlation_id,
         )
@@ -162,13 +163,42 @@ def seed_demo(session: Session) -> dict[str, str]:
         )
 
     section = session.scalar(
-        select(BudgetSection).where(BudgetSection.budget_id == budget.id, BudgetSection.code == "01")
+        select(BudgetSection).where(
+            BudgetSection.budget_id == budget.id,
+            or_(
+                BudgetSection.classification == "cimentacion",
+                BudgetSection.code == "01",
+            ),
+        )
     )
+    known_demo_graph = (
+        project.code == DEMO_PROJECT_CODE
+        and budget.code == "PRES-001"
+        and budget.revision_number == 1
+        and apu.code == "APU-001"
+    )
+    repaired_legacy_classification = False
+    if known_demo_graph and apu.classification is None:
+        apu.classification = "cimentacion"
+        repaired_legacy_classification = True
+    if (
+        known_demo_graph
+        and section is not None
+        and section.code == "01"
+        and section.classification is None
+    ):
+        section.classification = "cimentacion"
+        repaired_legacy_classification = True
+    if repaired_legacy_classification:
+        session.commit()
     if budget.status == "draft" and section is None:
         budget = budget_service.add_section(
             session,
             budget.id,
-            SectionCreate(code="01", name="Obra gris", sort_order=1, row_version=budget.row_version),
+            SectionCreate(
+                classification="cimentacion",
+                row_version=budget.row_version,
+            ),
             correlation_id,
         )
         section = budget.sections[0]
@@ -226,7 +256,16 @@ def main() -> None:
     if os.getenv("SEED_DEMO", "false").lower() not in {"1", "true", "yes"}:
         return
     with SessionLocal() as session:
-        seed_demo(session)
+        seeded = seed_demo(session)
+        if workbook_path := os.getenv("REFERENCE_BUDGET_XLSX"):
+            from app.imports.reference_budget import import_reference_budget
+
+            import_reference_budget(
+                session,
+                workbook_path,
+                UUID(seeded["project_id"]),
+                uuid4(),
+            )
 
 
 if __name__ == "__main__":

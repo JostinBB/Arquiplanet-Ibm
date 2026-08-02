@@ -16,6 +16,7 @@ def create_apu_with_component(client) -> tuple[dict, dict, dict]:
             "description": "Hormigón preparado en obra",
             "output_unit_id": output_unit["id"],
             "base_date": "2026-07-31",
+            "classification": "cimentacion",
         },
     )
     assert response.status_code == 201, response.text
@@ -36,6 +37,71 @@ def create_apu_with_component(client) -> tuple[dict, dict, dict]:
     )
     assert component_response.status_code == 201, component_response.text
     return component_response.json(), resource, price
+
+
+def create_draft_with_component(client, *, amount_cents: int, quantity: str) -> dict:
+    resource_unit = create_unit(client, code="apu-price-resource")
+    output_unit = create_unit(client, code="apu-price-output")
+    resource = create_resource(client, resource_unit["id"])
+    price = add_price(client, resource["id"], amount_cents=amount_cents)
+    apu = client.post(
+        "/api/v1/apus",
+        json={
+            "code": "APU-PRICE",
+            "name": "APU con precio completo",
+            "output_unit_id": output_unit["id"],
+            "base_date": "2026-07-31",
+            "classification": "cimentacion",
+        },
+    ).json()
+    version = apu["versions"][0]
+    component = client.post(
+        f"/api/v1/apus/{apu['id']}/versions/{version['id']}/components",
+        json={
+            "resource_id": resource["id"],
+            "resource_price_id": price["id"],
+            "input_quantity": quantity,
+            "waste_rate": "0.000000",
+            "row_version": version["row_version"],
+        },
+    )
+    assert component.status_code == 201, component.text
+    return component.json()["versions"][0]
+
+
+def test_apu_price_adds_indirects_and_other_indirects(client):
+    version = create_draft_with_component(client, amount_cents=1000, quantity="2.000000")
+    updated = client.patch(
+        f"/api/v1/apus/{version['apu_id']}/versions/{version['id']}",
+        json={
+            "indirect_rate": "0.150000",
+            "other_indirect_cents": 25,
+            "row_version": version["row_version"],
+        },
+    )
+
+    assert updated.status_code == 200, updated.text
+    payload = updated.json()
+    assert payload["direct_cost_cents"] == 2000
+    assert payload["indirect_cost_cents"] == 300
+    assert payload["unit_price_cents"] == 2325
+
+
+def test_apu_indirect_update_preserves_existing_notes(client):
+    version = create_draft_with_component(client, amount_cents=1000, quantity="2.000000")
+    noted = client.patch(
+        f"/api/v1/apus/{version['apu_id']}/versions/{version['id']}",
+        json={"notes": "Mantener esta nota", "row_version": version["row_version"]},
+    )
+    assert noted.status_code == 200, noted.text
+
+    updated = client.patch(
+        f"/api/v1/apus/{version['apu_id']}/versions/{version['id']}",
+        json={"indirect_rate": "0.150000", "row_version": noted.json()["row_version"]},
+    )
+
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["notes"] == "Mantener esta nota"
 
 
 def test_apu_recalculates_from_exact_component_values(client):
@@ -107,6 +173,7 @@ def test_publish_requires_components(client):
             "name": "APU sin componentes",
             "output_unit_id": unit["id"],
             "base_date": "2026-07-31",
+            "classification": "cimentacion",
         },
     ).json()
     version = apu["versions"][0]
@@ -142,7 +209,7 @@ def test_component_rejects_more_than_six_decimal_places(client):
     price = add_price(client, resource["id"])
     apu = client.post(
         "/api/v1/apus",
-        json={"code": "APU-DEC", "name": "Decimal", "output_unit_id": output_unit["id"], "base_date": "2026-07-31"},
+        json={"code": "APU-DEC", "name": "Decimal", "output_unit_id": output_unit["id"], "base_date": "2026-07-31", "classification": "cimentacion"},
     ).json()
     version = apu["versions"][0]
 
@@ -159,6 +226,39 @@ def test_component_rejects_more_than_six_decimal_places(client):
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
+def test_component_rejects_ambiguous_quantity_and_coefficient(client):
+    resource_unit = create_unit(client, code="ambiguous-unit")
+    output_unit = create_unit(client, code="ambiguous-output")
+    resource = create_resource(client, resource_unit["id"])
+    price = add_price(client, resource["id"])
+    apu = client.post(
+        "/api/v1/apus",
+        json={
+            "code": "APU-AMBIGUOUS",
+            "name": "Ambiguo",
+            "output_unit_id": output_unit["id"],
+            "base_date": "2026-07-31",
+            "classification": "cimentacion",
+        },
+    ).json()
+    version = apu["versions"][0]
+
+    response = client.post(
+        f"/api/v1/apus/{apu['id']}/versions/{version['id']}/components",
+        json={
+            "resource_id": resource["id"],
+            "resource_price_id": price["id"],
+            "input_quantity": "1.000000",
+            "consumption_coefficient": "1.000000",
+            "waste_rate": "0.000000",
+            "row_version": version["row_version"],
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
 def test_component_price_must_be_valid_on_apu_base_date(client):
     resource_unit = create_unit(client, code="valid-unit")
     output_unit = create_unit(client, code="valid-output")
@@ -166,7 +266,7 @@ def test_component_price_must_be_valid_on_apu_base_date(client):
     price = add_price(client, resource["id"], valid_to="2026-07-30")
     apu = client.post(
         "/api/v1/apus",
-        json={"code": "APU-VALID", "name": "Vigencia", "output_unit_id": output_unit["id"], "base_date": "2026-07-31"},
+        json={"code": "APU-VALID", "name": "Vigencia", "output_unit_id": output_unit["id"], "base_date": "2026-07-31", "classification": "cimentacion"},
     ).json()
     version = apu["versions"][0]
 

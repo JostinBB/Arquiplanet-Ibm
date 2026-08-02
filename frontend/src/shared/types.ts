@@ -1,3 +1,22 @@
+export type WorkClassification =
+  | "preliminares"
+  | "drenes_subdrenes"
+  | "hidrosanitarias"
+  | "cimentacion"
+  | "estructura_metalica"
+  | "mamposteria"
+  | "acabados"
+  | "electrico"
+  | "exteriores";
+
+export type ApuScope = "general" | "project";
+export type ResourceCategory =
+  | "material"
+  | "labor"
+  | "equipment"
+  | "transport"
+  | "auxiliary";
+
 export interface Project {
   id: string; code: string; name: string; description: string | null; country: string;
   province: string; canton: string; parish: string | null; address: string | null;
@@ -11,7 +30,7 @@ export interface Unit {
 }
 
 export interface Resource {
-  id: string; code: string; name: string; category: string; unit_id: string;
+  id: string; code: string; name: string; category: ResourceCategory; unit_id: string;
   description: string | null; classification_code: string | null; archived_at: string | null;
 }
 
@@ -23,20 +42,43 @@ export interface ResourcePrice {
 }
 
 export interface ApuComponent {
-  id: string; resource_id: string; resource_price_id: string; consumption_coefficient: string;
+  id: string; resource_id: string; resource_price_id: string; input_quantity: string; consumption_coefficient: string;
   waste_rate: string; performance: string | null; sort_order: number; unit_price_cents: number;
   subtotal_cents: number;
 }
 
 export interface ApuVersion {
   id: string; apu_id: string; version_number: number; status: string; base_date: string;
-  direct_cost_cents: number; notes: string | null; change_reason: string | null;
+  direct_cost_cents: number; category_subtotals_cents: Partial<Record<ResourceCategory, number>>;
+  indirect_rate: string; indirect_cost_cents: number; other_indirect_cents: number; unit_price_cents: number;
+  notes: string | null; change_reason: string | null;
   published_at: string | null; row_version: number; components: ApuComponent[];
 }
 
 export interface Apu {
   id: string; code: string; name: string; description: string | null; output_unit_id: string;
-  status: string; archived_at: string | null; versions?: ApuVersion[];
+  scope: ApuScope; project_id: string | null; source_apu_id: string | null;
+  classification: WorkClassification | null; status: string; archived_at: string | null; versions?: ApuVersion[];
+}
+
+export type ApuDetail = Apu & { versions: ApuVersion[] };
+
+export interface ApuCopyRequest {
+  source_apu_ids: string[];
+  target_project_id: string;
+}
+
+export interface ApuExportRequest {
+  apu_ids: string[];
+}
+
+export interface ApuListQuery {
+  include_archived?: boolean;
+  scope?: ApuScope;
+  project_id?: string;
+  classification?: WorkClassification;
+  status?: string;
+  q?: string;
 }
 
 export interface BudgetItem {
@@ -46,7 +88,7 @@ export interface BudgetItem {
 
 export interface BudgetSection {
   id: string; budget_id: string; parent_id: string | null; code: string; name: string;
-  sort_order: number; items: BudgetItem[];
+  classification: WorkClassification | null; sort_order: number; items: BudgetItem[];
 }
 
 export interface BudgetAdjustment {

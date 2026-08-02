@@ -164,6 +164,7 @@ export function BudgetsPage() {
         <section className="table-panel budget-detail">
           {selectedBudget ? (
             <BudgetEditor
+              key={`${selectedBudget.id}:${selectedBudget.status}:${selectedBudget.row_version}`}
               initialBudget={selectedBudget}
               apus={apuDetails.data ?? []}
               units={units.data ?? []}

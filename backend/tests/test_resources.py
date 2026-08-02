@@ -1,3 +1,6 @@
+from uuid import UUID
+
+from app.resources.models import Resource
 from tests.test_projects import create_project
 
 
@@ -29,6 +32,64 @@ def create_resource(client, unit_id: str) -> dict:
     )
     assert response.status_code == 201, response.text
     return response.json()
+
+
+def test_resource_code_is_generated_when_omitted(client):
+    unit = create_unit(client)
+    first = client.post(
+        "/api/v1/resources",
+        json={"name": "Arena", "category": "material", "unit_id": unit["id"]},
+    )
+    second = client.post(
+        "/api/v1/resources",
+        json={"name": "Grava", "category": "material", "unit_id": unit["id"]},
+    )
+
+    assert first.status_code == second.status_code == 201
+    assert first.json()["code"] == "MAT-0001"
+    assert second.json()["code"] == "MAT-0002"
+
+
+def test_explicit_matching_code_advances_automatic_resource_codes(client):
+    unit = create_unit(client)
+    imported = client.post(
+        "/api/v1/resources",
+        json={
+            "code": "MAT-0001",
+            "name": "Material importado",
+            "category": "material",
+            "unit_id": unit["id"],
+        },
+    )
+    generated = client.post(
+        "/api/v1/resources",
+        json={"name": "Arena", "category": "material", "unit_id": unit["id"]},
+    )
+
+    assert imported.status_code == 201
+    assert generated.status_code == 201
+    assert generated.json()["code"] == "MAT-0002"
+
+
+def test_generated_code_skips_legacy_explicit_code_without_a_counter(client, session):
+    unit = create_unit(client)
+    session.add(
+        Resource(
+            code="MAT-0001",
+            name="Material legado",
+            category="material",
+            unit_id=UUID(unit["id"]),
+        )
+    )
+    session.commit()
+
+    generated = client.post(
+        "/api/v1/resources",
+        json={"name": "Arena", "category": "material", "unit_id": unit["id"]},
+    )
+
+    assert generated.status_code == 201
+    assert generated.json()["code"] == "MAT-0002"
 
 
 def add_price(client, resource_id: str, **overrides) -> dict:

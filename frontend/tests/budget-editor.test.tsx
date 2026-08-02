@@ -1,12 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BudgetEditor } from "../src/modules/budgets/BudgetEditor";
 import { CostSummary } from "../src/modules/budgets/CostSummary";
 import { api } from "../src/shared/api";
-import type { Budget } from "../src/shared/types";
+import type { Apu, Budget, Unit } from "../src/shared/types";
 
 const budget: Budget = {
   id: "budget-1", project_id: "project-1", code: "PRES-001", name: "Casa Bellavista",
@@ -19,6 +19,46 @@ const budget: Budget = {
   ],
 };
 
+const cubicMeter: Unit = {
+  id: "unit-m3", code: "m3", name: "Metro cúbico", symbol: "m3",
+  dimension: "volume", display_precision: 3, archived_at: null,
+};
+
+const publishedApu: Apu = {
+  id: "apu-foundation", code: "APU-0401", name: "Hormigón de cimentación",
+  description: "Hormigón simple para zapatas", output_unit_id: cubicMeter.id,
+  scope: "general", project_id: null, source_apu_id: null,
+  classification: "cimentacion", status: "published", archived_at: null,
+  versions: [{
+    id: "apu-version-published", apu_id: "apu-foundation", version_number: 2,
+    status: "published", base_date: "2026-07-31", direct_cost_cents: 1000,
+    category_subtotals_cents: {}, indirect_rate: "0.150000", indirect_cost_cents: 150,
+    other_indirect_cents: 0, unit_price_cents: 1150, notes: null, change_reason: null,
+    published_at: "2026-07-31T10:00:00Z", row_version: 2, components: [],
+  }],
+};
+
+const otherProjectApu: Apu = {
+  ...publishedApu,
+  id: "apu-other-project",
+  code: "APU-9999",
+  scope: "project",
+  project_id: "project-2",
+  versions: [{ ...publishedApu.versions![0], id: "other-project-version", apu_id: "apu-other-project" }],
+};
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+function renderEditor(editorBudget: Budget, apus: Apu[], units: Unit[]) {
+  vi.spyOn(api, "get").mockResolvedValue([]);
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <BudgetEditor initialBudget={editorBudget} apus={apus} units={units} onChanged={() => undefined} />
+    </QueryClientProvider>,
+  );
+}
+
 describe("resumen del presupuesto", () => {
   it("muestra directos, indirectos, impuestos y total de forma independiente", () => {
     render(<CostSummary budget={budget} />);
@@ -26,6 +66,69 @@ describe("resumen del presupuesto", () => {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
     expect(screen.getByText("$1.250,00")).toBeInTheDocument();
+  });
+
+  it("crea un capítulo oficial y autocompleta una partida desde un APU publicado", async () => {
+    const user = userEvent.setup();
+    const section = {
+      id: "section-1", budget_id: budget.id, parent_id: null, code: "04",
+      name: "Cimentación", classification: "cimentacion" as const, sort_order: 1, items: [],
+    };
+    const withSection = { ...budget, sections: [section], row_version: 4 };
+    const post = vi.spyOn(api, "post").mockResolvedValueOnce(withSection).mockResolvedValueOnce(withSection);
+
+    renderEditor(budget, [publishedApu, otherProjectApu], [cubicMeter]);
+
+    await user.click(screen.getByRole("button", { name: /rubro/i }));
+    expect(screen.queryByLabelText(/^código$/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^nombre$/i)).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText(/clasificación/i), "cimentacion");
+    await user.click(screen.getByRole("button", { name: /guardar capítulo/i }));
+
+    expect(post).toHaveBeenNthCalledWith(1, "/budgets/budget-1/sections", {
+      classification: "cimentacion",
+      parent_id: null,
+      row_version: 3,
+    });
+
+    await user.click(screen.getByRole("button", { name: /partida/i }));
+    expect(screen.queryByRole("option", { name: /APU-9999/i })).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText(/apu publicado/i), "apu-version-published");
+
+    expect(screen.getByLabelText(/unidad/i)).toHaveValue("m3");
+    expect(screen.getByLabelText(/descripción/i)).toHaveValue("Hormigón de cimentación");
+    expect(screen.getByText(/precio unitario.*\$11,50/i)).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText(/cantidad/i));
+    await user.type(screen.getByLabelText(/cantidad/i), "2,5");
+    await user.click(screen.getByRole("button", { name: /guardar partida/i }));
+
+    expect(post).toHaveBeenNthCalledWith(2, "/budgets/budget-1/sections/section-1/items", expect.objectContaining({
+      quantity: "2.500000", apu_version_id: "apu-version-published",
+      description: "Hormigón de cimentación",
+    }));
+  });
+
+  it("resume costos por clasificación y enlaza cada partida con su APU fuente", () => {
+    const classifiedBudget: Budget = {
+      ...budget,
+      sections: [{
+        id: "section-1", budget_id: budget.id, parent_id: null, code: "CIM", name: "CIMENTACIÓN",
+        classification: "cimentacion", sort_order: 1,
+        items: [{
+          id: "item-1", section_id: "section-1", code: "APU-0401", description: publishedApu.name,
+          quantity: "1.000000", unit_id: cubicMeter.id, apu_version_id: "apu-version-published",
+          unit_price_cents: 1150, subtotal_cents: 1150, sort_order: 1,
+        }],
+      }],
+    };
+
+    renderEditor(classifiedBudget, [publishedApu], [cubicMeter]);
+
+    const summary = screen.getByRole("heading", { name: /resumen por clasificación/i }).closest("section")!;
+    expect(within(summary).getByText("CIMENTACIÓN")).toBeInTheDocument();
+    expect(within(summary).getByText("$11,50")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /APU-0401 V2/i })).toHaveAttribute("href", "/apus?apu=apu-foundation&version=apu-version-published");
   });
 
   it("entrega al contenedor el id de una nueva revision", async () => {
