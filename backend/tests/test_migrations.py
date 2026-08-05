@@ -179,7 +179,7 @@ def test_upgrade_repairs_only_known_demo_graph_and_adds_apu_scope_indexes(tmp_pa
     engine.dispose()
 
 
-def test_head_is_normalized_revision_0005(tmp_path):
+def test_head_is_inventory_revision_0006(tmp_path):
     database_path = tmp_path / "normalized-head.db"
     config = _alembic_config(database_path)
 
@@ -190,8 +190,14 @@ def test_head_is_normalized_revision_0005(tmp_path):
     assert {"countries", "provinces", "cantons", "parishes", "work_classifications"} <= set(
         inspector.get_table_names()
     )
+    assert {"warehouses", "warehouse_projects", "inventory_documents", "inventory_movements"} <= set(
+        inspector.get_table_names()
+    )
+    assert "uq_warehouses_canton_name_without_parish" in {
+        index["name"] for index in inspector.get_indexes("warehouses")
+    }
     with engine.connect() as connection:
-        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0005"
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0006"
     project_columns = {column["name"] for column in inspector.get_columns("projects")}
     assert {"canton_id", "parish_id", "display_number"} <= project_columns
     assert not ({"country", "province", "canton", "parish"} & project_columns)
@@ -212,4 +218,80 @@ def test_head_is_normalized_revision_0005(tmp_path):
     assert ondelete("budget_adjustments", "budget_id") == "CASCADE"
     assert ondelete("resource_prices", "resource_id") == "CASCADE"
     assert ondelete("quantity_measurements", "project_id") == "CASCADE"
+    assert ondelete("inventory_documents", "project_id") == "SET NULL"
+    assert ondelete("inventory_movements", "document_id") == "CASCADE"
+    assert ondelete("inventory_movements", "warehouse_id") == "RESTRICT"
+    assert ondelete("inventory_movements", "resource_id") == "RESTRICT"
+    assert ondelete("inventory_movements", "budget_item_id") == "SET NULL"
+    engine.dispose()
+
+
+def test_inventory_migration_upgrades_and_downgrades_from_0005(tmp_path):
+    database_path = tmp_path / "inventory.db"
+    config = _alembic_config(database_path)
+    command.upgrade(config, "0005")
+
+    engine = create_engine(f"sqlite:///{database_path.as_posix()}")
+    metadata = MetaData()
+    metadata.reflect(bind=engine)
+    now = datetime(2026, 8, 4)
+    unit_id = UUID(int=101).hex
+    resources = [
+        ("MAT-001", "material"),
+        ("MO-001", "labor"),
+        ("TR-001", "transport"),
+        ("EQ-001", "equipment"),
+        ("AUX-001", "auxiliary"),
+    ]
+    with engine.begin() as connection:
+        connection.execute(metadata.tables["units"].insert(), {
+            "id": unit_id, "code": "u", "name": "Unidad", "symbol": "u",
+            "dimension": "count", "display_precision": 0, "created_at": now,
+            "updated_at": now, "archived_at": None,
+        })
+        connection.execute(metadata.tables["resources"].insert(), [
+            {
+                "id": UUID(int=102 + number).hex,
+                "display_number": number,
+                "code": code,
+                "name": code,
+                "category": category,
+                "unit_id": unit_id,
+                "description": None,
+                "classification_code": None,
+                "created_at": now,
+                "updated_at": now,
+                "archived_at": None,
+            }
+            for number, (code, category) in enumerate(resources, start=1)
+        ])
+    engine.dispose()
+
+    command.upgrade(config, "0006")
+
+    engine = create_engine(f"sqlite:///{database_path.as_posix()}")
+    inspector = inspect(engine)
+    assert {"warehouses", "warehouse_projects", "inventory_documents", "inventory_movements"} <= set(
+        inspector.get_table_names()
+    )
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0006"
+        policies = dict(connection.execute(text("SELECT code, inventory_policy FROM resources")).all())
+    assert policies == {
+        "MAT-001": "stockable",
+        "MO-001": "non_stock",
+        "TR-001": "non_stock",
+        "EQ-001": "non_stock",
+        "AUX-001": "stockable",
+    }
+    engine.dispose()
+
+    command.downgrade(config, "0005")
+
+    engine = create_engine(f"sqlite:///{database_path.as_posix()}")
+    inspector = inspect(engine)
+    assert not ({"warehouses", "warehouse_projects", "inventory_documents", "inventory_movements"} & set(
+        inspector.get_table_names()
+    ))
+    assert "inventory_policy" not in {column["name"] for column in inspector.get_columns("resources")}
     engine.dispose()

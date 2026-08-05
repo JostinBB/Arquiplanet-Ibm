@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 
 RESOURCE_CATEGORIES = Literal["material", "labor", "equipment", "transport", "auxiliary"]
+INVENTORY_POLICIES = Literal["stockable", "returnable", "non_stock"]
 
 
 class OrmSchema(BaseModel):
@@ -17,6 +18,7 @@ class ResourceCreate(BaseModel):
     code: str | None = Field(default=None, min_length=1, max_length=50)
     name: str = Field(min_length=1, max_length=255)
     category: RESOURCE_CATEGORIES
+    inventory_policy: INVENTORY_POLICIES | None = None
     unit_id: UUID
     description: str | None = None
     classification_code: str | None = None
@@ -31,6 +33,7 @@ class ResourceUpdate(BaseModel):
     code: str | None = Field(default=None, min_length=1, max_length=50)
     name: str | None = Field(default=None, min_length=1, max_length=255)
     category: RESOURCE_CATEGORIES | None = None
+    inventory_policy: INVENTORY_POLICIES | None = None
     unit_id: UUID | None = None
     description: str | None = None
     classification_code: str | None = None
@@ -47,6 +50,7 @@ class ResourceRead(OrmSchema):
     code: str
     name: str
     category: str
+    inventory_policy: str
     unit_id: UUID
     description: str | None
     classification_code: str | None

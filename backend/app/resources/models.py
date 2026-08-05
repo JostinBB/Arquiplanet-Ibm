@@ -8,14 +8,35 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.models import ArchiveMixin, Base, TimestampMixin
 
 
+DEFAULT_INVENTORY_POLICIES = {
+    "material": "stockable",
+    "labor": "non_stock",
+    "equipment": "non_stock",
+    "transport": "non_stock",
+    "auxiliary": "stockable",
+}
+
+
+def _default_inventory_policy(context) -> str:
+    category = context.get_current_parameters().get("category")
+    return DEFAULT_INVENTORY_POLICIES.get(category, "non_stock")
+
+
 class Resource(Base, TimestampMixin, ArchiveMixin):
     __tablename__ = "resources"
+    __table_args__ = (
+        CheckConstraint(
+            "inventory_policy IN ('stockable', 'returnable', 'non_stock')",
+            name="ck_resources_inventory_policy",
+        ),
+    )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
     display_number: Mapped[int] = mapped_column(Integer, default=0, index=True)
     code: Mapped[str] = mapped_column(String(50), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(255), index=True)
     category: Mapped[str] = mapped_column(String(40), index=True)
+    inventory_policy: Mapped[str] = mapped_column(String(20), default=_default_inventory_policy)
     unit_id: Mapped[UUID] = mapped_column(ForeignKey("units.id", ondelete="RESTRICT"))
     description: Mapped[str | None] = mapped_column(Text)
     classification_code: Mapped[str | None] = mapped_column(String(120))

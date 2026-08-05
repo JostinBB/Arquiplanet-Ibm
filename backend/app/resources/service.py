@@ -8,9 +8,10 @@ from app.apus.models import ApuComponent, ApuVersion
 from app.core.audit import write_audit_event
 from app.core.codes import next_code, next_number, reconcile_code
 from app.core.errors import DomainError
+from app.inventory.models import InventoryDocument, InventoryMovement
 from app.projects import repository as project_repository
 from app.resources import repository
-from app.resources.models import Resource, ResourcePrice
+from app.resources.models import DEFAULT_INVENTORY_POLICIES, Resource, ResourcePrice
 from app.resources.schemas import (
     ResourceCreate,
     ResourcePriceCreate,
@@ -28,7 +29,6 @@ RESOURCE_CODE_PREFIXES = {
     "transport": "TR",
     "auxiliary": "AUX",
 }
-
 
 def _resource_snapshot(resource: Resource) -> dict:
     return ResourceRead.model_validate(resource).model_dump(mode="json")
@@ -63,6 +63,9 @@ def create_resource(session: Session, data: ResourceCreate, correlation_id: UUID
     resource_payload = data.model_dump()
     resource_payload["code"] = code
     resource_payload["display_number"] = next_number(session, "resource")
+    resource_payload["inventory_policy"] = (
+        data.inventory_policy or DEFAULT_INVENTORY_POLICIES[data.category]
+    )
     resource = Resource(**resource_payload)
     session.add(resource)
     session.flush()
@@ -88,6 +91,25 @@ def update_resource(
     resource = require_resource(session, resource_id)
     before = _resource_snapshot(resource)
     updates = data.model_dump(exclude_unset=True)
+    if (
+        "inventory_policy" in updates
+        and updates["inventory_policy"] != resource.inventory_policy
+        and session.scalar(
+            select(InventoryMovement.id)
+            .join(InventoryDocument, InventoryDocument.id == InventoryMovement.document_id)
+            .where(
+                InventoryMovement.resource_id == resource.id,
+                InventoryDocument.status == "posted",
+            )
+            .limit(1)
+        )
+    ):
+        raise DomainError(
+            "RESOURCE_INVENTORY_POSTED",
+            "La polÃ­tica de inventario no se puede modificar con movimientos publicados.",
+            status_code=409,
+            field="inventory_policy",
+        )
     technical_fields = {"code", "name", "category", "unit_id"}
     changes_technical_identity = any(
         field in updates and updates[field] != getattr(resource, field)
