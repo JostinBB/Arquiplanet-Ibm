@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
+from sqlalchemy import delete, update
 from sqlalchemy.orm import Session
 
 from app.core.audit import write_audit_event
@@ -10,6 +11,7 @@ from app.projects.models import Project, Unit
 from app.projects.schemas import ProjectCreate, ProjectRead, ProjectUpdate, UnitCreate, UnitRead
 from app.locations.repository import validate_location
 from app.core.codes import internal_code, next_number, reconcile_code
+from app.inventory.models import InventoryDocument, WarehouseProject
 
 
 def _project_snapshot(project: Project) -> dict:
@@ -111,6 +113,23 @@ def archive_project(session: Session, project_id: UUID, correlation_id: UUID) ->
 def delete_project(session: Session, project_id: UUID, correlation_id: UUID) -> None:
     project = require_project(session, project_id, include_archived=True)
     before = _project_snapshot(project)
+    session.execute(
+        delete(InventoryDocument).where(
+            InventoryDocument.project_id == project_id,
+            InventoryDocument.status == "draft",
+        )
+    )
+    session.execute(
+        delete(WarehouseProject).where(WarehouseProject.project_id == project_id)
+    )
+    session.execute(
+        update(InventoryDocument)
+        .where(
+            InventoryDocument.project_id == project_id,
+            InventoryDocument.status.in_(("posted", "reversed")),
+        )
+        .values(project_id=None)
+    )
     session.delete(project)
     session.flush()
     write_audit_event(

@@ -34,8 +34,19 @@ def _resource_snapshot(resource: Resource) -> dict:
     return ResourceRead.model_validate(resource).model_dump(mode="json")
 
 
-def require_resource(session: Session, resource_id: UUID, *, include_archived: bool = False) -> Resource:
-    resource = repository.get_resource(session, resource_id, include_archived=include_archived)
+def require_resource(
+    session: Session,
+    resource_id: UUID,
+    *,
+    include_archived: bool = False,
+    for_update: bool = False,
+) -> Resource:
+    resource = repository.get_resource(
+        session,
+        resource_id,
+        include_archived=include_archived,
+        for_update=for_update,
+    )
     if not resource:
         raise DomainError("RESOURCE_NOT_FOUND", "Recurso no encontrado.", status_code=404)
     return resource
@@ -88,7 +99,7 @@ def update_resource(
     data: ResourceUpdate,
     correlation_id: UUID,
 ) -> Resource:
-    resource = require_resource(session, resource_id)
+    resource = require_resource(session, resource_id, for_update=True)
     before = _resource_snapshot(resource)
     updates = data.model_dump(exclude_unset=True)
     if (
@@ -99,7 +110,7 @@ def update_resource(
             .join(InventoryDocument, InventoryDocument.id == InventoryMovement.document_id)
             .where(
                 InventoryMovement.resource_id == resource.id,
-                InventoryDocument.status == "posted",
+                InventoryDocument.status.in_(("posted", "reversed")),
             )
             .limit(1)
         )

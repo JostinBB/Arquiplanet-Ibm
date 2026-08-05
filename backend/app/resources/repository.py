@@ -7,10 +7,18 @@ from sqlalchemy.orm import Session
 from app.resources.models import Resource, ResourcePrice
 
 
-def get_resource(session: Session, resource_id: UUID, *, include_archived: bool = False) -> Resource | None:
+def get_resource(
+    session: Session,
+    resource_id: UUID,
+    *,
+    include_archived: bool = False,
+    for_update: bool = False,
+) -> Resource | None:
     statement = select(Resource).where(Resource.id == resource_id)
     if not include_archived:
         statement = statement.where(Resource.archived_at.is_(None))
+    if for_update:
+        statement = statement.with_for_update().execution_options(populate_existing=True)
     return session.scalar(statement)
 
 
