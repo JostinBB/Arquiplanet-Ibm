@@ -38,6 +38,13 @@ class ResourceUpdate(BaseModel):
     description: str | None = None
     classification_code: str | None = None
 
+    @field_validator("inventory_policy", mode="before")
+    @classmethod
+    def inventory_policy_cannot_be_null(cls, value):
+        if value is None:
+            raise ValueError("La polÃ­tica de inventario no puede ser nula.")
+        return value
+
     @field_validator("code")
     @classmethod
     def uppercase_code(cls, value: str | None) -> str | None:
