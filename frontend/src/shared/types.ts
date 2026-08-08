@@ -16,6 +16,8 @@ export type ResourceCategory =
   | "equipment"
   | "transport"
   | "auxiliary";
+export type InventoryPolicy = "stockable" | "returnable" | "non_stock";
+export type InventoryDocumentType = "receipt" | "transfer" | "consumption" | "return" | "adjustment_in" | "adjustment_out" | "reversal";
 
 export interface Project {
   id: string; display_number: number; code: string; name: string; description: string | null; country: string;
@@ -31,7 +33,32 @@ export interface Unit {
 
 export interface Resource {
   id: string; display_number: number; code: string; name: string; category: ResourceCategory; unit_id: string;
+  inventory_policy?: InventoryPolicy;
   description: string | null; classification_code: string | null; archived_at: string | null;
+}
+
+export interface Warehouse {
+  id: string; display_number: number; code: string; name: string; canton_id: string; parish_id: string | null;
+  address: string | null; project_ids: string[]; default_project_id: string | null; row_version: number;
+  archived_at: string | null; created_at: string; updated_at: string;
+}
+
+export interface InventoryBalance {
+  warehouse_id: string; warehouse_name: string; resource_id: string; resource_name: string; unit_symbol: string;
+  inventory_policy: InventoryPolicy; project_ids: string[]; quantity: string;
+}
+
+export interface InventoryMovement {
+  id: string; document_id: string; warehouse_id: string; resource_id: string; budget_item_id: string | null;
+  quantity_delta: string; unit_cost_cents: number | null; total_cost_cents: number | null; notes: string | null;
+  sort_order: number; created_at: string;
+}
+
+export interface InventoryDocument {
+  id: string; display_number: number; document_type: InventoryDocumentType; status: "draft" | "posted" | "reversed";
+  project_id: string | null; occurred_on: string; reference: string | null; responsible: string; reason: string | null;
+  reverses_document_id: string | null; posted_at: string | null; row_version: number; created_at: string; updated_at: string;
+  movements: InventoryMovement[];
 }
 
 export interface ResourcePrice {

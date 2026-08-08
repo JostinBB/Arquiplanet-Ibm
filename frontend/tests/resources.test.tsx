@@ -16,8 +16,8 @@ const cantons: Canton[] = [
   { id: "canton-gualaceo", province_id: "province-azuay", name: "Gualaceo" },
 ];
 const resources: Resource[] = [
-  { id: "resource-cement", display_number: 1, code: "MAT-0001", name: "Cemento", category: "material", unit_id: kilogram.id, description: null, classification_code: null, archived_at: null },
-  { id: "resource-mason", display_number: 2, code: "LAB-0001", name: "Albañil", category: "labor", unit_id: kilogram.id, description: null, classification_code: null, archived_at: null },
+  { id: "resource-cement", display_number: 1, code: "MAT-0001", name: "Cemento", category: "material", inventory_policy: "stockable", unit_id: kilogram.id, description: null, classification_code: null, archived_at: null },
+  { id: "resource-mason", display_number: 2, code: "LAB-0001", name: "Albañil", category: "labor", inventory_policy: "non_stock", unit_id: kilogram.id, description: null, classification_code: null, archived_at: null },
 ];
 
 afterEach(() => {
@@ -56,6 +56,7 @@ describe("precios exactos", () => {
     await user.click(screen.getByRole("button", { name: /nuevo recurso/i }));
 
     expect(screen.queryByLabelText(/^código$/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: /uso en almac/i })).toHaveValue("stockable");
     await user.selectOptions(screen.getByLabelText(/unidad/i), kilogram.id);
     expect(screen.getByText("El precio corresponde a 1 kg.")).toBeInTheDocument();
     vi.restoreAllMocks();

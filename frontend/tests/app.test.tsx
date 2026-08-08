@@ -7,7 +7,7 @@ describe("mesa técnica", () => {
   it("muestra la navegación técnica aprobada", () => {
     render(<App />);
 
-    for (const label of ["Proyectos", "Recursos", "Precios", "APUs", "Presupuestos", "Historial"]) {
+    for (const label of ["Proyectos", "Recursos", "Precios", "APUs", "Presupuestos", "Almacén", "Historial"]) {
       expect(screen.getByRole("link", { name: new RegExp(`${label}$`) })).toBeInTheDocument();
     }
   });
