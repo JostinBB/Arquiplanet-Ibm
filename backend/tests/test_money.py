@@ -231,6 +231,12 @@ def test_calculations_reject_negative_inputs(function, arguments):
     ),
 )
 def test_item_total_is_deterministic_integer(cents, quantity):
+    exact_total = Decimal(cents) * quantity
+    if exact_total >= Decimal(MAX_SAFE_CENTS) + Decimal("0.5"):
+        with pytest.raises(ValueError, match="rango seguro"):
+            item_total(cents, quantity)
+        return
+
     first = item_total(cents, quantity)
     second = item_total(cents, quantity)
 
