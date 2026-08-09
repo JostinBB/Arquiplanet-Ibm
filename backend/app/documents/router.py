@@ -3,14 +3,21 @@ from __future__ import annotations
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.database import get_session
 from app.documents import service
+from app.documents.dependencies import get_document_storage
+from app.documents.security import detected_preview_kind
+from app.documents.storage import DocumentStorage
 from app.documents.schemas import (
     DocumentCategoryRead,
     DocumentItemPage,
+    DocumentRevisionRead,
+    DocumentUploadRead,
+    ProjectDocumentRead,
     ProjectFolderCreate,
     ProjectFolderRead,
     ProjectFolderUpdate,
@@ -19,6 +26,35 @@ from app.documents.schemas import (
 
 router = APIRouter(prefix="/projects/{project_id}/documents", tags=["project documents"])
 SessionDependency = Annotated[Session, Depends(get_session)]
+StorageDependency = Annotated[DocumentStorage, Depends(get_document_storage)]
+
+
+def _chunks(storage: DocumentStorage, storage_key: str):
+    with storage.open(storage_key) as stream:
+        while chunk := stream.read(1024 * 1024):
+            yield chunk
+
+
+def _download_response(storage: DocumentStorage, revision, *, inline: bool = False):
+    if not storage.exists(revision.storage_key):
+        from app.core.errors import DomainError
+
+        raise DomainError(
+            "DOCUMENT_OBJECT_MISSING",
+            "El archivo físico no está disponible; revisa el almacenamiento.",
+            status_code=409,
+        )
+    return StreamingResponse(
+        _chunks(storage, revision.storage_key),
+        media_type=revision.media_type,
+        headers={
+            "Content-Length": str(revision.size_bytes),
+            "Content-Disposition": service.content_disposition(
+                revision.original_filename, inline=inline
+            ),
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.get("/categories", response_model=list[DocumentCategoryRead])
@@ -93,3 +129,131 @@ def list_items(
         limit=limit,
         offset=offset,
     )
+
+
+@router.post("/upload", response_model=DocumentUploadRead, status_code=status.HTTP_201_CREATED)
+def upload_document(
+    project_id: UUID,
+    request: Request,
+    session: SessionDependency,
+    storage: StorageDependency,
+    file: Annotated[UploadFile, File()],
+    category_id: Annotated[UUID, Form()],
+    folder_id: Annotated[UUID | None, Form()] = None,
+    title: Annotated[str | None, Form(max_length=255)] = None,
+    note: Annotated[str | None, Form(max_length=500)] = None,
+):
+    return service.upload_document(
+        session,
+        storage,
+        project_id,
+        stream=file.file,
+        filename=file.filename or "",
+        media_type=file.content_type,
+        category_id=category_id,
+        folder_id=folder_id,
+        title=title,
+        note=note,
+        correlation_id=request.state.correlation_id,
+    )
+
+
+@router.post(
+    "/documents/{document_id}/revisions",
+    response_model=DocumentUploadRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_revision(
+    project_id: UUID,
+    document_id: UUID,
+    request: Request,
+    session: SessionDependency,
+    storage: StorageDependency,
+    file: Annotated[UploadFile, File()],
+    note: Annotated[str | None, Form(max_length=500)] = None,
+):
+    return service.upload_document(
+        session,
+        storage,
+        project_id,
+        stream=file.file,
+        filename=file.filename or "",
+        media_type=file.content_type,
+        category_id=None,
+        folder_id=None,
+        title=None,
+        note=note,
+        correlation_id=request.state.correlation_id,
+        document_id=document_id,
+    )
+
+
+@router.get("/documents/{document_id}", response_model=ProjectDocumentRead)
+def get_document(project_id: UUID, document_id: UUID, session: SessionDependency):
+    return service.get_document_detail(session, project_id, document_id)
+
+
+@router.get(
+    "/documents/{document_id}/revisions",
+    response_model=list[DocumentRevisionRead],
+)
+def list_revisions(project_id: UUID, document_id: UUID, session: SessionDependency):
+    return service.list_document_revisions(session, project_id, document_id)
+
+
+@router.get("/documents/{document_id}/download")
+def download_current(
+    project_id: UUID,
+    document_id: UUID,
+    session: SessionDependency,
+    storage: StorageDependency,
+):
+    revision = service.resolve_revision(session, project_id, document_id, None)
+    return _download_response(storage, revision)
+
+
+@router.get("/documents/{document_id}/revisions/{revision_id}/download")
+def download_revision(
+    project_id: UUID,
+    document_id: UUID,
+    revision_id: UUID,
+    session: SessionDependency,
+    storage: StorageDependency,
+):
+    revision = service.resolve_revision(
+        session, project_id, document_id, revision_id
+    )
+    return _download_response(storage, revision)
+
+
+@router.get("/documents/{document_id}/revisions/{revision_id}/preview")
+def preview_revision(
+    project_id: UUID,
+    document_id: UUID,
+    revision_id: UUID,
+    session: SessionDependency,
+    storage: StorageDependency,
+):
+    from app.core.errors import DomainError
+
+    revision = service.resolve_revision(
+        session, project_id, document_id, revision_id
+    )
+    if not storage.exists(revision.storage_key):
+        raise DomainError(
+            "DOCUMENT_OBJECT_MISSING",
+            "El archivo físico no está disponible; revisa el almacenamiento.",
+            status_code=409,
+        )
+    with storage.open(revision.storage_key) as stream:
+        sample = stream.read(1024 * 1024)
+    preview_kind = detected_preview_kind(
+        revision.original_filename, revision.media_type, sample
+    )
+    if preview_kind is None:
+        raise DomainError(
+            "DOCUMENT_PREVIEW_UNAVAILABLE",
+            "Este formato se puede descargar, pero no previsualizar.",
+            status_code=415,
+        )
+    return _download_response(storage, revision, inline=True)

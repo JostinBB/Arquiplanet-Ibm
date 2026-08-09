@@ -146,6 +146,14 @@ class DocumentItemPage(StrictSchema):
     storage: ProjectStorageSummary
 
 
+class DocumentUploadRead(StrictSchema):
+    document: ProjectDocumentRead
+    revision: DocumentRevisionRead
+    is_new_document: bool
+    created_revision: bool
+    storage: ProjectStorageSummary
+
+
 def folder_name_key(value: str) -> str:
     normalized = normalize_folder_name(value)
     return unicodedata.normalize("NFKC", normalized).casefold()

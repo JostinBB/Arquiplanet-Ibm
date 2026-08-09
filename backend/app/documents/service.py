@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from pathlib import PurePath
+from typing import BinaryIO
+from urllib.parse import quote
 from uuid import UUID
 
 from sqlalchemy.exc import IntegrityError
@@ -10,10 +12,20 @@ from app.core.audit import write_audit_event
 from app.core.errors import DomainError
 from app.documents import repository
 from app.documents.models import DocumentCategory, ProjectDocument, ProjectFolder
+from app.documents.models import ProjectDocumentRevision
+from app.documents.security import DocumentNameError, detected_preview_kind, validate_document_name
+from app.documents.storage import (
+    DocumentStorage,
+    InvalidStorageKey,
+    StorageLimitExceeded,
+    object_storage_key,
+)
+from app.core.config import get_settings
 from app.documents.schemas import (
     DocumentCategoryRead,
     DocumentItemPage,
     DocumentItemRead,
+    DocumentUploadRead,
     DocumentRevisionRead,
     DocumentTagRead,
     ProjectDocumentRead,
@@ -22,6 +34,7 @@ from app.documents.schemas import (
     ProjectFolderUpdate,
     ProjectStorageSummary,
     folder_name_key,
+    document_title_key,
 )
 from app.projects import repository as project_repository
 from app.projects.models import Project
@@ -85,6 +98,26 @@ def require_folder(
             status_code=404,
         )
     return folder
+
+
+def require_document(
+    session: Session,
+    project_id: UUID,
+    document_id: UUID,
+    *,
+    include_deleted: bool = False,
+    for_update: bool = False,
+) -> ProjectDocument:
+    document = repository.get_document(
+        session,
+        project_id,
+        document_id,
+        include_deleted=include_deleted,
+        for_update=for_update,
+    )
+    if document is None:
+        raise DomainError("DOCUMENT_NOT_FOUND", "Archivo no encontrado.", status_code=404)
+    return document
 
 
 def _folder_snapshot(folder: ProjectFolder) -> dict[str, object]:
@@ -337,6 +370,263 @@ def _document_read(
         revision_count=revision_count,
         tags=[DocumentTagRead.model_validate(tag) for tag in tags],
     )
+
+
+def document_read(session: Session, document: ProjectDocument) -> ProjectDocumentRead:
+    revisions = repository.current_revisions(session, [document.id])
+    if document.id not in revisions:
+        raise DomainError(
+            "DOCUMENT_OBJECT_MISSING",
+            "El archivo físico no está disponible; revisa el almacenamiento.",
+            status_code=409,
+        )
+    revision, count = revisions[document.id]
+    category = repository.get_category(session, document.category_id)
+    tags = repository.tags_by_document(session, [document.id])[document.id]
+    return _document_read(document, category, revision, count, tags)
+
+
+def get_document_detail(
+    session: Session, project_id: UUID, document_id: UUID
+) -> ProjectDocumentRead:
+    require_document_project(session, project_id, mutation=False)
+    return document_read(session, require_document(session, project_id, document_id))
+
+
+def revision_read(revision: ProjectDocumentRevision, *, sample: bytes | None = None) -> DocumentRevisionRead:
+    preview_kind = (
+        detected_preview_kind(revision.original_filename, revision.media_type, sample)
+        if sample is not None
+        else _preview_candidate(revision.safe_extension)
+    )
+    return DocumentRevisionRead(
+        id=revision.id,
+        revision_number=revision.revision_number,
+        original_filename=revision.original_filename,
+        safe_extension=revision.safe_extension,
+        media_type=revision.media_type,
+        size_bytes=revision.size_bytes,
+        sha256=revision.sha256,
+        note=revision.note,
+        uploaded_by=revision.uploaded_by,
+        created_at=revision.created_at,
+        preview_kind=preview_kind,
+    )
+
+
+def list_document_revisions(
+    session: Session, project_id: UUID, document_id: UUID
+) -> list[DocumentRevisionRead]:
+    require_document_project(session, project_id, mutation=False)
+    document = require_document(session, project_id, document_id)
+    return [revision_read(revision) for revision in repository.list_revisions(session, document.id)]
+
+
+def _storage_summary(session: Session, project_id: UUID) -> ProjectStorageSummary:
+    used, active, deleted = repository.project_storage_values(session, project_id)
+    return ProjectStorageSummary(
+        used_bytes=used,
+        document_count=active,
+        deleted_count=deleted,
+    )
+
+
+def _discard_committed(storage: DocumentStorage, storage_key: str) -> None:
+    try:
+        if storage.exists(storage_key):
+            batch = storage.quarantine([storage_key], UUID(int=0))
+            storage.purge(batch)
+    except (FileNotFoundError, InvalidStorageKey):
+        return
+
+
+def upload_document(
+    session: Session,
+    storage: DocumentStorage,
+    project_id: UUID,
+    *,
+    stream: BinaryIO,
+    filename: str,
+    media_type: str | None,
+    category_id: UUID | None,
+    folder_id: UUID | None,
+    title: str | None,
+    note: str | None,
+    correlation_id: UUID,
+    document_id: UUID | None = None,
+) -> DocumentUploadRead:
+    try:
+        safe_filename = validate_document_name(filename)
+    except DocumentNameError as exc:
+        raise DomainError(
+            "DOCUMENT_FILE_TYPE_BLOCKED",
+            "Este tipo de archivo está bloqueado por seguridad.",
+            status_code=415,
+            field="file",
+        ) from exc
+    sample = stream.read(1024 * 1024)
+    stream.seek(0)
+    try:
+        staged = storage.stage(stream, max_bytes=get_settings().document_max_file_bytes)
+    except StorageLimitExceeded as exc:
+        raise DomainError(
+            "DOCUMENT_FILE_TOO_LARGE",
+            "El archivo supera el límite de 2 GB.",
+            status_code=413,
+            field="file",
+        ) from exc
+    if staged.size_bytes == 0:
+        storage.discard_staged(staged.staging_key)
+        raise DomainError(
+            "DOCUMENT_FILE_EMPTY", "El archivo está vacío.", field="file"
+        )
+    committed_key: str | None = None
+    try:
+        require_document_project(session, project_id, mutation=True, for_update=True)
+        is_new_document = False
+        if document_id is None:
+            if category_id is None:
+                raise DomainError(
+                    "DOCUMENT_CATEGORY_NOT_FOUND",
+                    "Categoría de archivo no encontrada.",
+                    status_code=404,
+                    field="category_id",
+                )
+            require_category(session, category_id)
+            if folder_id is not None:
+                folder = require_folder(session, project_id, folder_id)
+                if folder.category_id != category_id:
+                    raise DomainError(
+                        "DOCUMENT_FOLDER_NOT_FOUND", "Carpeta no encontrada.", status_code=404
+                    )
+            logical_title = validate_document_name(title or safe_filename)
+            document = repository.find_active_document_by_title(
+                session,
+                project_id=project_id,
+                category_id=category_id,
+                folder_id=folder_id,
+                normalized_title=document_title_key(logical_title),
+                for_update=True,
+            )
+            if document is None:
+                document = ProjectDocument(
+                    project_id=project_id,
+                    category_id=category_id,
+                    folder_id=folder_id,
+                    title=logical_title,
+                    normalized_title=document_title_key(logical_title),
+                )
+                session.add(document)
+                session.flush()
+                is_new_document = True
+        else:
+            document = require_document(
+                session, project_id, document_id, for_update=True
+            )
+        existing = repository.list_revisions(session, document.id)
+        if existing and existing[0].sha256 == staged.sha256 and existing[0].size_bytes == staged.size_bytes:
+            storage.discard_staged(staged.staging_key)
+            result = DocumentUploadRead(
+                document=document_read(session, document),
+                revision=revision_read(existing[0]),
+                is_new_document=False,
+                created_revision=False,
+                storage=_storage_summary(session, project_id),
+            )
+            session.commit()
+            return result
+        revision = ProjectDocumentRevision(
+            document_id=document.id,
+            revision_number=(existing[0].revision_number + 1) if existing else 1,
+            original_filename=safe_filename,
+            safe_extension=PurePath(safe_filename).suffix.casefold(),
+            media_type=media_type or "application/octet-stream",
+            storage_key="pending",
+            size_bytes=staged.size_bytes,
+            sha256=staged.sha256,
+            note=note.strip() if note and note.strip() else None,
+        )
+        session.add(revision)
+        session.flush()
+        revision.storage_key = object_storage_key(project_id, document.id, revision.id)
+        committed_key = revision.storage_key
+        storage.commit(staged, committed_key)
+        write_audit_event(
+            session,
+            entity_type="project_document_revision",
+            entity_id=revision.id,
+            action="upload",
+            before=None,
+            after={
+                "document_id": str(document.id),
+                "revision_number": revision.revision_number,
+                "original_filename": revision.original_filename,
+                "size_bytes": revision.size_bytes,
+                "sha256": revision.sha256,
+            },
+            correlation_id=correlation_id,
+        )
+        session.commit()
+        return DocumentUploadRead(
+            document=document_read(session, document),
+            revision=revision_read(revision, sample=sample),
+            is_new_document=is_new_document,
+            created_revision=True,
+            storage=_storage_summary(session, project_id),
+        )
+    except IntegrityError as exc:
+        session.rollback()
+        storage.discard_staged(staged.staging_key)
+        if committed_key is not None:
+            _discard_committed(storage, committed_key)
+        raise DomainError(
+            "DOCUMENT_REVISION_DUPLICATE",
+            "Este contenido ya existe en el historial del archivo.",
+            status_code=409,
+            field="file",
+        ) from exc
+    except DocumentNameError as exc:
+        session.rollback()
+        storage.discard_staged(staged.staging_key)
+        raise DomainError(
+            "DOCUMENT_FILE_TYPE_BLOCKED",
+            "Este tipo de archivo está bloqueado por seguridad.",
+            status_code=415,
+            field="file",
+        ) from exc
+    except Exception:
+        session.rollback()
+        storage.discard_staged(staged.staging_key)
+        if committed_key is not None:
+            _discard_committed(storage, committed_key)
+        raise
+
+
+def resolve_revision(
+    session: Session,
+    project_id: UUID,
+    document_id: UUID,
+    revision_id: UUID | None,
+) -> ProjectDocumentRevision:
+    require_document_project(session, project_id, mutation=False)
+    document = require_document(session, project_id, document_id)
+    if revision_id is None:
+        revisions = repository.list_revisions(session, document.id)
+        revision = revisions[0] if revisions else None
+    else:
+        revision = repository.get_revision(session, document.id, revision_id)
+    if revision is None:
+        raise DomainError(
+            "DOCUMENT_REVISION_NOT_FOUND", "Revisión no encontrada.", status_code=404
+        )
+    return revision
+
+
+def content_disposition(filename: str, *, inline: bool) -> str:
+    ascii_name = filename.encode("ascii", "ignore").decode() or "archivo"
+    ascii_name = ascii_name.replace('"', "'")
+    disposition = "inline" if inline else "attachment"
+    return f"{disposition}; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename)}"
 
 
 def list_items(

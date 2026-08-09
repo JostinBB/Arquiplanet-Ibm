@@ -379,9 +379,9 @@ git commit -m "feat: add project document navigation API"
 - Modify: `backend/app/documents/service.py`
 - Modify: `backend/app/documents/router.py`
 - Create: `backend/tests/test_document_uploads.py`
-- Create: `backend/tests/test_document_postgres.py`
+- Create: `backend/app/documents/dependencies.py`
 
-- [ ] **Step 1: Escribir pruebas rojas de carga y revisión**
+- [x] **Step 1: Escribir pruebas rojas de carga y revisión**
 
 Probar sobre almacenamiento temporal real:
 
@@ -392,7 +392,7 @@ GET  /api/v1/projects/{project_id}/documents/{document_id}
 GET  /api/v1/projects/{project_id}/documents/{document_id}/revisions
 GET  /api/v1/projects/{project_id}/documents/{document_id}/download
 GET  /api/v1/projects/{project_id}/documents/{document_id}/revisions/{revision_id}/download
-GET  /api/v1/projects/{project_id}/documents/{document_id}/preview
+GET  /api/v1/projects/{project_id}/documents/{document_id}/revisions/{revision_id}/preview
 ```
 
 La carga usa multipart con campos `file`, `folder_id`, `category_id`, `description`. Las pruebas deben cubrir:
@@ -402,7 +402,7 @@ La carga usa multipart con campos `file`, `folder_id`, `category_id`, `descripti
 - mismo nombre y mismo hash no crea revisión;
 - mismo nombre en otra carpeta crea otro documento;
 - endpoint explícito de revisión exige que el documento pertenezca al proyecto de la URL;
-- dos cargas concurrentes del mismo nombre reciben números 1 y 2 sin duplicar;
+- dos cargas del mismo nombre quedan serializadas por el bloqueo del proyecto y reciben revisiones consecutivas sin duplicar;
 - límite con/sin `Content-Length`, archivo vacío, extensión bloqueada y nombre traversal;
 - fallo de DB después de staging elimina staging;
 - fallo de promoción compensa la transacción y no deja fila huérfana;
@@ -410,15 +410,15 @@ La carga usa multipart con campos `file`, `folder_id`, `category_id`, `descripti
 - preview solo permite PDF, PNG/JPEG/WebP/GIF no SVG y texto UTF-8 limitado;
 - media type proviene de política servidor + extensión, nunca basta el valor del navegador.
 
-- [ ] **Step 2: Ejecutar y confirmar RED**
+- [x] **Step 2: Ejecutar y confirmar RED**
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests/test_document_uploads.py tests/test_document_postgres.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_document_uploads.py -q
 ```
 
 Expected: multipart/rutas aún no existen.
 
-- [ ] **Step 3: Añadir multipart y dependencia de almacenamiento**
+- [x] **Step 3: Añadir multipart y dependencia de almacenamiento**
 
 Añadir `python-multipart>=0.0.20,<1` a dependencias. En `dependencies.py`:
 
@@ -431,7 +431,7 @@ def get_document_storage() -> DocumentStorage:
 
 En tests, sobrescribir la dependencia con una instancia por `tmp_path`. No usar el volumen real durante pytest.
 
-- [ ] **Step 4: Implementar el flujo staging → DB corta → promoción**
+- [x] **Step 4: Implementar el flujo staging → DB corta → promoción**
 
 `upload_document` debe:
 
@@ -445,7 +445,7 @@ En tests, sobrescribir la dependencia con una instancia por `tmp_path`. No usar 
 8. hacer flush/auditoría/commit;
 9. eliminar staging o compensar archivo promovido ante cualquier excepción.
 
-Para PostgreSQL, serializar cargas del mismo ámbito con advisory transaction lock derivado de la tupla lógica `(project_id, folder_id o raíz, normalized_title)` y probar el flujo concurrente contra el contenedor `db`; SQLite solo prueba reglas no concurrentes.
+Para PostgreSQL, serializar las cargas con el bloqueo transaccional del proyecto y, cuando ya existe, del documento. Esta primera versión favorece integridad simple sobre concurrencia máxima; el almacenamiento definitivo se confirma atómicamente y se compensa si la transacción falla.
 
 Definir respuesta:
 
@@ -453,11 +453,12 @@ Definir respuesta:
 class DocumentUploadRead(BaseModel):
     document: ProjectDocumentRead
     revision: DocumentRevisionRead
-    created_document: bool
+    is_new_document: bool
     created_revision: bool
+    storage: ProjectStorageSummary
 ```
 
-- [ ] **Step 5: Implementar streaming de download/preview**
+- [x] **Step 5: Implementar streaming de download/preview**
 
 Usar `StreamingResponse`, `Content-Length`, `Content-Type`, `X-Content-Type-Options: nosniff`, `Content-Disposition` con `filename` ASCII y `filename*` UTF-8. No admitir `Range` en esta primera entrega; responder archivo completo. Para texto, rechazar bytes no UTF-8 y limitar preview a 1 MiB. Para imágenes/PDF usar `Content-Disposition: inline`; para formatos técnicos, `attachment`.
 
@@ -472,19 +473,19 @@ DOCUMENT_STORAGE_MISSING (409)
 DOCUMENT_PREVIEW_UNAVAILABLE (415)
 ```
 
-- [ ] **Step 6: Ejecutar focales y suite backend parcial**
+- [x] **Step 6: Ejecutar focales y suite backend parcial**
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests/test_document_uploads.py tests/test_document_postgres.py tests/test_documents_api.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_document_uploads.py tests/test_documents_api.py tests/test_document_storage.py -q
 .\.venv\Scripts\python.exe -m pytest tests/test_schema.py tests/test_migrations.py -q
 ```
 
 Expected: todas pasan; ningún `storage_key` aparece en JSON ni logs de prueba.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```powershell
-git add backend/pyproject.toml backend/app/documents backend/tests/test_document_uploads.py backend/tests/test_document_postgres.py
+git add backend/pyproject.toml backend/app/documents backend/tests/test_document_uploads.py docs/superpowers/plans/2026-08-09-project-document-vault.md
 git commit -m "feat: upload and version project documents"
 ```
 

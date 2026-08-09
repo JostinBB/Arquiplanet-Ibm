@@ -257,6 +257,78 @@ def get_documents_by_ids(session: Session, project_id: UUID, ids: list[UUID]) ->
     )
 
 
+def get_document(
+    session: Session,
+    project_id: UUID,
+    document_id: UUID,
+    *,
+    include_deleted: bool = False,
+    for_update: bool = False,
+) -> ProjectDocument | None:
+    statement = select(ProjectDocument).where(
+        ProjectDocument.project_id == project_id,
+        ProjectDocument.id == document_id,
+    )
+    if not include_deleted:
+        statement = statement.where(ProjectDocument.deleted_at.is_(None))
+    if for_update:
+        statement = statement.with_for_update(of=ProjectDocument).execution_options(
+            populate_existing=True
+        )
+    return session.scalar(statement)
+
+
+def find_active_document_by_title(
+    session: Session,
+    *,
+    project_id: UUID,
+    category_id: UUID,
+    folder_id: UUID | None,
+    normalized_title: str,
+    for_update: bool = False,
+) -> ProjectDocument | None:
+    statement = select(ProjectDocument).where(
+        ProjectDocument.project_id == project_id,
+        ProjectDocument.category_id == category_id,
+        ProjectDocument.normalized_title == normalized_title,
+        ProjectDocument.deleted_at.is_(None),
+        ProjectDocument.folder_id.is_(None)
+        if folder_id is None
+        else ProjectDocument.folder_id == folder_id,
+    )
+    if for_update:
+        statement = statement.with_for_update(of=ProjectDocument).execution_options(
+            populate_existing=True
+        )
+    return session.scalar(statement.limit(1))
+
+
+def list_revisions(
+    session: Session, document_id: UUID
+) -> list[ProjectDocumentRevision]:
+    return list(
+        session.scalars(
+            select(ProjectDocumentRevision)
+            .where(ProjectDocumentRevision.document_id == document_id)
+            .order_by(
+                ProjectDocumentRevision.revision_number.desc(),
+                ProjectDocumentRevision.id,
+            )
+        ).all()
+    )
+
+
+def get_revision(
+    session: Session, document_id: UUID, revision_id: UUID
+) -> ProjectDocumentRevision | None:
+    return session.scalar(
+        select(ProjectDocumentRevision).where(
+            ProjectDocumentRevision.document_id == document_id,
+            ProjectDocumentRevision.id == revision_id,
+        )
+    )
+
+
 def current_revisions(
     session: Session, document_ids: list[UUID]
 ) -> dict[UUID, tuple[ProjectDocumentRevision, int]]:
