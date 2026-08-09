@@ -11,6 +11,7 @@
 ## Global Constraints
 
 - Aplicar TDD en cada tarea: prueba roja, ejecución que demuestre el fallo correcto, implementación mínima, prueba verde y commit.
+- Ejecutar todos los bloques backend `pytest` con directorio de trabajo `backend` y el intérprete local `\.venv\Scripts\python.exe`; la imagen de runtime deliberadamente no contiene dependencias de desarrollo.
 - Usar siempre enteros para bytes y centavos. Este módulo no introduce `float` ni convierte valores monetarios.
 - Nunca guardar contenido binario en PostgreSQL ni exponer `storage_key`, rutas del host o rutas del contenedor por la API.
 - Nunca construir una ruta física con texto proporcionado por el cliente. Las claves se forman únicamente con UUID generados por el servidor.
