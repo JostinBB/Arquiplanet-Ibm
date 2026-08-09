@@ -1,4 +1,5 @@
 from typing import Annotated
+from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
@@ -6,8 +7,10 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_session
 from app.projects import repository, service
+from app.projects import dashboard as dashboard_service
 from app.projects.schemas import (
     ProjectCreate,
+    ProjectDashboardRead,
     ProjectOnboardingCreate,
     ProjectOnboardingRead,
     ProjectRead,
@@ -43,6 +46,18 @@ def onboard_project(
     session: SessionDependency,
 ):
     return service.onboard_project(session, data, request.state.correlation_id)
+
+
+@project_router.get(
+    "/{project_id}/dashboard",
+    response_model=ProjectDashboardRead,
+)
+def project_dashboard(
+    project_id: UUID,
+    as_of: Annotated[date, Query()],
+    session: SessionDependency,
+):
+    return dashboard_service.get_project_dashboard(session, project_id, as_of)
 
 
 @project_router.get("/{project_id}", response_model=ProjectRead)

@@ -2,7 +2,14 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_serializer,
+    field_validator,
+    model_validator,
+)
 
 from app.clients.schemas import ClientCreate, ClientSummary
 from app.templates.schemas import ProjectTypeRead
@@ -137,6 +144,42 @@ class ProjectOnboardingRead(BaseModel):
     default_calendar_id: UUID
     initial_budget_id: UUID | None
     applied_template_id: UUID | None
+
+
+class UpcomingActivityRead(BaseModel):
+    id: UUID
+    name: str
+    planned_start: date | None
+    planned_finish: date | None
+    forecast_start: date | None
+    forecast_finish: date | None
+    is_critical: bool
+    status: str
+
+
+class ProjectAlertRead(BaseModel):
+    code: str
+    severity: str
+    title: str
+    message: str
+
+
+class ProjectDashboardRead(BaseModel):
+    project_id: UUID
+    as_of: date
+    budget_total_cents: int | None
+    physical_progress_percent: Decimal | None
+    economic_progress_percent: Decimal | None
+    planned_start: date | None
+    forecast_finish: date | None
+    delay_days: int | None
+    upcoming_activities: list[UpcomingActivityRead]
+    alerts: list[ProjectAlertRead]
+    warning_codes: list[str]
+
+    @field_serializer("physical_progress_percent", "economic_progress_percent")
+    def serialize_percent(self, value: Decimal | None) -> str | None:
+        return format(value, ".6f") if value is not None else None
 
 
 class UnitCreate(BaseModel):
