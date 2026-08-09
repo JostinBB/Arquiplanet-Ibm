@@ -58,7 +58,7 @@ La primera prueba debe usar un nombre como `../../plano final.pdf`, comprobar SH
 Run:
 
 ```powershell
-docker compose exec backend pytest tests/test_document_storage.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_document_storage.py -q
 ```
 
 Expected: error de importación de `app.documents.storage` o símbolos ausentes; no aceptar un fallo de infraestructura Docker.
@@ -140,7 +140,7 @@ Reflejar las cuatro variables en `.env.example`.
 Run:
 
 ```powershell
-docker compose exec backend pytest tests/test_document_storage.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_document_storage.py -q
 ```
 
 Expected: todas pasan; los archivos temporales de la prueba quedan solo bajo `tmp_path`.
@@ -193,7 +193,7 @@ Probar como mínimo:
 - [ ] **Step 2: Ejecutar y confirmar RED**
 
 ```powershell
-docker compose exec backend pytest tests/test_document_models.py tests/test_schema.py tests/test_migrations.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_document_models.py tests/test_schema.py tests/test_migrations.py -q
 ```
 
 Expected: faltan las tablas y la cabeza aún es `0009`.
@@ -245,7 +245,7 @@ Importar `app.documents.models` al final de `app/core/models.py`. Ejecutar:
 docker compose exec backend alembic upgrade head
 docker compose exec backend alembic current
 docker compose exec backend alembic heads
-docker compose exec backend pytest tests/test_document_models.py tests/test_schema.py tests/test_migrations.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_document_models.py tests/test_schema.py tests/test_migrations.py -q
 ```
 
 Expected: current/head `0010`; todas las pruebas focales pasan.
@@ -300,7 +300,7 @@ Probar que un ID de carpeta perteneciente al proyecto B enviado por una ruta del
 - [ ] **Step 2: Ejecutar y confirmar RED**
 
 ```powershell
-docker compose exec backend pytest tests/test_documents_api.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_documents_api.py -q
 ```
 
 Expected: rutas 404 porque el router aún no está registrado.
@@ -359,7 +359,7 @@ Incrementar `row_version` mediante UPDATE condicional; auditar create/update/mov
 - [ ] **Step 5: Ejecutar focales y regresión de proyectos**
 
 ```powershell
-docker compose exec backend pytest tests/test_documents_api.py tests/test_projects.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_documents_api.py tests/test_projects.py -q
 ```
 
 Expected: todas pasan, incluidas las pruebas de aislamiento entre obras.
@@ -417,7 +417,7 @@ La carga usa multipart con campos `file`, `folder_id`, `category_id`, `descripti
 - [ ] **Step 2: Ejecutar y confirmar RED**
 
 ```powershell
-docker compose exec backend pytest tests/test_document_uploads.py tests/test_document_postgres.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_document_uploads.py tests/test_document_postgres.py -q
 ```
 
 Expected: multipart/rutas aún no existen.
@@ -479,8 +479,8 @@ DOCUMENT_PREVIEW_UNAVAILABLE (415)
 - [ ] **Step 6: Ejecutar focales y suite backend parcial**
 
 ```powershell
-docker compose exec backend pytest tests/test_document_uploads.py tests/test_document_postgres.py tests/test_documents_api.py -q
-docker compose exec backend pytest tests/test_schema.py tests/test_migrations.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_document_uploads.py tests/test_document_postgres.py tests/test_documents_api.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_schema.py tests/test_migrations.py -q
 ```
 
 Expected: todas pasan; ningún `storage_key` aparece en JSON ni logs de prueba.
@@ -540,7 +540,7 @@ Inspeccionar el ZIP con `zipfile.ZipFile` y probar:
 - [ ] **Step 2: Ejecutar y confirmar RED**
 
 ```powershell
-docker compose exec backend pytest tests/test_document_archives.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_document_archives.py -q
 ```
 
 Expected: rutas 404 y módulo `archive` ausente.
@@ -578,7 +578,7 @@ Expandir selección con consultas delimitadas por proyecto. Rechazar elementos e
 - [ ] **Step 5: Ejecutar focales y confirmar GREEN**
 
 ```powershell
-docker compose exec backend pytest tests/test_document_archives.py tests/test_document_uploads.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_document_archives.py tests/test_document_uploads.py -q
 ```
 
 Expected: ZIP y cleanup pasan con archivos de prueba pequeños y uno generado por streaming.
@@ -639,7 +639,7 @@ Probar:
 - [ ] **Step 2: Ejecutar y confirmar RED**
 
 ```powershell
-docker compose exec backend pytest tests/test_document_lifecycle.py tests/test_projects.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_document_lifecycle.py tests/test_projects.py -q
 ```
 
 Expected: rutas y lifecycle ausentes.
@@ -683,7 +683,7 @@ Completar `prepare_project_deletion` con cuerpo real en implementación; la firm
 - [ ] **Step 6: Ejecutar focales y regresión de integridad**
 
 ```powershell
-docker compose exec backend pytest tests/test_document_lifecycle.py tests/test_projects.py tests/test_schedules.py tests/test_inventory.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_document_lifecycle.py tests/test_projects.py tests/test_schedules.py tests/test_inventory.py -q
 ```
 
 Expected: todas pasan y la prueba de borrado verifica DB y filesystem.
@@ -722,7 +722,7 @@ La prueba debe parsear Compose/Nginx/Dockerfile y exigir:
 - [ ] **Step 2: Ejecutar y confirmar RED**
 
 ```powershell
-docker compose exec backend pytest tests/test_document_deployment.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_document_deployment.py -q
 ```
 
 Expected: falta volumen/configuración.
@@ -765,7 +765,7 @@ Crear `/data/project-files/{objects,staging,quarantine}` con propiedad del usuar
 docker compose build backend frontend
 docker compose up -d
 docker compose exec backend alembic upgrade head
-docker compose exec backend pytest tests/test_document_deployment.py -q
+.\.venv\Scripts\python.exe -m pytest tests/test_document_deployment.py -q
 docker compose restart backend
 docker compose exec backend python -c "from pathlib import Path; assert Path('/data/project-files').is_dir()"
 ```
@@ -1115,7 +1115,7 @@ Añadir secuencias de carga atómica, revisión automática y eliminación con c
 ```powershell
 docker compose exec backend alembic current
 docker compose exec backend alembic heads
-docker compose exec backend pytest -q
+.\.venv\Scripts\python.exe -m pytest -q
 ```
 
 Expected: `0010 (head)`, una sola cabeza, suite backend completa verde.
