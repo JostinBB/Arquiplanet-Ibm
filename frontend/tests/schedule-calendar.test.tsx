@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ScheduleCalendar } from "../src/modules/schedules/ScheduleCalendar";
 import { api } from "../src/shared/api";
+import { todayIso } from "../src/shared/format";
 import type { Schedule } from "../src/shared/types";
 
 const schedule = { id: "s1", project_id: "p1", start_date: "2026-08-01", activities: [{ id: "a1", name: "Cimentación", activity_type: "activity", planned_start: "2026-08-03", planned_finish: "2026-08-07" }], baselines: [{ id: "b1", name: "Contrato", activities: [{ activity_id: "a1", planned_start: "2026-08-01", planned_finish: "2026-08-05" }] }] } as Schedule;
@@ -21,6 +22,6 @@ describe("calendario plan, real y pronóstico", () => {
     expect(screen.getAllByText("Plan vigente").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Real y pronóstico").length).toBeGreaterThan(0);
     await userEvent.click(screen.getByRole("link", { name: /Registrar parte/ }));
-    expect(screen.getByRole("link", { name: /Registrar parte/ })).toHaveAttribute("href", "/execution?project=p1&date=2026-08-08");
+    expect(screen.getByRole("link", { name: /Registrar parte/ })).toHaveAttribute("href", `/execution?project=p1&date=${todayIso()}`);
   });
 });
