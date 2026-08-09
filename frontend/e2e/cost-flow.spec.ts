@@ -11,6 +11,7 @@ test("completes the simple workflow and deletes only project-owned records", asy
   test.setTimeout(90_000);
   const suffix = Date.now().toString().slice(-6);
   const projectName = `Casa E2E ${suffix}`;
+  const clientName = `Cliente flujo E2E ${suffix}`;
   const resourceName = `Cemento E2E ${suffix}`;
   const apuName = `Replanteo y nivelación E2E ${suffix}`;
   const budgetName = `Presupuesto ${projectName}`;
@@ -19,16 +20,34 @@ test("completes the simple workflow and deletes only project-owned records", asy
   await page.getByRole("button", { name: "Nuevo proyecto" }).click();
   await expect(page.getByLabel(/^Código$/)).toHaveCount(0);
   await page.getByLabel("Nombre del proyecto").fill(projectName);
-  await selectOptionContaining(page.getByLabel("Ciudad o cantón"), "Gualaceo");
-  await page.getByLabel("Fecha de inicio de precios").fill("2026-08-01");
+  await page.getByLabel("Arquitecto o responsable").fill("Arq. Flujo E2E");
+  await page.getByRole("button", { name: "Crear cliente" }).click();
+  await page.getByLabel("Nombre del cliente").fill(clientName);
+  await page.getByRole("button", { name: "Usar este cliente" }).click();
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.getByLabel("Ubicación").fill("Gualaceo");
+  await page.locator(".location-results button").filter({ hasText: "Gualaceo" }).first().click();
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.getByLabel("Tipo de proyecto").selectOption({ label: "Vivienda" });
+  await page.getByLabel("Fecha base de precios").fill("2026-08-01");
+  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.getByRole("radio", { name: "Sin plantilla" }).check();
+  await page.getByRole("button", { name: "Revisar proyecto" }).click();
   await page.getByRole("button", { name: "Crear proyecto" }).click();
+  await expect(page.getByRole("heading", { name: projectName })).toBeVisible();
+  await page.getByRole("link", { name: /Proyectos$/ }).click();
   const projectCard = page.locator(".project-card").filter({ hasText: projectName });
   await expect(projectCard).toBeVisible();
   await expect(projectCard).toContainText(/Proyecto\s*\d+/);
 
   const projectsResponse = await page.request.get("/api/v1/projects");
   expect(projectsResponse.ok()).toBeTruthy();
-  const projects = await projectsResponse.json() as Array<{ id: string; name: string; canton: string }>;
+  const projects = await projectsResponse.json() as Array<{
+    id: string;
+    name: string;
+    canton: string;
+    client: { id: string; name: string } | null;
+  }>;
   const project = projects.find((candidate) => candidate.name === projectName);
   expect(project).toBeTruthy();
   expect(project?.canton).toBe("Gualaceo");
@@ -132,6 +151,7 @@ test("completes the simple workflow and deletes only project-owned records", asy
   expect((await page.request.get(`/api/v1/apus/${projectApu!.id}`)).status()).toBe(404);
   expect((await page.request.get(`/api/v1/budgets/${budget!.id}`)).status()).toBe(404);
   expect((await page.request.get(`/api/v1/apus/${generalApu!.id}`)).status()).toBe(200);
+  expect((await page.request.post(`/api/v1/clients/${project!.client!.id}/archive`)).ok()).toBeTruthy();
 });
 
 for (const route of ["/resources", "/apus", "/budgets"]) {

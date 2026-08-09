@@ -20,7 +20,7 @@ Proyecto → Recursos y precios → APU → Presupuesto publicado
          → Calendario real/pronóstico → Analítica y curva S → Excel
 ```
 
-1. **Proyecto:** define la obra y su ubicación; Cuenca es el valor inicial y se recuerda el último cantón utilizado.
+1. **Proyecto:** crea una ficha en cuatro pasos: proyecto y cliente, ubicación, características y estructura inicial. Paccha, Cuenca, es la ubicación inicial; después se recuerda la última parroquia usada.
 2. **Recursos y precios:** registra materiales, mano de obra, equipo y transporte. Si la unidad es kg, escribe directamente el precio por kilogramo. Esta versión no convierte automáticamente el precio de sacos de 20 kg o 50 kg.
 3. **APU:** selecciona componentes, cantidades, rendimiento y desperdicio; el sistema congela el precio usado y calcula el precio unitario.
 4. **Presupuesto:** organiza partidas por capítulos, usa versiones publicadas de APU y muestra el resumen de costos.
@@ -40,7 +40,9 @@ Dentro de cada módulo, la dirección normal es `router → service → reposito
 
 | Módulo | Es dueño de | Regla principal |
 |---|---|---|
-| `projects` | obras, unidades y ubicación elegida | una obra activa gobierna el alcance |
+| `projects` | obras, unidades, alta atómica y tablero derivado | una obra activa gobierna el alcance |
+| `clients` | personas y empresas reutilizables | identificación única; archivo lógico y auditoría |
+| `templates` | tipos de proyecto y plantillas de rubros | solo estructura: nunca copia cantidades, APU ni precios |
 | `resources` | recursos e historial de precios | el precio conserva fuente y vigencia |
 | `apus` | APU, versiones y componentes congelados | publicar vuelve inmutable la versión |
 | `budgets` | capítulos, partidas, ajustes y revisiones | cada partida usa una versión publicada |
@@ -60,6 +62,8 @@ flowchart LR
     NGINX --> API["FastAPI<br/>monolito modular"]
     subgraph MOD["Módulos de dominio"]
         PRJ["projects"]
+        CLI["clients"]
+        TPL["templates"]
         LOC["locations"]
         RES["resources"]
         APU["apus"]
@@ -71,7 +75,9 @@ flowchart LR
         COST["costs<br/>funciones puras"]
         IMP["imports<br/>adaptadores"]
     end
-    API --> PRJ & LOC & RES & APU & BUD & INV & SCH & EXE & ANA
+    API --> PRJ & CLI & TPL & LOC & RES & APU & BUD & INV & SCH & EXE & ANA
+    PRJ --> CLI & TPL & LOC
+    TPL -. "rubros vacíos" .-> BUD
     APU --> COST
     BUD --> COST
     IMP --> RES & APU & BUD
@@ -80,7 +86,7 @@ flowchart LR
     EXE --> SCH
     EXE -. "costos materiales publicados" .-> INV
     ANA -. "lee, no modifica" .-> BUD & INV & SCH & EXE
-    PRJ & LOC & RES & APU & BUD & INV & SCH & EXE --> DB[("PostgreSQL<br/>FK, catálogos normalizados<br/>y snapshots auditables")]
+    PRJ & CLI & TPL & LOC & RES & APU & BUD & INV & SCH & EXE --> DB[("PostgreSQL<br/>FK, catálogos normalizados<br/>y snapshots auditables")]
     XLSX_REF["XLSX de referencia"] --> IMP
     BUD --> XLSX["XLSX"]
     APU --> XLSX
@@ -89,6 +95,25 @@ flowchart LR
 Cada módulo mantiene `models`, `schemas`, `repository`, `service` y `router` cuando los necesita; el frontend repite la separación bajo `src/modules`. `core` contiene infraestructura compartida y `costs` solo reglas matemáticas reutilizables. Los casos de uso que atraviesan varios dominios se coordinan en la capa de servicios y son el punto natural para extraer una fachada de aplicación si el sistema crece; no se duplican proyectos, partidas ni recursos para “simplificar”.
 
 Los listados de cronogramas se consultan por lotes, con `limit=50` por defecto, máximo 100 y `offset`; cargar más cronogramas no multiplica las consultas por cada historial. Esta es una frontera HTTP paginable sin dividir prematuramente el despliegue.
+
+### Alta profesional de una obra
+
+El botón **Nuevo proyecto** abre una ficha guiada que no escribe nada hasta la confirmación final:
+
+1. Escribe el nombre y responsable; selecciona un cliente existente o registra uno nuevo dentro de la misma operación.
+2. Confirma Paccha o busca cualquier parroquia activa del catálogo oficial nacional. El navegador recuerda la última ubicación usada.
+3. Elige el tipo de proyecto y, si se conocen, registra área, plantas e inicio tentativo. Las cantidades viajan como texto decimal fijo.
+4. Elige una plantilla compatible o **Sin plantilla**. Una plantilla crea solo capítulos vacíos; el usuario selecciona después los APU apropiados.
+
+`POST /api/v1/projects/onboard` coordina una sola transacción: cliente nuevo, proyecto, calendario predeterminado de lunes a sábado y presupuesto borrador. Si cualquier validación o inserción falla, PostgreSQL revierte todo, incluidos contadores y eventos pendientes. Los proyectos antiguos sin cliente, tipo o parroquia siguen siendo consultables y muestran **Perfil pendiente**.
+
+Al abrir una obra, `GET /api/v1/projects/{project_id}/dashboard?as_of=AAAA-MM-DD` compone datos reales de presupuesto, cronograma, ejecución y analítica sin escribir ni recalcular en React. **N/D** significa que falta una fuente autoritativa; nunca se sustituye ausencia por cero. Cada N/D incluye la siguiente acción: crear presupuesto, crear cronograma o guardar línea base.
+
+### Catálogo territorial DPA 2026
+
+La migración `0009_project_foundation` crea la estructura normalizada y el arranque ejecuta un importador local, versionado e idempotente aun cuando `SEED_DEMO=false`. No existe una dependencia de red en tiempo de ejecución. `backend/app/locations/data/dpa_2026.csv` contiene 25 provincias/zonas, 223 cantones/zonas cantonales y 1.318 parroquias o cabeceras activas; Paccha usa el código `010160`.
+
+Fuentes y verificación: INEC, *Clasificador Geográfico Estadístico 2026* (actualizado al 31-12-2025), y Ministerio de Gobierno, *Organización Territorial del Estado 2026*. Las URL, licencia, fecha, SHA-256 de cada fuente y SHA-256 del CSV transformado constan en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Para actualizarlo se descargan nuevas publicaciones oficiales, se verifican sus sumas, se regenera el CSV, se cambia la versión del importador y se ejecutan las pruebas de conteos, prefijos DPA, Paccha e idempotencia antes de desplegar.
 
 ## Principios de cálculo
 
@@ -108,7 +133,7 @@ Los listados de cronogramas se consultan por lotes, con `limit=50` por defecto, 
 
 Arquiplanet Costos parte de un proyecto, sus unidades y un banco de recursos con historial de precios. Un APU conserva sus componentes y versiones; una partida de presupuesto siempre congela una versión publicada del APU. El almacén registra el movimiento físico sin convertir el precio en saldo, y el cronograma se genera únicamente desde partidas publicadas que el usuario elige. Los documentos oficiales, líneas base y registros publicados son inmutables: una revisión, reversión o corrección crea otro registro que conserva el enlace con su origen.
 
-La interfaz no pide códigos técnicos. El usuario escribe nombres y selecciona ubicaciones; la aplicación genera identificadores internos y muestra rótulos sencillos como `Proyecto 01`, `Recurso 03`, `APU 07` y `Presupuesto 02`. Cuenca es la ciudad inicial y el navegador recuerda el último cantón elegido. El Excel es un adaptador de entrada/salida: sus códigos se conservan en `external_references` para trazabilidad, pero no gobiernan el modelo ni aparecen en el trabajo diario.
+La interfaz no pide códigos técnicos. El usuario escribe nombres y selecciona ubicaciones; la aplicación genera identificadores internos y muestra rótulos sencillos como `Proyecto 01`, `Recurso 03`, `APU 07` y `Presupuesto 02`. Paccha es la parroquia inicial y el navegador recuerda la última ubicación elegida. El Excel es un adaptador de entrada/salida: sus códigos se conservan en `external_references` para trazabilidad, pero no gobiernan el modelo ni aparecen en el trabajo diario.
 
 Las fórmulas de cálculo se expresan sobre valores técnicos `decimal` y se persisten en centavos enteros. Para equipo y mano de obra, el coeficiente efectivo se cuantiza primero a seis decimales:
 
@@ -147,32 +172,86 @@ erDiagram
     projects {
         uuid id PK
         int display_number
+        uuid client_id FK
+        uuid project_type_id FK
         uuid canton_id FK
         uuid parish_id FK
         string name
+        string responsible_name
+        decimal approx_area
+        int floor_count
+        date tentative_start_date
         decimal default_indirect_rate
         decimal default_tax_rate
         string status
     }
+    clients {
+        uuid id PK
+        int display_number
+        string name
+        string client_type
+        string identification UK
+        string email
+        datetime archived_at
+    }
+    project_types {
+        uuid id PK
+        string key UK
+        string name
+        int sort_order UK
+        boolean is_active
+    }
+    project_templates {
+        uuid id PK
+        uuid project_type_id FK
+        string key UK
+        string name
+        boolean is_system
+        boolean is_active
+    }
+    project_template_sections {
+        uuid id PK
+        uuid template_id FK
+        uuid work_classification_id FK
+        string name_override
+        int sort_order
+    }
+    location_catalog_releases {
+        uuid id PK
+        string version UK
+        date effective_date
+        string source_url
+        string checksum UK
+        datetime imported_at
+    }
     countries {
         uuid id PK
+        uuid source_release_id FK
         string iso_code UK
         string name
+        string official_code UK
     }
     provinces {
         uuid id PK
         uuid country_id FK
+        uuid source_release_id FK
         string name
+        string official_code UK
     }
     cantons {
         uuid id PK
         uuid province_id FK
+        uuid source_release_id FK
         string name
+        string official_code UK
     }
     parishes {
         uuid id PK
         uuid canton_id FK
+        uuid source_release_id FK
         string name
+        string official_code UK
+        string parish_type
     }
     work_classifications {
         uuid id PK
@@ -307,6 +386,15 @@ erDiagram
         int next_value
     }
 
+    clients o|--o{ projects : "client_id RESTRICT"
+    project_types o|--o{ projects : "project_type_id RESTRICT"
+    project_types ||--o{ project_templates : "project_type_id"
+    project_templates ||--o{ project_template_sections : "template_id CASCADE"
+    work_classifications ||--o{ project_template_sections : "work_classification_id"
+    location_catalog_releases o|--o{ countries : "source_release_id"
+    location_catalog_releases o|--o{ provinces : "source_release_id"
+    location_catalog_releases o|--o{ cantons : "source_release_id"
+    location_catalog_releases o|--o{ parishes : "source_release_id"
     countries ||--o{ provinces : "country_id"
     provinces ||--o{ cantons : "province_id"
     cantons ||--o{ parishes : "canton_id"
@@ -555,11 +643,11 @@ erDiagram
 
 El presupuesto sigue siendo dueño de sus partidas y el cronograma solo guarda la asignación normalizada. `schedules.budget_id` es único y el proyecto se obtiene a través del presupuesto; no se repite `project_id`. Las dependencias son filas FK, no listas JSON. Una línea base copia valores planificados inmutables; su `activity_id` es identidad de origen dentro del snapshot y deliberadamente no conserva una FK viva que pudiera borrar la historia. Una corrección de avance añade otro registro mediante `supersedes_entry_id`.
 
-Los catálogos y las relaciones operativas están normalizados: país, provincia, cantón, parroquia y clasificación se guardan una vez y se referencian por clave foránea. En un precio se exige exactamente un nivel de ubicación (`country_id`, `province_id`, `canton_id` o `parish_id`), evitando textos repetidos o ubicaciones contradictorias. Las claves `code` que aún existen son identificadores internos o referencias de interoperabilidad.
+Los catálogos y las relaciones operativas están normalizados: cliente, tipo de proyecto, plantilla, país, provincia, cantón, parroquia y clasificación se guardan una vez y se referencian por clave foránea. Las secciones de plantilla son un puente entre una plantilla y el catálogo de clasificaciones; no repiten precios ni partidas. En un precio se exige exactamente un nivel de ubicación (`country_id`, `province_id`, `canton_id` o `parish_id`), evitando textos repetidos o ubicaciones contradictorias. Las claves `code` que aún existen son identificadores internos o referencias de interoperabilidad.
 
 No se afirma una 3FN estricta para cada columna. Existen desnormalizaciones deliberadas y comprobables: totales monetarios materializados para reproducibilidad, precios congelados de componentes y partidas, copias de línea base, referencias polimórficas `entity_type + entity_id`, detalles externos JSON y algunos campos heredados de clasificación/ubicación conservados durante la transición al catálogo. Estas excepciones priorizan inmutabilidad, auditoría e interoperabilidad y están protegidas por reglas de dominio y pruebas.
 
-Al eliminar un proyecto sin planificación oficial, se borran en cascada sus cronogramas borrador, calendarios, presupuestos, rubros, partidas, ajustes, APUs propios, versiones, componentes y mediciones. También se eliminan documentos de inventario que seguían como borrador y asociaciones `warehouse_projects`. Los documentos de inventario ya publicados o revertidos se conservan como libro histórico y su `project_id` pasa a `NULL`. No se borran unidades, recursos, precios, bodegas ni APUs generales porque son bancos compartidos. Si una copia apuntaba a un APU de origen o una revisión anterior, ese enlace se pone en `NULL` cuando corresponde para no dejar claves foráneas rotas. El evento de auditoría de la eliminación se conserva.
+Al eliminar un proyecto sin planificación oficial, se borran en cascada sus cronogramas borrador, calendarios, presupuestos, rubros, partidas, ajustes, APUs propios, versiones, componentes y mediciones. También se eliminan documentos de inventario que seguían como borrador y asociaciones `warehouse_projects`. Los documentos de inventario ya publicados o revertidos se conservan como libro histórico y su `project_id` pasa a `NULL`. No se borran clientes, tipos, plantillas, unidades, recursos, precios, bodegas ni APUs generales porque son bancos compartidos. Si una copia apuntaba a un APU de origen o una revisión anterior, ese enlace se pone en `NULL` cuando corresponde para no dejar claves foráneas rotas. El evento de auditoría de la eliminación se conserva.
 
 Si el cronograma ya tiene una línea base, un avance o un plan semanal bloqueado, eliminar responde `409 PROJECT_HAS_OFFICIAL_SCHEDULE`: esos registros no se destruyen y se debe **archivar** la obra. Archivar mantiene la trazabilidad y archiva también su cronograma.
 
@@ -574,10 +662,45 @@ classDiagram
     class Project {
         +display_number
         +name
+        +client_id
+        +responsible_name
+        +project_type_id
         +canton_id
         +parish_id
+        +approx_area
+        +floor_count
+        +tentative_start_date
         +default_indirect_rate
         +default_tax_rate
+    }
+    class Client {
+        +display_number
+        +name
+        +client_type
+        +identification
+        +archived_at
+    }
+    class ProjectType {
+        +key
+        +name
+        +sort_order
+        +is_active
+    }
+    class ProjectTemplate {
+        +key
+        +name
+        +is_system
+        +is_active
+    }
+    class ProjectTemplateSection {
+        +work_classification_id
+        +name_override
+        +sort_order
+    }
+    class LocationCatalogRelease {
+        +version
+        +effective_date
+        +checksum
     }
     class Unit {
         +code
@@ -795,6 +918,13 @@ classDiagram
         +lock_weekly_plan()
     }
 
+    Client "0..1" <-- "0..*" Project : client_id
+    ProjectType "0..1" <-- "0..*" Project : project_type_id
+    ProjectType "1" *-- "0..*" ProjectTemplate
+    ProjectTemplate "1" *-- "1..*" ProjectTemplateSection
+    WorkClassification "1" <-- "0..*" ProjectTemplateSection
+    LocationCatalogRelease "0..1" <-- "0..*" Canton : source
+    LocationCatalogRelease "0..1" <-- "0..*" Parish : source
     Project "0..1" <-- "0..*" Apu : project_id
     Canton "1" <-- "0..*" Project
     Parish "0..1" <-- "0..*" Project
@@ -867,7 +997,11 @@ Los estereotipos `<<module>>` representan módulos Python reales, no clases inve
 flowchart LR
     actor[Arquitecto / Usuario local]
     subgraph config[Configuración]
-        project[Crear proyecto]
+        client[Registrar o reutilizar cliente]
+        project[Crear ficha completa de proyecto]
+        location[Buscar ubicación DPA oficial]
+        template[Elegir plantilla o empezar vacío]
+        dashboard[Consultar tablero y siguientes acciones]
         units[Registrar unidades]
         resources[Registrar recursos]
         prices[Registrar historial de precios]
@@ -903,12 +1037,16 @@ flowchart LR
         commitments[Planificar seis semanas y compromisos]
         ppc[Consultar PPC]
     end
-    actor --> project & units & resources & prices
+    actor --> client & project & location & template & dashboard & units & resources & prices
     actor --> apu & copy & deleteproject & classification & audit
     actor --> createbudget & summary & import & exportapu & exportbudget
     actor --> balance & receipt & transfer & consumption & return & reverse
     actor --> generate & dependency & baseline & progress & constraints & commitments & ppc
     resources --> prices
+    client --> project
+    location --> project
+    template --> project
+    project --> dashboard
     prices --> apu
     apu --> createbudget
     classification --> createbudget
@@ -924,6 +1062,40 @@ flowchart LR
 ```
 
 ## Diagramas de secuencia
+
+### Alta atómica y tablero del proyecto
+
+```mermaid
+sequenceDiagram
+    actor Usuario as Arquitecto / usuario local
+    participant React
+    participant API as projects.router
+    participant Service as projects.service
+    participant DB as PostgreSQL
+    Usuario->>React: completa cliente, ubicación, tipo y plantilla
+    Note over React: no existe escritura antes de confirmar
+    React->>API: POST /api/v1/projects/onboard
+    API->>Service: ProjectOnboardingCreate validado
+    Service->>DB: BEGIN
+    Service->>DB: valida cliente/tipo/plantilla/parroquia activa
+    opt cliente nuevo
+        Service->>DB: INSERT Client + AuditEvent
+    end
+    Service->>DB: INSERT Project + calendario lunes-sábado
+    opt plantilla elegida
+        Service->>DB: INSERT Budget draft + capítulos vacíos
+    end
+    alt cualquier paso falla
+        Service->>DB: ROLLBACK completo
+        API-->>React: error estable; el borrador visual se conserva
+    else todo válido
+        Service->>DB: COMMIT único
+        API-->>React: ProjectOnboardingRead
+        React->>API: GET /projects/{id}/dashboard?as_of=fecha
+        API->>DB: lee presupuesto, cronograma, ejecución y alertas
+        API-->>React: métricas reales o N/D con warning_codes
+    end
+```
 
 ### Flujo operativo
 
@@ -1292,7 +1464,7 @@ Abrir:
 - Documentación API: <http://localhost:8000/docs>
 - Salud API: <http://localhost:8000/health>
 
-Con `SEED_DEMO=true` se crea una sola vez el caso `Casa Bellavista`: dos unidades, un recurso con precio de Cuenca, un APU publicado y un presupuesto publicado. El sembrado es idempotente y no duplica registros al reiniciar.
+Los catálogos DPA, clasificaciones, tipos y plantillas se cargan siempre desde archivos locales versionados. Con `SEED_DEMO=true` se crea además, una sola vez, el caso `Casa Bellavista`: dos unidades, un recurso con precio de Cuenca, un APU publicado y un presupuesto publicado. Ambos sembrados son idempotentes y no duplican registros al reiniciar.
 
 ### Importar el presupuesto Excel de referencia
 
@@ -1361,6 +1533,13 @@ npm run build
 npm run e2e
 ```
 
+La aceptación de alta y tablero se puede ejecutar de forma aislada con:
+
+```powershell
+cd frontend
+npx playwright test e2e/project-onboarding.spec.ts
+```
+
 ## Migraciones y respaldo
 
 Crear una migración después de cambiar modelos:
@@ -1382,6 +1561,15 @@ Restaurar en una base vacía:
 ```powershell
 Get-Content arquiplanet-backup.sql | docker compose exec -T db psql -U arquiplanet arquiplanet
 ```
+
+Antes de migrar una base con datos reales, crea el respaldo y verifica que la migración aplicada y la cabeza coincidan:
+
+```powershell
+docker compose exec -T backend alembic current
+docker compose exec -T backend alembic heads
+```
+
+Para esta entrega ambos comandos deben señalar `0009_project_foundation`. Después de actualizar, comprueba `/health`, `/api/v1/locations/catalog-release`, Paccha en `/api/v1/locations/default` y el conteo de tipos/plantillas antes de permitir nuevas altas.
 
 ## Alcance de esta primera versión
 
