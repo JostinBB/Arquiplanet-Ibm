@@ -552,3 +552,40 @@ class PpcRead(StrictSchema):
     @field_serializer("ppc_percent")
     def serialize_percent(self, value: Decimal | None) -> str | None:
         return format(value, ".2f") if value is not None else None
+
+
+class ActivityActualStateRead(StrictSchema):
+    activity_id: UUID
+    actual_start: date | None
+    actual_finish: date | None
+    cumulative_quantity: Decimal
+    remaining_duration_days: int | None
+    observed_productivity: Decimal | None
+    status: str
+
+    @field_serializer("cumulative_quantity", "observed_productivity")
+    def serialize_decimal(self, value: Decimal | None) -> str | None:
+        return format(value, ".6f") if value is not None else None
+
+
+class ForecastRequest(StrictSchema):
+    status_date: date
+
+
+class ForecastActivityRead(StrictSchema):
+    activity_id: UUID
+    actual_start: date | None
+    actual_finish: date | None
+    forecast_start: date | None
+    forecast_finish: date | None
+    remaining_duration_days: int
+    calendar_source: str
+    warning_codes: list[str]
+
+
+class ForecastRead(StrictSchema):
+    schedule_id: UUID
+    status_date: date
+    projected_finish: date | None
+    activities: list[ForecastActivityRead]
+    warning_codes: list[str]

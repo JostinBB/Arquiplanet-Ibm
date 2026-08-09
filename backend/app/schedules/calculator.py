@@ -60,6 +60,42 @@ class CpmActivityResult:
     is_critical: bool
 
 
+@dataclass(frozen=True, slots=True)
+class ForecastActivitySpec:
+    activity_id: Hashable
+    planned_duration_days: int | None
+    actual_start: date | None = None
+    actual_finish: date | None = None
+    remaining_duration_days: int | None = None
+    status: str = "not_started"
+
+    def __post_init__(self) -> None:
+        if self.planned_duration_days is not None and self.planned_duration_days < 0:
+            raise ValueError("La duración planificada no puede ser negativa.")
+        if self.remaining_duration_days is not None and self.remaining_duration_days < 0:
+            raise ValueError("La duración restante no puede ser negativa.")
+
+
+@dataclass(frozen=True, slots=True)
+class ForecastActivityResult:
+    activity_id: Hashable
+    actual_start: date | None
+    actual_finish: date | None
+    forecast_start: date | None
+    forecast_finish: date | None
+    remaining_duration_days: int
+    calendar_source: str
+    warning_codes: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ScheduleForecastResult:
+    status_date: date
+    projected_finish: date | None
+    activities: Mapping[Hashable, ForecastActivityResult]
+    warning_codes: tuple[str, ...]
+
+
 def duration_days(
     quantity: Decimal,
     daily_productivity: Decimal | None,
@@ -249,6 +285,125 @@ def calculate_cpm(
             is_critical=total_float == 0,
         )
     return results
+
+
+def _forecast_finish(
+    start: date, duration_days: int, calendar: CalendarSpec
+) -> date:
+    if duration_days <= 0:
+        return start
+    return add_working_days(start, duration_days - 1, calendar)
+
+
+def calculate_forecast(
+    activities: Iterable[ForecastActivitySpec],
+    dependencies: Iterable[DependencySpec],
+    *,
+    status_date: date,
+    default_calendar: CalendarSpec,
+    calendars_by_activity: Mapping[Hashable, CalendarSpec],
+) -> ScheduleForecastResult:
+    activity_list = list(activities)
+    dependency_list = list(dependencies)
+    activity_map = {activity.activity_id: activity for activity in activity_list}
+    if len(activity_map) != len(activity_list):
+        raise ValueError("Las actividades del pronóstico no pueden estar duplicadas.")
+    order = _topological_order(activity_map, dependency_list)
+    incoming: dict[Hashable, list[DependencySpec]] = defaultdict(list)
+    for dependency in dependency_list:
+        incoming[dependency.successor_id].append(dependency)
+
+    results: dict[Hashable, ForecastActivityResult] = {}
+    global_warnings: list[str] = []
+    for activity_id in order:
+        activity = activity_map[activity_id]
+        calendar = calendars_by_activity.get(activity_id, default_calendar)
+        calendar_source = "activity" if activity_id in calendars_by_activity else "schedule"
+        warnings: list[str] = []
+        remaining = activity.remaining_duration_days
+        if remaining is None:
+            remaining = activity.planned_duration_days
+        if remaining is None:
+            remaining = 0
+            warnings.append("MISSING_REMAINING_ESTIMATE")
+
+        if activity.actual_finish is not None or activity.status == "completed":
+            start = activity.actual_start or activity.actual_finish
+            finish = activity.actual_finish or start
+            remaining = 0
+        elif activity.actual_start is not None or activity.status in {"in_progress", "suspended"}:
+            start = activity.actual_start
+            if activity.status == "suspended":
+                finish = None
+                warnings.append("ACTIVITY_SUSPENDED")
+            else:
+                remaining_start = add_working_days(
+                    status_date + timedelta(days=1), 0, calendar
+                )
+                finish = _forecast_finish(remaining_start, remaining, calendar)
+        else:
+            candidate = add_working_days(status_date + timedelta(days=1), 0, calendar)
+            for dependency in incoming[activity_id]:
+                predecessor = results[dependency.predecessor_id]
+                if dependency.dependency_type in {"FS", "FF"}:
+                    anchor = predecessor.forecast_finish
+                else:
+                    anchor = predecessor.forecast_start
+                if anchor is None:
+                    warnings.append("PREDECESSOR_FORECAST_MISSING")
+                    continue
+                if dependency.dependency_type == "FS":
+                    dependency_candidate = add_working_days(
+                        anchor + timedelta(days=1), dependency.lag_days, calendar
+                    )
+                elif dependency.dependency_type == "SS":
+                    dependency_candidate = add_working_days(
+                        anchor, dependency.lag_days, calendar
+                    )
+                elif dependency.dependency_type == "FF":
+                    required_finish = add_working_days(anchor, dependency.lag_days, calendar)
+                    dependency_candidate = add_working_days(
+                        required_finish, -max(remaining - 1, 0), calendar
+                    )
+                else:  # SF
+                    required_finish = add_working_days(anchor, dependency.lag_days, calendar)
+                    dependency_candidate = add_working_days(
+                        required_finish, -max(remaining - 1, 0), calendar
+                    )
+                candidate = max(candidate, dependency_candidate)
+            start = candidate
+            finish = _forecast_finish(start, remaining, calendar)
+
+        if activity.actual_start is not None:
+            for dependency in incoming[activity_id]:
+                predecessor = results[dependency.predecessor_id]
+                if (
+                    dependency.dependency_type == "FS"
+                    and predecessor.forecast_finish is not None
+                    and activity.actual_start <= predecessor.forecast_finish
+                ):
+                    warnings.append("ACTUAL_LOGIC_CONFLICT")
+        global_warnings.extend(warnings)
+        results[activity_id] = ForecastActivityResult(
+            activity_id=activity_id,
+            actual_start=activity.actual_start,
+            actual_finish=activity.actual_finish,
+            forecast_start=start,
+            forecast_finish=finish,
+            remaining_duration_days=remaining,
+            calendar_source=calendar_source,
+            warning_codes=tuple(dict.fromkeys(warnings)),
+        )
+
+    finishes = [
+        result.forecast_finish for result in results.values() if result.forecast_finish is not None
+    ]
+    return ScheduleForecastResult(
+        status_date=status_date,
+        projected_finish=max(finishes) if finishes else None,
+        activities=results,
+        warning_codes=tuple(dict.fromkeys(global_warnings)),
+    )
 
 
 def calculate_ppc(completed: int, not_completed: int) -> Decimal | None:

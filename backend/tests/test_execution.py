@@ -279,3 +279,69 @@ def test_project_with_published_execution_cannot_be_deleted(client, planned_proj
 
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "PROJECT_HAS_OFFICIAL_EXECUTION"
+
+
+def test_actual_state_is_derived_from_effective_published_reports(client, planned_project):
+    first = client.post(
+        "/api/v1/daily-reports", json=daily_payload(planned_project)
+    ).json()
+    client.post(f"/api/v1/daily-reports/{first['id']}/publish")
+
+    payload = daily_payload(planned_project)
+    payload["report_date"] = "2026-08-06"
+    payload["activities"][0].update({
+        "entry_status": "completed",
+        "quantity_today": "8.000000",
+        "remaining_duration_days": 0,
+    })
+    second = client.post("/api/v1/daily-reports", json=payload).json()
+    client.post(f"/api/v1/daily-reports/{second['id']}/publish")
+
+    response = client.get(
+        f"/api/v1/schedules/{planned_project.schedule_id}/actual-state",
+        params={"status_date": "2026-08-06"},
+    )
+
+    assert response.status_code == 200, response.text
+    state = response.json()[0]
+    assert state["actual_start"] == "2026-08-05"
+    assert state["actual_finish"] == "2026-08-06"
+    assert state["cumulative_quantity"] == "10.000000"
+    assert state["remaining_duration_days"] == 0
+    assert state["status"] == "completed"
+
+
+def test_activity_calendar_override_must_belong_to_same_project(
+    client, session, planned_project
+):
+    canton = session.scalar(select(Canton).where(Canton.name == "Cuenca"))
+    other_project = Project(
+        display_number=82,
+        code="PRJ-OTHER-CALENDAR",
+        name="Otra obra",
+        canton_id=canton.id,
+        base_date=date(2026, 8, 1),
+    )
+    session.add(other_project)
+    session.flush()
+    other_calendar = WorkCalendar(
+        project_id=other_project.id,
+        name="Calendario ajeno",
+        hours_per_day=Decimal("8.000000"),
+        timezone="America/Guayaquil",
+        is_default=True,
+    )
+    session.add(other_calendar)
+    session.commit()
+
+    response = client.post(
+        f"/api/v1/schedules/{planned_project.schedule_id}/activities",
+        json={
+            "name": "Actividad con calendario ajeno",
+            "duration_days": 1,
+            "work_calendar_id": str(other_calendar.id),
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "CALENDAR_PROJECT_MISMATCH"

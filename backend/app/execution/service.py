@@ -9,6 +9,7 @@ from app.core.audit import write_audit_event
 from app.core.errors import DomainError
 from app.costs.calculator import item_total
 from app.execution import repository
+from app.execution.calculator import activity_actual_states
 from app.execution.models import DailyActivityEntry, DailyReport, ExecutionCostEntry
 from app.execution.schemas import DailyReportCreate, DailyReportUpdate
 from app.projects import repository as project_repository
@@ -395,3 +396,12 @@ def delete_report(session: Session, report_id: UUID, correlation_id: UUID) -> No
     except Exception:
         session.rollback()
         raise
+
+
+def actual_states(session: Session, schedule_id: UUID, status_date):
+    schedule = schedule_repository.get_schedule(session, schedule_id)
+    if schedule is None:
+        raise DomainError("SCHEDULE_NOT_FOUND", "Cronograma no encontrado.", status_code=404)
+    activities = schedule_repository.list_activities(session, schedule_id)
+    reports = repository.published_reports_through(session, schedule_id, status_date)
+    return activity_actual_states((activity.id for activity in activities), reports)

@@ -56,3 +56,15 @@ def list_reports(
             .limit(limit)
         ).all()
     )
+
+
+def published_reports_through(
+    session: Session, schedule_id: UUID, status_date: date
+) -> list[DailyReport]:
+    return list_reports(
+        session,
+        schedule_id=schedule_id,
+        through_date=status_date,
+        limit=100,
+        offset=0,
+    )

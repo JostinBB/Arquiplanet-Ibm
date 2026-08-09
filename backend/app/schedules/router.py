@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
@@ -10,6 +11,7 @@ from app.schedules import repository, service
 from app.schedules.schemas import (
     ActivityCreate,
     ActivityRead,
+    ActivityActualStateRead,
     ActivityUpdate,
     BaselineCreate,
     BaselineRead,
@@ -22,6 +24,8 @@ from app.schedules.schemas import (
     DependencyCreate,
     DependencyRead,
     PpcRead,
+    ForecastRead,
+    ForecastRequest,
     ProgressCreate,
     ProgressRead,
     ScheduleCreate,
@@ -458,3 +462,25 @@ def delete_commitment(
 @router.get("/{schedule_id}/ppc", response_model=list[PpcRead])
 def get_ppc(schedule_id: UUID, session: SessionDependency):
     return service.ppc_summary(session, schedule_id)
+
+
+@router.get(
+    "/{schedule_id}/actual-state", response_model=list[ActivityActualStateRead]
+)
+def get_actual_state(
+    schedule_id: UUID,
+    status_date: date,
+    session: SessionDependency,
+):
+    from app.execution.service import actual_states
+
+    return actual_states(session, schedule_id, status_date)
+
+
+@router.post("/{schedule_id}/forecast", response_model=ForecastRead)
+def forecast_schedule(
+    schedule_id: UUID,
+    data: ForecastRequest,
+    session: SessionDependency,
+):
+    return service.forecast_schedule(session, schedule_id, data.status_date)

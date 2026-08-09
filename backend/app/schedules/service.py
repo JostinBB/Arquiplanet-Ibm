@@ -1,5 +1,5 @@
 from collections import defaultdict
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -16,8 +16,10 @@ from app.schedules.calculator import (
     ActivitySpec,
     CalendarSpec,
     DependencySpec,
+    ForecastActivitySpec,
     ScheduleCycleError,
     calculate_cpm,
+    calculate_forecast,
     calculate_ppc,
     duration_days,
     validate_acyclic,
@@ -721,6 +723,26 @@ def generate_from_budget(
     return require_schedule(session, schedule.id)
 
 
+def _validate_activity_calendar(
+    session: Session, schedule: Schedule, calendar_id: UUID | None
+) -> None:
+    if calendar_id is None:
+        return
+    calendar = repository.get_calendar(session, calendar_id)
+    budget = session.get(Budget, schedule.budget_id)
+    if (
+        calendar is None
+        or calendar.archived_at is not None
+        or budget is None
+        or calendar.project_id != budget.project_id
+    ):
+        raise DomainError(
+            "CALENDAR_PROJECT_MISMATCH",
+            "El calendario de la actividad debe pertenecer a esta obra.",
+            field="work_calendar_id",
+        )
+
+
 def add_activity(
     session: Session,
     schedule_id: UUID,
@@ -728,6 +750,7 @@ def add_activity(
     correlation_id: UUID,
 ) -> ScheduleActivity:
     schedule = require_schedule(session, schedule_id, for_update=True)
+    _validate_activity_calendar(session, schedule, data.work_calendar_id)
     if data.parent_id is not None:
         _require_activity(session, schedule.id, data.parent_id)
     quantity = data.planned_quantity
@@ -820,6 +843,8 @@ def update_activity(
             status_code=409,
             field="row_version",
         )
+    if "work_calendar_id" in data.model_fields_set:
+        _validate_activity_calendar(session, schedule, data.work_calendar_id)
     if "parent_id" in data.model_fields_set and data.parent_id is not None:
         if data.parent_id == activity.id:
             raise DomainError(
@@ -1125,6 +1150,82 @@ def recalculate_schedule(
     )
     session.commit()
     return require_schedule(session, schedule.id)
+
+
+def forecast_schedule(session: Session, schedule_id: UUID, status_date: date) -> dict:
+    from app.execution.service import actual_states
+
+    schedule = require_schedule(session, schedule_id)
+    activities = repository.list_activities(session, schedule.id)
+    dependencies = repository.list_dependencies(session, schedule.id)
+    state_by_id = {
+        state.activity_id: state
+        for state in actual_states(session, schedule.id, status_date)
+    }
+    default_calendar = repository.get_calendar(session, schedule.work_calendar_id)
+    if default_calendar is None:
+        raise DomainError(
+            "CALENDAR_NOT_FOUND", "No se encontró el calendario.", status_code=404
+        )
+    calendars_by_activity: dict[UUID, CalendarSpec] = {}
+    for calendar_id in {
+        activity.work_calendar_id
+        for activity in activities
+        if activity.work_calendar_id is not None
+    }:
+        calendar = repository.get_calendar(session, calendar_id)
+        if calendar is None:
+            raise DomainError(
+                "CALENDAR_NOT_FOUND", "No se encontró el calendario de una actividad.", status_code=404
+            )
+        for activity in activities:
+            if activity.work_calendar_id == calendar_id:
+                calendars_by_activity[activity.id] = _calendar_spec(calendar)
+
+    result = calculate_forecast(
+        activities=[
+            ForecastActivitySpec(
+                activity_id=activity.id,
+                planned_duration_days=activity.duration_days,
+                actual_start=state_by_id[activity.id].actual_start,
+                actual_finish=state_by_id[activity.id].actual_finish,
+                remaining_duration_days=state_by_id[activity.id].remaining_duration_days,
+                status=state_by_id[activity.id].status,
+            )
+            for activity in activities
+        ],
+        dependencies=[
+            DependencySpec(
+                predecessor_id=dependency.predecessor_id,
+                successor_id=dependency.successor_id,
+                dependency_type=dependency.dependency_type,
+                lag_days=dependency.lag_days,
+            )
+            for dependency in dependencies
+        ],
+        status_date=status_date,
+        default_calendar=_calendar_spec(default_calendar),
+        calendars_by_activity=calendars_by_activity,
+    )
+    return {
+        "schedule_id": schedule.id,
+        "status_date": result.status_date,
+        "projected_finish": result.projected_finish,
+        "activities": [
+            {
+                "activity_id": item.activity_id,
+                "actual_start": item.actual_start,
+                "actual_finish": item.actual_finish,
+                "forecast_start": item.forecast_start,
+                "forecast_finish": item.forecast_finish,
+                "remaining_duration_days": item.remaining_duration_days,
+                "calendar_source": item.calendar_source,
+                "warning_codes": list(item.warning_codes),
+            }
+            for item in result.activities.values()
+        ],
+        "warning_codes": list(result.warning_codes),
+    }
 
 
 def create_baseline(
