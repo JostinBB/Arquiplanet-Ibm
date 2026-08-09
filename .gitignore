@@ -12,6 +12,7 @@ dist/
 playwright-report/
 test-results/
 output/playwright/
+tmp/
 *.db
 *.sqlite
 *.sqlite3

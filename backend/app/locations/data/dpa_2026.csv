@@ -1,0 +1,1319 @@
+country_code,country_name,province_code,province_name,canton_code,canton_name,parish_code,parish_name,parish_type,is_active
+EC,Ecuador,01,Azuay,0101,Cuenca,010101,Bellavista,urban,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010102,Cañaribamba,urban,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010103,El Batán,urban,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010104,El Sagrario,urban,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010105,El Vecino,urban,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010106,Gil Ramírez Dávalos,urban,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010107,Huaynacápac,urban,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010108,Machángara,urban,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010109,Monay,urban,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010110,San Blas,urban,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010111,San Sebastián,urban,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010112,Sucre,urban,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010113,Totoracocha,urban,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010114,Yanuncay,urban,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010115,Hermano Miguel,urban,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010150,Cuenca,urban,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010151,Baños,rural,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010152,Cumbe,rural,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010153,Chaucha,rural,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010154,Checa,rural,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010155,Chiquintad,rural,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010156,Llacao,rural,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010157,Molleturo,rural,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010158,Nulti,rural,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010159,Octavio Cordero Palacios,rural,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010160,Paccha,rural,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010161,Quingeo,rural,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010162,Ricaurte,rural,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010163,San Joaquín,rural,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010164,Santa Ana,rural,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010165,Sayausí,rural,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010166,Sidcay,rural,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010167,Sinincay,rural,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010168,Tarqui,rural,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010169,Turi,rural,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010170,Valle,rural,true
+EC,Ecuador,01,Azuay,0101,Cuenca,010171,Victoria del Portete,rural,true
+EC,Ecuador,01,Azuay,0102,Girón,010250,Girón,urban,true
+EC,Ecuador,01,Azuay,0102,Girón,010251,La Asunción,rural,true
+EC,Ecuador,01,Azuay,0102,Girón,010252,San Gerardo,rural,true
+EC,Ecuador,01,Azuay,0103,Gualaceo,010350,Gualaceo,urban,true
+EC,Ecuador,01,Azuay,0103,Gualaceo,010352,Daniel Córdova Toral,rural,true
+EC,Ecuador,01,Azuay,0103,Gualaceo,010353,Jadán,rural,true
+EC,Ecuador,01,Azuay,0103,Gualaceo,010354,Mariano Moreno,rural,true
+EC,Ecuador,01,Azuay,0103,Gualaceo,010356,Remigio Crespo Toral,rural,true
+EC,Ecuador,01,Azuay,0103,Gualaceo,010357,San Juan,rural,true
+EC,Ecuador,01,Azuay,0103,Gualaceo,010358,Zhidmad,rural,true
+EC,Ecuador,01,Azuay,0103,Gualaceo,010359,Luis Cordero Vega,rural,true
+EC,Ecuador,01,Azuay,0103,Gualaceo,010360,Simón Bolívar,rural,true
+EC,Ecuador,01,Azuay,0104,Nabón,010450,Nabón,urban,true
+EC,Ecuador,01,Azuay,0104,Nabón,010451,Cochapata,rural,true
+EC,Ecuador,01,Azuay,0104,Nabón,010452,El Progreso,rural,true
+EC,Ecuador,01,Azuay,0104,Nabón,010453,Las Nieves,rural,true
+EC,Ecuador,01,Azuay,0105,Paute,010550,Paute,urban,true
+EC,Ecuador,01,Azuay,0105,Paute,010552,Bulán,rural,true
+EC,Ecuador,01,Azuay,0105,Paute,010553,Chicán,rural,true
+EC,Ecuador,01,Azuay,0105,Paute,010554,El Cabo,rural,true
+EC,Ecuador,01,Azuay,0105,Paute,010556,Guarainag,rural,true
+EC,Ecuador,01,Azuay,0105,Paute,010559,San Cristóbal,rural,true
+EC,Ecuador,01,Azuay,0105,Paute,010561,Tomebamba,rural,true
+EC,Ecuador,01,Azuay,0105,Paute,010562,Dug Dug,rural,true
+EC,Ecuador,01,Azuay,0106,Pucará,010650,Pucará,urban,true
+EC,Ecuador,01,Azuay,0106,Pucará,010652,San Rafael de Sharug,rural,true
+EC,Ecuador,01,Azuay,0107,San Fernando,010750,San Fernando,urban,true
+EC,Ecuador,01,Azuay,0107,San Fernando,010751,Chumblín,rural,true
+EC,Ecuador,01,Azuay,0108,Santa Isabel,010850,Santa Isabel,urban,true
+EC,Ecuador,01,Azuay,0108,Santa Isabel,010851,Abdón Calderón,rural,true
+EC,Ecuador,01,Azuay,0108,Santa Isabel,010852,El Carmen de Pijilí,rural,true
+EC,Ecuador,01,Azuay,0108,Santa Isabel,010853,Shaglli,rural,true
+EC,Ecuador,01,Azuay,0108,Santa Isabel,010854,San Salvador de Cañaribamba,rural,true
+EC,Ecuador,01,Azuay,0109,Sígsig,010950,Sígsig,urban,true
+EC,Ecuador,01,Azuay,0109,Sígsig,010951,Cuchil,rural,true
+EC,Ecuador,01,Azuay,0109,Sígsig,010952,Jima,rural,true
+EC,Ecuador,01,Azuay,0109,Sígsig,010953,Güel,rural,true
+EC,Ecuador,01,Azuay,0109,Sígsig,010954,Ludo,rural,true
+EC,Ecuador,01,Azuay,0109,Sígsig,010955,San Bartolomé,rural,true
+EC,Ecuador,01,Azuay,0109,Sígsig,010956,San José de Raranga,rural,true
+EC,Ecuador,01,Azuay,0110,Oña,011050,San Felipe de Oña,urban,true
+EC,Ecuador,01,Azuay,0110,Oña,011051,Susudel,rural,true
+EC,Ecuador,01,Azuay,0111,Chordeleg,011150,Chordeleg,urban,true
+EC,Ecuador,01,Azuay,0111,Chordeleg,011151,Principal,rural,true
+EC,Ecuador,01,Azuay,0111,Chordeleg,011152,La Unión,rural,true
+EC,Ecuador,01,Azuay,0111,Chordeleg,011153,Luis Galarza Orellana,rural,true
+EC,Ecuador,01,Azuay,0111,Chordeleg,011154,San Martín de Puzhio,rural,true
+EC,Ecuador,01,Azuay,0112,El Pan,011250,El Pan,urban,true
+EC,Ecuador,01,Azuay,0112,El Pan,011253,San Vicente,rural,true
+EC,Ecuador,01,Azuay,0113,Sevilla de Oro,011350,Sevilla de Oro,urban,true
+EC,Ecuador,01,Azuay,0113,Sevilla de Oro,011351,Amaluza,rural,true
+EC,Ecuador,01,Azuay,0113,Sevilla de Oro,011352,Palmas,rural,true
+EC,Ecuador,01,Azuay,0114,Guachapala,011450,Guachapala,urban,true
+EC,Ecuador,01,Azuay,0115,Camilo Ponce Enríquez,011550,Camilo Ponce Enríquez,urban,true
+EC,Ecuador,02,Bolívar,0201,Guaranda,020101,Ángel Polibio Cháves,urban,true
+EC,Ecuador,02,Bolívar,0201,Guaranda,020102,Gabriel Ignacio Veintimilla,urban,true
+EC,Ecuador,02,Bolívar,0201,Guaranda,020103,Guanujo,urban,true
+EC,Ecuador,02,Bolívar,0201,Guaranda,020150,Guaranda,urban,true
+EC,Ecuador,02,Bolívar,0201,Guaranda,020151,Facundo Vela,rural,true
+EC,Ecuador,02,Bolívar,0201,Guaranda,020153,Julio E. Moreno,rural,true
+EC,Ecuador,02,Bolívar,0201,Guaranda,020155,Salinas,rural,true
+EC,Ecuador,02,Bolívar,0201,Guaranda,020156,San Lorenzo,rural,true
+EC,Ecuador,02,Bolívar,0201,Guaranda,020157,San Simón,rural,true
+EC,Ecuador,02,Bolívar,0201,Guaranda,020158,Santa Fe,rural,true
+EC,Ecuador,02,Bolívar,0201,Guaranda,020159,Simiátug,rural,true
+EC,Ecuador,02,Bolívar,0201,Guaranda,020160,San Luis de Pambil,rural,true
+EC,Ecuador,02,Bolívar,0202,Chillanes,020250,Chillanes,urban,true
+EC,Ecuador,02,Bolívar,0202,Chillanes,020251,San José del Tambo,rural,true
+EC,Ecuador,02,Bolívar,0203,Chimbo,020350,San José de Chimbo,urban,true
+EC,Ecuador,02,Bolívar,0203,Chimbo,020351,Asunción,rural,true
+EC,Ecuador,02,Bolívar,0203,Chimbo,020353,La Magdalena,rural,true
+EC,Ecuador,02,Bolívar,0203,Chimbo,020354,San Sebastián,rural,true
+EC,Ecuador,02,Bolívar,0203,Chimbo,020355,Telimbela,rural,true
+EC,Ecuador,02,Bolívar,0204,Echeandía,020450,Echeandía,urban,true
+EC,Ecuador,02,Bolívar,0205,San Miguel,020550,San Miguel,urban,true
+EC,Ecuador,02,Bolívar,0205,San Miguel,020551,Balsapamba,rural,true
+EC,Ecuador,02,Bolívar,0205,San Miguel,020552,Bilován,rural,true
+EC,Ecuador,02,Bolívar,0205,San Miguel,020553,Régulo de Mora,rural,true
+EC,Ecuador,02,Bolívar,0205,San Miguel,020554,San Pablo,rural,true
+EC,Ecuador,02,Bolívar,0205,San Miguel,020555,Santiago,rural,true
+EC,Ecuador,02,Bolívar,0205,San Miguel,020556,San Vicente,rural,true
+EC,Ecuador,02,Bolívar,0206,Caluma,020650,Caluma,urban,true
+EC,Ecuador,02,Bolívar,0207,Las Naves,020701,Las Mercedes,urban,true
+EC,Ecuador,02,Bolívar,0207,Las Naves,020702,Las Naves,urban,true
+EC,Ecuador,02,Bolívar,0207,Las Naves,020750,Las Naves,urban,true
+EC,Ecuador,03,Cañar,0301,Azogues,030101,Aurelio Bayas Martínez,urban,true
+EC,Ecuador,03,Cañar,0301,Azogues,030102,Azogues,urban,true
+EC,Ecuador,03,Cañar,0301,Azogues,030103,Borrero,urban,true
+EC,Ecuador,03,Cañar,0301,Azogues,030104,San Francisco,urban,true
+EC,Ecuador,03,Cañar,0301,Azogues,030150,Azogues,urban,true
+EC,Ecuador,03,Cañar,0301,Azogues,030151,Cojitambo,rural,true
+EC,Ecuador,03,Cañar,0301,Azogues,030153,Guapán,rural,true
+EC,Ecuador,03,Cañar,0301,Azogues,030154,Javier Loyola,rural,true
+EC,Ecuador,03,Cañar,0301,Azogues,030155,Luis Cordero,rural,true
+EC,Ecuador,03,Cañar,0301,Azogues,030156,Pindilig,rural,true
+EC,Ecuador,03,Cañar,0301,Azogues,030157,Rivera,rural,true
+EC,Ecuador,03,Cañar,0301,Azogues,030158,San Miguel,rural,true
+EC,Ecuador,03,Cañar,0301,Azogues,030160,Taday,rural,true
+EC,Ecuador,03,Cañar,0302,Biblián,030250,Biblián,urban,true
+EC,Ecuador,03,Cañar,0302,Biblián,030251,Nazón,rural,true
+EC,Ecuador,03,Cañar,0302,Biblián,030252,San Francisco de Sageo,rural,true
+EC,Ecuador,03,Cañar,0302,Biblián,030253,Turupamba,rural,true
+EC,Ecuador,03,Cañar,0302,Biblián,030254,Jerusalén,rural,true
+EC,Ecuador,03,Cañar,0303,Cañar,030350,Cañar,urban,true
+EC,Ecuador,03,Cañar,0303,Cañar,030351,Chontamarca,rural,true
+EC,Ecuador,03,Cañar,0303,Cañar,030352,Chorocopte,rural,true
+EC,Ecuador,03,Cañar,0303,Cañar,030353,General Morales,rural,true
+EC,Ecuador,03,Cañar,0303,Cañar,030354,Gualleturo,rural,true
+EC,Ecuador,03,Cañar,0303,Cañar,030355,Honorato Vásquez,rural,true
+EC,Ecuador,03,Cañar,0303,Cañar,030356,Ingapirca,rural,true
+EC,Ecuador,03,Cañar,0303,Cañar,030357,Juncal,rural,true
+EC,Ecuador,03,Cañar,0303,Cañar,030358,San Antonio,rural,true
+EC,Ecuador,03,Cañar,0303,Cañar,030361,Zhud,rural,true
+EC,Ecuador,03,Cañar,0303,Cañar,030362,Ventura,rural,true
+EC,Ecuador,03,Cañar,0303,Cañar,030363,Ducur,rural,true
+EC,Ecuador,03,Cañar,0304,La Troncal,030450,La Troncal,urban,true
+EC,Ecuador,03,Cañar,0304,La Troncal,030451,Manuel J. Calle,rural,true
+EC,Ecuador,03,Cañar,0304,La Troncal,030452,Pancho Negro,rural,true
+EC,Ecuador,03,Cañar,0305,El Tambo,030550,El Tambo,urban,true
+EC,Ecuador,03,Cañar,0306,Déleg,030650,Déleg,urban,true
+EC,Ecuador,03,Cañar,0306,Déleg,030651,Solano,rural,true
+EC,Ecuador,03,Cañar,0307,Suscal,030750,Suscal,urban,true
+EC,Ecuador,04,Carchi,0401,Tulcán,040101,González Suárez,urban,true
+EC,Ecuador,04,Carchi,0401,Tulcán,040102,Tulcán,urban,true
+EC,Ecuador,04,Carchi,0401,Tulcán,040150,Tulcán,urban,true
+EC,Ecuador,04,Carchi,0401,Tulcán,040151,El Carmelo,rural,true
+EC,Ecuador,04,Carchi,0401,Tulcán,040153,Julio Andrade,rural,true
+EC,Ecuador,04,Carchi,0401,Tulcán,040154,Maldonado,rural,true
+EC,Ecuador,04,Carchi,0401,Tulcán,040155,Pioter,rural,true
+EC,Ecuador,04,Carchi,0401,Tulcán,040156,Tobar Donoso,rural,true
+EC,Ecuador,04,Carchi,0401,Tulcán,040157,Tufiño,rural,true
+EC,Ecuador,04,Carchi,0401,Tulcán,040158,Urbina,rural,true
+EC,Ecuador,04,Carchi,0401,Tulcán,040159,El Chical,rural,true
+EC,Ecuador,04,Carchi,0401,Tulcán,040161,Santa Martha de Cuba,rural,true
+EC,Ecuador,04,Carchi,0402,Bolívar,040250,Bolívar,urban,true
+EC,Ecuador,04,Carchi,0402,Bolívar,040251,García Moreno,rural,true
+EC,Ecuador,04,Carchi,0402,Bolívar,040252,Los Andes,rural,true
+EC,Ecuador,04,Carchi,0402,Bolívar,040253,Monte Olivo,rural,true
+EC,Ecuador,04,Carchi,0402,Bolívar,040254,San Vicente de Pusir,rural,true
+EC,Ecuador,04,Carchi,0402,Bolívar,040255,San Rafael,rural,true
+EC,Ecuador,04,Carchi,0403,Espejo,040301,El Ángel,urban,true
+EC,Ecuador,04,Carchi,0403,Espejo,040302,27 de Septiembre,urban,true
+EC,Ecuador,04,Carchi,0403,Espejo,040350,El Ángel,urban,true
+EC,Ecuador,04,Carchi,0403,Espejo,040351,El Goaltal,rural,true
+EC,Ecuador,04,Carchi,0403,Espejo,040352,La Libertad,rural,true
+EC,Ecuador,04,Carchi,0403,Espejo,040353,San Isidro,rural,true
+EC,Ecuador,04,Carchi,0404,Mira,040450,Mira,urban,true
+EC,Ecuador,04,Carchi,0404,Mira,040451,Concepción,rural,true
+EC,Ecuador,04,Carchi,0404,Mira,040452,Jijón y Caamaño,rural,true
+EC,Ecuador,04,Carchi,0404,Mira,040453,Juan Montalvo,rural,true
+EC,Ecuador,04,Carchi,0405,Montúfar,040501,González Suárez,urban,true
+EC,Ecuador,04,Carchi,0405,Montúfar,040502,San José,urban,true
+EC,Ecuador,04,Carchi,0405,Montúfar,040550,San Gabriel,urban,true
+EC,Ecuador,04,Carchi,0405,Montúfar,040551,Cristóbal Colón,rural,true
+EC,Ecuador,04,Carchi,0405,Montúfar,040552,Chitán de Navarrete,rural,true
+EC,Ecuador,04,Carchi,0405,Montúfar,040553,Fernández Salvador,rural,true
+EC,Ecuador,04,Carchi,0405,Montúfar,040554,La Paz,rural,true
+EC,Ecuador,04,Carchi,0405,Montúfar,040555,Piartal,rural,true
+EC,Ecuador,04,Carchi,0406,San Pedro de Huaca,040650,Huaca,urban,true
+EC,Ecuador,04,Carchi,0406,San Pedro de Huaca,040651,Mariscal Sucre,rural,true
+EC,Ecuador,05,Cotopaxi,0501,Latacunga,050101,Eloy Alfaro (San Felipe),urban,true
+EC,Ecuador,05,Cotopaxi,0501,Latacunga,050102,Ignacio Flores (Parque Flores),urban,true
+EC,Ecuador,05,Cotopaxi,0501,Latacunga,050103,Juan Montalvo (San Sebastián),urban,true
+EC,Ecuador,05,Cotopaxi,0501,Latacunga,050104,La Matriz,urban,true
+EC,Ecuador,05,Cotopaxi,0501,Latacunga,050105,San Buenaventura,urban,true
+EC,Ecuador,05,Cotopaxi,0501,Latacunga,050150,Latacunga,urban,true
+EC,Ecuador,05,Cotopaxi,0501,Latacunga,050151,Aláquez,rural,true
+EC,Ecuador,05,Cotopaxi,0501,Latacunga,050152,Belisario Quevedo,rural,true
+EC,Ecuador,05,Cotopaxi,0501,Latacunga,050153,Guaytacama,rural,true
+EC,Ecuador,05,Cotopaxi,0501,Latacunga,050154,Joseguango Bajo,rural,true
+EC,Ecuador,05,Cotopaxi,0501,Latacunga,050156,Mulaló,rural,true
+EC,Ecuador,05,Cotopaxi,0501,Latacunga,050157,Once de Noviembre,rural,true
+EC,Ecuador,05,Cotopaxi,0501,Latacunga,050158,Poaló,rural,true
+EC,Ecuador,05,Cotopaxi,0501,Latacunga,050159,San Juan de Pastocalle,rural,true
+EC,Ecuador,05,Cotopaxi,0501,Latacunga,050161,Tanicuchi,rural,true
+EC,Ecuador,05,Cotopaxi,0501,Latacunga,050162,Toacaso,rural,true
+EC,Ecuador,05,Cotopaxi,0502,La Maná,050201,El Carmen,urban,true
+EC,Ecuador,05,Cotopaxi,0502,La Maná,050202,La Maná,urban,true
+EC,Ecuador,05,Cotopaxi,0502,La Maná,050203,El Triunfo,urban,true
+EC,Ecuador,05,Cotopaxi,0502,La Maná,050250,La Maná,urban,true
+EC,Ecuador,05,Cotopaxi,0502,La Maná,050251,Guasaganda,rural,true
+EC,Ecuador,05,Cotopaxi,0502,La Maná,050252,Pucayacu,rural,true
+EC,Ecuador,05,Cotopaxi,0503,Pangua,050350,El Corazón,urban,true
+EC,Ecuador,05,Cotopaxi,0503,Pangua,050351,Moraspungo,rural,true
+EC,Ecuador,05,Cotopaxi,0503,Pangua,050352,Pinllopata,rural,true
+EC,Ecuador,05,Cotopaxi,0503,Pangua,050353,Ramón Campaña,rural,true
+EC,Ecuador,05,Cotopaxi,0504,Pujilí,050450,Pujilí,urban,true
+EC,Ecuador,05,Cotopaxi,0504,Pujilí,050451,Angamarca,rural,true
+EC,Ecuador,05,Cotopaxi,0504,Pujilí,050453,Guangaje,rural,true
+EC,Ecuador,05,Cotopaxi,0504,Pujilí,050455,La Victoria,rural,true
+EC,Ecuador,05,Cotopaxi,0504,Pujilí,050456,Pilaló,rural,true
+EC,Ecuador,05,Cotopaxi,0504,Pujilí,050457,Tingo,rural,true
+EC,Ecuador,05,Cotopaxi,0504,Pujilí,050458,Zumbahua,rural,true
+EC,Ecuador,05,Cotopaxi,0505,Salcedo,050550,San Miguel,urban,true
+EC,Ecuador,05,Cotopaxi,0505,Salcedo,050551,Antonio José Holguín,rural,true
+EC,Ecuador,05,Cotopaxi,0505,Salcedo,050552,Cusubamba,rural,true
+EC,Ecuador,05,Cotopaxi,0505,Salcedo,050553,Mulalillo,rural,true
+EC,Ecuador,05,Cotopaxi,0505,Salcedo,050554,Mulliquindil,rural,true
+EC,Ecuador,05,Cotopaxi,0505,Salcedo,050555,Pansaleo,rural,true
+EC,Ecuador,05,Cotopaxi,0506,Saquisilí,050650,Saquisilí,urban,true
+EC,Ecuador,05,Cotopaxi,0506,Saquisilí,050651,Canchagua,rural,true
+EC,Ecuador,05,Cotopaxi,0506,Saquisilí,050652,Chantilín,rural,true
+EC,Ecuador,05,Cotopaxi,0506,Saquisilí,050653,Cochapamba,rural,true
+EC,Ecuador,05,Cotopaxi,0507,Sigchos,050750,Sigchos,urban,true
+EC,Ecuador,05,Cotopaxi,0507,Sigchos,050751,Chugchillán,rural,true
+EC,Ecuador,05,Cotopaxi,0507,Sigchos,050752,Isinlivi,rural,true
+EC,Ecuador,05,Cotopaxi,0507,Sigchos,050753,Las Pampas,rural,true
+EC,Ecuador,05,Cotopaxi,0507,Sigchos,050754,Palo Quemado,rural,true
+EC,Ecuador,06,Chimborazo,0601,Riobamba,060101,Lizarzaburu,urban,true
+EC,Ecuador,06,Chimborazo,0601,Riobamba,060102,Maldonado,urban,true
+EC,Ecuador,06,Chimborazo,0601,Riobamba,060103,Velasco,urban,true
+EC,Ecuador,06,Chimborazo,0601,Riobamba,060104,Veloz,urban,true
+EC,Ecuador,06,Chimborazo,0601,Riobamba,060105,Yaruquíes,urban,true
+EC,Ecuador,06,Chimborazo,0601,Riobamba,060150,Riobamba,urban,true
+EC,Ecuador,06,Chimborazo,0601,Riobamba,060151,Cacha,rural,true
+EC,Ecuador,06,Chimborazo,0601,Riobamba,060152,Calpi,rural,true
+EC,Ecuador,06,Chimborazo,0601,Riobamba,060153,Cubijíes,rural,true
+EC,Ecuador,06,Chimborazo,0601,Riobamba,060154,Flores,rural,true
+EC,Ecuador,06,Chimborazo,0601,Riobamba,060155,Licán,rural,true
+EC,Ecuador,06,Chimborazo,0601,Riobamba,060156,Licto,rural,true
+EC,Ecuador,06,Chimborazo,0601,Riobamba,060157,Pungalá,rural,true
+EC,Ecuador,06,Chimborazo,0601,Riobamba,060158,Punín,rural,true
+EC,Ecuador,06,Chimborazo,0601,Riobamba,060159,Quimiag,rural,true
+EC,Ecuador,06,Chimborazo,0601,Riobamba,060160,San Juan,rural,true
+EC,Ecuador,06,Chimborazo,0601,Riobamba,060161,San Luis,rural,true
+EC,Ecuador,06,Chimborazo,0602,Alausí,060250,Alausí,urban,true
+EC,Ecuador,06,Chimborazo,0602,Alausí,060251,Achupallas,rural,true
+EC,Ecuador,06,Chimborazo,0602,Alausí,060253,Guasuntos,rural,true
+EC,Ecuador,06,Chimborazo,0602,Alausí,060254,Huigra,rural,true
+EC,Ecuador,06,Chimborazo,0602,Alausí,060255,Multitud,rural,true
+EC,Ecuador,06,Chimborazo,0602,Alausí,060256,Pistishi,rural,true
+EC,Ecuador,06,Chimborazo,0602,Alausí,060257,Pumallacta,rural,true
+EC,Ecuador,06,Chimborazo,0602,Alausí,060258,Sevilla,rural,true
+EC,Ecuador,06,Chimborazo,0602,Alausí,060259,Sibambe,rural,true
+EC,Ecuador,06,Chimborazo,0602,Alausí,060260,Tixán,rural,true
+EC,Ecuador,06,Chimborazo,0603,Colta,060301,Cajabamba,urban,true
+EC,Ecuador,06,Chimborazo,0603,Colta,060302,Sicalpa,urban,true
+EC,Ecuador,06,Chimborazo,0603,Colta,060350,Villa la Unión,urban,true
+EC,Ecuador,06,Chimborazo,0603,Colta,060351,Cañi,rural,true
+EC,Ecuador,06,Chimborazo,0603,Colta,060352,Columbe,rural,true
+EC,Ecuador,06,Chimborazo,0603,Colta,060353,Juan de Velasco,rural,true
+EC,Ecuador,06,Chimborazo,0603,Colta,060354,Santiago de Quito,rural,true
+EC,Ecuador,06,Chimborazo,0604,Chambo,060450,Chambo,urban,true
+EC,Ecuador,06,Chimborazo,0605,Chunchi,060550,Chunchi,urban,true
+EC,Ecuador,06,Chimborazo,0605,Chunchi,060551,Capzol,rural,true
+EC,Ecuador,06,Chimborazo,0605,Chunchi,060552,Compud,rural,true
+EC,Ecuador,06,Chimborazo,0605,Chunchi,060553,Gonzol,rural,true
+EC,Ecuador,06,Chimborazo,0605,Chunchi,060554,Llagos,rural,true
+EC,Ecuador,06,Chimborazo,0606,Guamote,060650,Guamote,urban,true
+EC,Ecuador,06,Chimborazo,0606,Guamote,060651,Cebadas,rural,true
+EC,Ecuador,06,Chimborazo,0606,Guamote,060652,Palmira,rural,true
+EC,Ecuador,06,Chimborazo,0607,Guano,060701,El Rosario,urban,true
+EC,Ecuador,06,Chimborazo,0607,Guano,060702,La Matriz,urban,true
+EC,Ecuador,06,Chimborazo,0607,Guano,060750,Guano,urban,true
+EC,Ecuador,06,Chimborazo,0607,Guano,060751,Guanando,rural,true
+EC,Ecuador,06,Chimborazo,0607,Guano,060752,Ilapo,rural,true
+EC,Ecuador,06,Chimborazo,0607,Guano,060753,La Providencia,rural,true
+EC,Ecuador,06,Chimborazo,0607,Guano,060754,San Andrés,rural,true
+EC,Ecuador,06,Chimborazo,0607,Guano,060755,San Gerardo,rural,true
+EC,Ecuador,06,Chimborazo,0607,Guano,060756,San Isidro de Patulú,rural,true
+EC,Ecuador,06,Chimborazo,0607,Guano,060757,San José del Chazo,rural,true
+EC,Ecuador,06,Chimborazo,0607,Guano,060758,Santa Fé de Galán,rural,true
+EC,Ecuador,06,Chimborazo,0607,Guano,060759,Valparaiso,rural,true
+EC,Ecuador,06,Chimborazo,0608,Pallatanga,060850,Pallatanga,urban,true
+EC,Ecuador,06,Chimborazo,0609,Penipe,060950,Penipe,urban,true
+EC,Ecuador,06,Chimborazo,0609,Penipe,060951,El Altar,rural,true
+EC,Ecuador,06,Chimborazo,0609,Penipe,060952,Matus,rural,true
+EC,Ecuador,06,Chimborazo,0609,Penipe,060953,Puela,rural,true
+EC,Ecuador,06,Chimborazo,0609,Penipe,060954,San Antonio de Bayushig,rural,true
+EC,Ecuador,06,Chimborazo,0609,Penipe,060955,La Candelaria,rural,true
+EC,Ecuador,06,Chimborazo,0609,Penipe,060956,Bilbao,rural,true
+EC,Ecuador,06,Chimborazo,0610,Cumandá,061050,Cumandá,urban,true
+EC,Ecuador,07,El Oro,0701,Machala,070101,La Providencia,urban,true
+EC,Ecuador,07,El Oro,0701,Machala,070102,Machala,urban,true
+EC,Ecuador,07,El Oro,0701,Machala,070103,Puerto Bolívar,urban,true
+EC,Ecuador,07,El Oro,0701,Machala,070104,Nueve de Mayo,urban,true
+EC,Ecuador,07,El Oro,0701,Machala,070105,El Cambio,urban,true
+EC,Ecuador,07,El Oro,0701,Machala,070150,Machala,urban,true
+EC,Ecuador,07,El Oro,0701,Machala,070152,El Retiro,rural,true
+EC,Ecuador,07,El Oro,0702,Arenillas,070250,Arenillas,urban,true
+EC,Ecuador,07,El Oro,0702,Arenillas,070251,Chacras,rural,true
+EC,Ecuador,07,El Oro,0702,Arenillas,070254,Palmales,rural,true
+EC,Ecuador,07,El Oro,0702,Arenillas,070255,Carcabón,rural,true
+EC,Ecuador,07,El Oro,0702,Arenillas,070256,La Cuca,rural,true
+EC,Ecuador,07,El Oro,0703,Atahualpa,070350,Paccha,urban,true
+EC,Ecuador,07,El Oro,0703,Atahualpa,070351,Ayapamba,rural,true
+EC,Ecuador,07,El Oro,0703,Atahualpa,070352,Cordoncillo,rural,true
+EC,Ecuador,07,El Oro,0703,Atahualpa,070353,Milagro,rural,true
+EC,Ecuador,07,El Oro,0703,Atahualpa,070354,San José,rural,true
+EC,Ecuador,07,El Oro,0703,Atahualpa,070355,San Juan de Cerro Azul,rural,true
+EC,Ecuador,07,El Oro,0704,Balsas,070450,Balsas,urban,true
+EC,Ecuador,07,El Oro,0704,Balsas,070451,Bellamaría,rural,true
+EC,Ecuador,07,El Oro,0705,Chilla,070550,Chilla,urban,true
+EC,Ecuador,07,El Oro,0706,El Guabo,070650,El Guabo,urban,true
+EC,Ecuador,07,El Oro,0706,El Guabo,070651,Barbones,rural,true
+EC,Ecuador,07,El Oro,0706,El Guabo,070652,La Iberia,rural,true
+EC,Ecuador,07,El Oro,0706,El Guabo,070653,Tendales,rural,true
+EC,Ecuador,07,El Oro,0706,El Guabo,070654,Río Bonito,rural,true
+EC,Ecuador,07,El Oro,0707,Huaquillas,070701,Ecuador,urban,true
+EC,Ecuador,07,El Oro,0707,Huaquillas,070702,El Paraíso,urban,true
+EC,Ecuador,07,El Oro,0707,Huaquillas,070703,Hualtaco,urban,true
+EC,Ecuador,07,El Oro,0707,Huaquillas,070704,Milton Reyes,urban,true
+EC,Ecuador,07,El Oro,0707,Huaquillas,070705,Unión Lojana,urban,true
+EC,Ecuador,07,El Oro,0707,Huaquillas,070750,Huaquillas,urban,true
+EC,Ecuador,07,El Oro,0708,Marcabelí,070850,Marcabelí,urban,true
+EC,Ecuador,07,El Oro,0708,Marcabelí,070851,El Ingenio,rural,true
+EC,Ecuador,07,El Oro,0709,Pasaje,070901,Bolívar,urban,true
+EC,Ecuador,07,El Oro,0709,Pasaje,070902,Loma de Franco,urban,true
+EC,Ecuador,07,El Oro,0709,Pasaje,070903,Ochoa León (Matriz),urban,true
+EC,Ecuador,07,El Oro,0709,Pasaje,070904,Tres Cerritos,urban,true
+EC,Ecuador,07,El Oro,0709,Pasaje,070950,Pasaje,urban,true
+EC,Ecuador,07,El Oro,0709,Pasaje,070951,Buenavista,rural,true
+EC,Ecuador,07,El Oro,0709,Pasaje,070952,Casacay,rural,true
+EC,Ecuador,07,El Oro,0709,Pasaje,070953,La Peaña,rural,true
+EC,Ecuador,07,El Oro,0709,Pasaje,070954,Progreso,rural,true
+EC,Ecuador,07,El Oro,0709,Pasaje,070955,Uzhcurrumi,rural,true
+EC,Ecuador,07,El Oro,0709,Pasaje,070956,Cañaquemada,rural,true
+EC,Ecuador,07,El Oro,0710,Piñas,071001,La Matriz,urban,true
+EC,Ecuador,07,El Oro,0710,Piñas,071002,La Susaya,urban,true
+EC,Ecuador,07,El Oro,0710,Piñas,071003,Piñas Grande,urban,true
+EC,Ecuador,07,El Oro,0710,Piñas,071050,Piñas,urban,true
+EC,Ecuador,07,El Oro,0710,Piñas,071051,Capiro,rural,true
+EC,Ecuador,07,El Oro,0710,Piñas,071052,La Bocana,rural,true
+EC,Ecuador,07,El Oro,0710,Piñas,071053,Moromoro,rural,true
+EC,Ecuador,07,El Oro,0710,Piñas,071054,Piedras,rural,true
+EC,Ecuador,07,El Oro,0710,Piñas,071055,San Roque,rural,true
+EC,Ecuador,07,El Oro,0710,Piñas,071056,Saracay,rural,true
+EC,Ecuador,07,El Oro,0711,Portovelo,071150,Portovelo,urban,true
+EC,Ecuador,07,El Oro,0711,Portovelo,071151,Curtincapa,rural,true
+EC,Ecuador,07,El Oro,0711,Portovelo,071152,Morales,rural,true
+EC,Ecuador,07,El Oro,0711,Portovelo,071153,Salatí,rural,true
+EC,Ecuador,07,El Oro,0712,Santa Rosa,071201,Santa Rosa,urban,true
+EC,Ecuador,07,El Oro,0712,Santa Rosa,071202,Puerto Jelí,urban,true
+EC,Ecuador,07,El Oro,0712,Santa Rosa,071203,Balneario Jambelí (Satélite),urban,true
+EC,Ecuador,07,El Oro,0712,Santa Rosa,071204,Jumón (Satélite),urban,true
+EC,Ecuador,07,El Oro,0712,Santa Rosa,071205,Nuevo Santa Rosa,urban,true
+EC,Ecuador,07,El Oro,0712,Santa Rosa,071250,Santa Rosa,urban,true
+EC,Ecuador,07,El Oro,0712,Santa Rosa,071251,Bellavista,rural,true
+EC,Ecuador,07,El Oro,0712,Santa Rosa,071252,Jambelí,rural,true
+EC,Ecuador,07,El Oro,0712,Santa Rosa,071253,La Avanzada,rural,true
+EC,Ecuador,07,El Oro,0712,Santa Rosa,071254,San Antonio,rural,true
+EC,Ecuador,07,El Oro,0712,Santa Rosa,071255,Torata,rural,true
+EC,Ecuador,07,El Oro,0712,Santa Rosa,071256,Victoria,rural,true
+EC,Ecuador,07,El Oro,0712,Santa Rosa,071257,Bellamaría,rural,true
+EC,Ecuador,07,El Oro,0713,Zaruma,071350,Zaruma,urban,true
+EC,Ecuador,07,El Oro,0713,Zaruma,071351,Abañín,rural,true
+EC,Ecuador,07,El Oro,0713,Zaruma,071352,Arcapamba,rural,true
+EC,Ecuador,07,El Oro,0713,Zaruma,071353,Guanazán,rural,true
+EC,Ecuador,07,El Oro,0713,Zaruma,071354,Guizhaguiña,rural,true
+EC,Ecuador,07,El Oro,0713,Zaruma,071355,Huertas,rural,true
+EC,Ecuador,07,El Oro,0713,Zaruma,071356,Malvas,rural,true
+EC,Ecuador,07,El Oro,0713,Zaruma,071357,Muluncay Grande,rural,true
+EC,Ecuador,07,El Oro,0713,Zaruma,071358,Sinsao,rural,true
+EC,Ecuador,07,El Oro,0713,Zaruma,071359,Salvias,rural,true
+EC,Ecuador,07,El Oro,0714,Las Lajas,071401,La Victoria,urban,true
+EC,Ecuador,07,El Oro,0714,Las Lajas,071402,Platanillos,urban,true
+EC,Ecuador,07,El Oro,0714,Las Lajas,071403,Valle Hermoso,urban,true
+EC,Ecuador,07,El Oro,0714,Las Lajas,071450,La Victoria,urban,true
+EC,Ecuador,07,El Oro,0714,Las Lajas,071451,La Libertad,rural,true
+EC,Ecuador,07,El Oro,0714,Las Lajas,071452,El Paraíso,rural,true
+EC,Ecuador,07,El Oro,0714,Las Lajas,071453,San Isidro,rural,true
+EC,Ecuador,08,Esmeraldas,0801,Esmeraldas,080101,Bartolomé Ruiz (César Franco Carrión),urban,true
+EC,Ecuador,08,Esmeraldas,0801,Esmeraldas,080102,5 de Agosto,urban,true
+EC,Ecuador,08,Esmeraldas,0801,Esmeraldas,080103,Esmeraldas,urban,true
+EC,Ecuador,08,Esmeraldas,0801,Esmeraldas,080104,Luis Tello (Las Palmas),urban,true
+EC,Ecuador,08,Esmeraldas,0801,Esmeraldas,080105,Simón Plata Torres,urban,true
+EC,Ecuador,08,Esmeraldas,0801,Esmeraldas,080150,Esmeraldas,urban,true
+EC,Ecuador,08,Esmeraldas,0801,Esmeraldas,080152,Camarones,rural,true
+EC,Ecuador,08,Esmeraldas,0801,Esmeraldas,080153,Coronel Carlos Concha Torres,rural,true
+EC,Ecuador,08,Esmeraldas,0801,Esmeraldas,080154,Chinca,rural,true
+EC,Ecuador,08,Esmeraldas,0801,Esmeraldas,080159,Majua,rural,true
+EC,Ecuador,08,Esmeraldas,0801,Esmeraldas,080163,San Mateo,rural,true
+EC,Ecuador,08,Esmeraldas,0801,Esmeraldas,080165,Tabiazo,rural,true
+EC,Ecuador,08,Esmeraldas,0801,Esmeraldas,080166,Tachina,rural,true
+EC,Ecuador,08,Esmeraldas,0801,Esmeraldas,080168,Vuelta Larga,rural,true
+EC,Ecuador,08,Esmeraldas,0802,Eloy Alfaro,080250,Valdez,urban,true
+EC,Ecuador,08,Esmeraldas,0802,Eloy Alfaro,080251,Anchayacu,rural,true
+EC,Ecuador,08,Esmeraldas,0802,Eloy Alfaro,080252,Atahualpa,rural,true
+EC,Ecuador,08,Esmeraldas,0802,Eloy Alfaro,080253,Borbón,rural,true
+EC,Ecuador,08,Esmeraldas,0802,Eloy Alfaro,080254,La Tola,rural,true
+EC,Ecuador,08,Esmeraldas,0802,Eloy Alfaro,080255,Luis Vargas Torres,rural,true
+EC,Ecuador,08,Esmeraldas,0802,Eloy Alfaro,080256,Maldonado,rural,true
+EC,Ecuador,08,Esmeraldas,0802,Eloy Alfaro,080257,Pampanal de Bolívar,rural,true
+EC,Ecuador,08,Esmeraldas,0802,Eloy Alfaro,080258,San Francisco de Onzole,rural,true
+EC,Ecuador,08,Esmeraldas,0802,Eloy Alfaro,080259,Santo Domingo de Onzole,rural,true
+EC,Ecuador,08,Esmeraldas,0802,Eloy Alfaro,080260,Selva Alegre,rural,true
+EC,Ecuador,08,Esmeraldas,0802,Eloy Alfaro,080261,Telembí,rural,true
+EC,Ecuador,08,Esmeraldas,0802,Eloy Alfaro,080262,Colón Eloy del María,rural,true
+EC,Ecuador,08,Esmeraldas,0802,Eloy Alfaro,080263,San José de Cayapas,rural,true
+EC,Ecuador,08,Esmeraldas,0802,Eloy Alfaro,080264,Timbiré,rural,true
+EC,Ecuador,08,Esmeraldas,0802,Eloy Alfaro,080265,Santa Lucía de las Peñas,rural,true
+EC,Ecuador,08,Esmeraldas,0803,Muisne,080350,Muisne,urban,true
+EC,Ecuador,08,Esmeraldas,0803,Muisne,080351,Bolívar,rural,true
+EC,Ecuador,08,Esmeraldas,0803,Muisne,080352,Daule,rural,true
+EC,Ecuador,08,Esmeraldas,0803,Muisne,080353,Galera,rural,true
+EC,Ecuador,08,Esmeraldas,0803,Muisne,080354,Quingue,rural,true
+EC,Ecuador,08,Esmeraldas,0803,Muisne,080355,Sálima,rural,true
+EC,Ecuador,08,Esmeraldas,0803,Muisne,080356,San Francisco,rural,true
+EC,Ecuador,08,Esmeraldas,0803,Muisne,080357,San Gregorio,rural,true
+EC,Ecuador,08,Esmeraldas,0803,Muisne,080358,San José de Chamanga,rural,true
+EC,Ecuador,08,Esmeraldas,0804,Quinindé,080450,Rosa Zárate,urban,true
+EC,Ecuador,08,Esmeraldas,0804,Quinindé,080451,Cube,rural,true
+EC,Ecuador,08,Esmeraldas,0804,Quinindé,080452,Chura,rural,true
+EC,Ecuador,08,Esmeraldas,0804,Quinindé,080453,Malimpia,rural,true
+EC,Ecuador,08,Esmeraldas,0804,Quinindé,080454,Viche,rural,true
+EC,Ecuador,08,Esmeraldas,0804,Quinindé,080455,La Unión,rural,true
+EC,Ecuador,08,Esmeraldas,0805,San Lorenzo,080550,San Lorenzo,urban,true
+EC,Ecuador,08,Esmeraldas,0805,San Lorenzo,080551,Alto Tambo,rural,true
+EC,Ecuador,08,Esmeraldas,0805,San Lorenzo,080552,Ancón,rural,true
+EC,Ecuador,08,Esmeraldas,0805,San Lorenzo,080553,Calderón,rural,true
+EC,Ecuador,08,Esmeraldas,0805,San Lorenzo,080554,Carondelet,rural,true
+EC,Ecuador,08,Esmeraldas,0805,San Lorenzo,080555,5 de Junio,rural,true
+EC,Ecuador,08,Esmeraldas,0805,San Lorenzo,080556,Concepción,rural,true
+EC,Ecuador,08,Esmeraldas,0805,San Lorenzo,080557,Mataje,rural,true
+EC,Ecuador,08,Esmeraldas,0805,San Lorenzo,080558,San Javier de Cachaví,rural,true
+EC,Ecuador,08,Esmeraldas,0805,San Lorenzo,080559,Santa Rita,rural,true
+EC,Ecuador,08,Esmeraldas,0805,San Lorenzo,080560,Tambillo,rural,true
+EC,Ecuador,08,Esmeraldas,0805,San Lorenzo,080561,Tululbí,rural,true
+EC,Ecuador,08,Esmeraldas,0805,San Lorenzo,080562,Urbina,rural,true
+EC,Ecuador,08,Esmeraldas,0806,Atacames,080650,Atacames,urban,true
+EC,Ecuador,08,Esmeraldas,0806,Atacames,080651,La Unión,rural,true
+EC,Ecuador,08,Esmeraldas,0806,Atacames,080652,Súa,rural,true
+EC,Ecuador,08,Esmeraldas,0806,Atacames,080653,Tonchigüe,rural,true
+EC,Ecuador,08,Esmeraldas,0806,Atacames,080654,Tonsupa,rural,true
+EC,Ecuador,08,Esmeraldas,0807,Rioverde,080750,Rioverde,urban,true
+EC,Ecuador,08,Esmeraldas,0807,Rioverde,080751,Chontaduro,rural,true
+EC,Ecuador,08,Esmeraldas,0807,Rioverde,080752,Chumundé,rural,true
+EC,Ecuador,08,Esmeraldas,0807,Rioverde,080753,Lagarto,rural,true
+EC,Ecuador,08,Esmeraldas,0807,Rioverde,080754,Montalvo,rural,true
+EC,Ecuador,08,Esmeraldas,0807,Rioverde,080755,Rocafuerte,rural,true
+EC,Ecuador,09,Guayas,0901,Guayaquil,090101,Ayacucho,urban,true
+EC,Ecuador,09,Guayas,0901,Guayaquil,090102,Bolívar (Sagrario),urban,true
+EC,Ecuador,09,Guayas,0901,Guayaquil,090103,Carbo (Concepción),urban,true
+EC,Ecuador,09,Guayas,0901,Guayaquil,090104,Febres Cordero,urban,true
+EC,Ecuador,09,Guayas,0901,Guayaquil,090105,García Moreno,urban,true
+EC,Ecuador,09,Guayas,0901,Guayaquil,090106,Letamendi,urban,true
+EC,Ecuador,09,Guayas,0901,Guayaquil,090107,Nueve de Octubre,urban,true
+EC,Ecuador,09,Guayas,0901,Guayaquil,090108,Olmedo (San Alejo),urban,true
+EC,Ecuador,09,Guayas,0901,Guayaquil,090109,Roca,urban,true
+EC,Ecuador,09,Guayas,0901,Guayaquil,090110,Rocafuerte,urban,true
+EC,Ecuador,09,Guayas,0901,Guayaquil,090111,Sucre,urban,true
+EC,Ecuador,09,Guayas,0901,Guayaquil,090112,Tarqui,urban,true
+EC,Ecuador,09,Guayas,0901,Guayaquil,090113,Urdaneta,urban,true
+EC,Ecuador,09,Guayas,0901,Guayaquil,090114,Ximena,urban,true
+EC,Ecuador,09,Guayas,0901,Guayaquil,090115,Pascuales,urban,true
+EC,Ecuador,09,Guayas,0901,Guayaquil,090150,Guayaquil,urban,true
+EC,Ecuador,09,Guayas,0901,Guayaquil,090152,Juan Gómez Rendón,rural,true
+EC,Ecuador,09,Guayas,0901,Guayaquil,090153,Morro,rural,true
+EC,Ecuador,09,Guayas,0901,Guayaquil,090156,Posorja,rural,true
+EC,Ecuador,09,Guayas,0901,Guayaquil,090157,Puná,rural,true
+EC,Ecuador,09,Guayas,0901,Guayaquil,090158,Tenguel,rural,true
+EC,Ecuador,09,Guayas,0902,Alfredo Baquerizo Moreno (Juján),090250,Alfredo Baquerizo Moreno (Juján),urban,true
+EC,Ecuador,09,Guayas,0903,Balao,090350,Balao,urban,true
+EC,Ecuador,09,Guayas,0904,Balzar,090450,Balzar,urban,true
+EC,Ecuador,09,Guayas,0905,Colimes,090550,Colimes,urban,true
+EC,Ecuador,09,Guayas,0905,Colimes,090551,San Jacinto,rural,true
+EC,Ecuador,09,Guayas,0906,Daule,090601,Daule,urban,true
+EC,Ecuador,09,Guayas,0906,Daule,090602,La Aurora (Satélite),urban,true
+EC,Ecuador,09,Guayas,0906,Daule,090603,Banife,urban,true
+EC,Ecuador,09,Guayas,0906,Daule,090604,Emiliano Caicedo Marcos,urban,true
+EC,Ecuador,09,Guayas,0906,Daule,090605,Magro,urban,true
+EC,Ecuador,09,Guayas,0906,Daule,090606,Padre Juan Bautista Aguirre,urban,true
+EC,Ecuador,09,Guayas,0906,Daule,090607,Santa Clara,urban,true
+EC,Ecuador,09,Guayas,0906,Daule,090608,Vicente Piedrahita,urban,true
+EC,Ecuador,09,Guayas,0906,Daule,090650,Daule,urban,true
+EC,Ecuador,09,Guayas,0906,Daule,090652,Juan Bautista Aguirre,rural,true
+EC,Ecuador,09,Guayas,0906,Daule,090653,Laurel,rural,true
+EC,Ecuador,09,Guayas,0906,Daule,090654,Limonal,rural,true
+EC,Ecuador,09,Guayas,0906,Daule,090656,Los Lojas,rural,true
+EC,Ecuador,09,Guayas,0907,Durán,090701,Eloy Alfaro (Durán),urban,true
+EC,Ecuador,09,Guayas,0907,Durán,090702,El Recreo,urban,true
+EC,Ecuador,09,Guayas,0907,Durán,090703,Divino Niño,urban,true
+EC,Ecuador,09,Guayas,0907,Durán,090750,Eloy Alfaro,urban,true
+EC,Ecuador,09,Guayas,0908,El Empalme,090850,Velasco Ibarra,urban,true
+EC,Ecuador,09,Guayas,0908,El Empalme,090851,Guayas,rural,true
+EC,Ecuador,09,Guayas,0908,El Empalme,090852,El Rosario,rural,true
+EC,Ecuador,09,Guayas,0909,El Triunfo,090950,El Triunfo,urban,true
+EC,Ecuador,09,Guayas,0910,Milagro,091001,Camilo Andrade,urban,true
+EC,Ecuador,09,Guayas,0910,Milagro,091002,Eloy Alfaro,urban,true
+EC,Ecuador,09,Guayas,0910,Milagro,091003,Chirijos,urban,true
+EC,Ecuador,09,Guayas,0910,Milagro,091004,Coronel Enrique Valdez,urban,true
+EC,Ecuador,09,Guayas,0910,Milagro,091005,Rosa María,urban,true
+EC,Ecuador,09,Guayas,0910,Milagro,091006,José María Velasco Ibarra,urban,true
+EC,Ecuador,09,Guayas,0910,Milagro,091007,Vicente Rocafuerte,urban,true
+EC,Ecuador,09,Guayas,0910,Milagro,091008,Ernesto Seminario,urban,true
+EC,Ecuador,09,Guayas,0910,Milagro,091009,Las Piñas,urban,true
+EC,Ecuador,09,Guayas,0910,Milagro,091050,Milagro,urban,true
+EC,Ecuador,09,Guayas,0910,Milagro,091051,Chobo,rural,true
+EC,Ecuador,09,Guayas,0910,Milagro,091053,Mariscal Sucre,rural,true
+EC,Ecuador,09,Guayas,0910,Milagro,091054,Roberto Astudillo,rural,true
+EC,Ecuador,09,Guayas,0911,Naranjal,091150,Naranjal,urban,true
+EC,Ecuador,09,Guayas,0911,Naranjal,091151,Jesús María,rural,true
+EC,Ecuador,09,Guayas,0911,Naranjal,091152,San Carlos,rural,true
+EC,Ecuador,09,Guayas,0911,Naranjal,091153,Santa Rosa de Flandes,rural,true
+EC,Ecuador,09,Guayas,0911,Naranjal,091154,Taura,rural,true
+EC,Ecuador,09,Guayas,0912,Naranjito,091250,Naranjito,urban,true
+EC,Ecuador,09,Guayas,0913,Palestina,091350,Palestina,urban,true
+EC,Ecuador,09,Guayas,0914,Pedro Carbo,091450,Pedro Carbo,urban,true
+EC,Ecuador,09,Guayas,0914,Pedro Carbo,091451,Valle de la Virgen,rural,true
+EC,Ecuador,09,Guayas,0914,Pedro Carbo,091452,Sabanilla,rural,true
+EC,Ecuador,09,Guayas,0916,Samborondón,091601,Samborondón,urban,true
+EC,Ecuador,09,Guayas,0916,Samborondón,091602,La Puntilla (Satélite),urban,true
+EC,Ecuador,09,Guayas,0916,Samborondón,091650,Samborondón,urban,true
+EC,Ecuador,09,Guayas,0916,Samborondón,091651,Tarifa,rural,true
+EC,Ecuador,09,Guayas,0918,Santa Lucía,091850,Santa Lucía,urban,true
+EC,Ecuador,09,Guayas,0919,Salitre,091901,Bocana,urban,true
+EC,Ecuador,09,Guayas,0919,Salitre,091902,Candilejos,urban,true
+EC,Ecuador,09,Guayas,0919,Salitre,091903,Central,urban,true
+EC,Ecuador,09,Guayas,0919,Salitre,091904,Paraíso,urban,true
+EC,Ecuador,09,Guayas,0919,Salitre,091905,San Mateo,urban,true
+EC,Ecuador,09,Guayas,0919,Salitre,091950,El Salitre,urban,true
+EC,Ecuador,09,Guayas,0919,Salitre,091951,General Vernaza,rural,true
+EC,Ecuador,09,Guayas,0919,Salitre,091952,La Victoria,rural,true
+EC,Ecuador,09,Guayas,0919,Salitre,091953,Junquillal,rural,true
+EC,Ecuador,09,Guayas,0920,San Jacinto de Yaguachi,092050,San Jacinto de Yaguachi,urban,true
+EC,Ecuador,09,Guayas,0920,San Jacinto de Yaguachi,092053,General Pedro J. Montero,rural,true
+EC,Ecuador,09,Guayas,0920,San Jacinto de Yaguachi,092055,Yaguachi Viejo,rural,true
+EC,Ecuador,09,Guayas,0920,San Jacinto de Yaguachi,092056,Virgen de Fátima,rural,true
+EC,Ecuador,09,Guayas,0921,Playas,092150,General Villamil,urban,true
+EC,Ecuador,09,Guayas,0922,Simón Bolívar,092250,Simón Bolívar,urban,true
+EC,Ecuador,09,Guayas,0922,Simón Bolívar,092251,Coronel Lorenzo de Garaycoa,rural,true
+EC,Ecuador,09,Guayas,0923,Coronel Marcelino Maridueña,092350,Coronel Marcelino Maridueña,urban,true
+EC,Ecuador,09,Guayas,0924,Lomas de Sargentillo,092450,Lomas de Sargentillo,urban,true
+EC,Ecuador,09,Guayas,0925,Nobol,092550,Narcisa de Jesús,urban,true
+EC,Ecuador,09,Guayas,0927,General Antonio Elizalde,092750,General Antonio Elizalde,urban,true
+EC,Ecuador,09,Guayas,0928,Isidro Ayora,092850,Isidro Ayora,urban,true
+EC,Ecuador,10,Imbabura,1001,Ibarra,100101,Caranqui,urban,true
+EC,Ecuador,10,Imbabura,1001,Ibarra,100102,Guayaquil de Alpachaca,urban,true
+EC,Ecuador,10,Imbabura,1001,Ibarra,100103,Sagrario,urban,true
+EC,Ecuador,10,Imbabura,1001,Ibarra,100104,San Francisco,urban,true
+EC,Ecuador,10,Imbabura,1001,Ibarra,100105,La Dolorosa del Priorato,urban,true
+EC,Ecuador,10,Imbabura,1001,Ibarra,100150,San Miguel de Ibarra,urban,true
+EC,Ecuador,10,Imbabura,1001,Ibarra,100151,Ambuquí,rural,true
+EC,Ecuador,10,Imbabura,1001,Ibarra,100152,Angochagua,rural,true
+EC,Ecuador,10,Imbabura,1001,Ibarra,100153,La Carolina,rural,true
+EC,Ecuador,10,Imbabura,1001,Ibarra,100154,La Esperanza,rural,true
+EC,Ecuador,10,Imbabura,1001,Ibarra,100155,Lita,rural,true
+EC,Ecuador,10,Imbabura,1001,Ibarra,100156,Salinas,rural,true
+EC,Ecuador,10,Imbabura,1001,Ibarra,100157,San Antonio,rural,true
+EC,Ecuador,10,Imbabura,1002,Antonio Ante,100201,Andrade Marín (Lourdes),urban,true
+EC,Ecuador,10,Imbabura,1002,Antonio Ante,100202,Atuntaqui,urban,true
+EC,Ecuador,10,Imbabura,1002,Antonio Ante,100250,Atuntaqui,urban,true
+EC,Ecuador,10,Imbabura,1002,Antonio Ante,100251,Imbaya,rural,true
+EC,Ecuador,10,Imbabura,1002,Antonio Ante,100252,San Francisco de Natabuela,rural,true
+EC,Ecuador,10,Imbabura,1002,Antonio Ante,100253,San José de Chaltura,rural,true
+EC,Ecuador,10,Imbabura,1002,Antonio Ante,100254,San Roque,rural,true
+EC,Ecuador,10,Imbabura,1003,Cotacachi,100301,Sagrario,urban,true
+EC,Ecuador,10,Imbabura,1003,Cotacachi,100302,San Francisco,urban,true
+EC,Ecuador,10,Imbabura,1003,Cotacachi,100350,Cotacachi,urban,true
+EC,Ecuador,10,Imbabura,1003,Cotacachi,100351,Apuela,rural,true
+EC,Ecuador,10,Imbabura,1003,Cotacachi,100352,García Moreno,rural,true
+EC,Ecuador,10,Imbabura,1003,Cotacachi,100353,Imantag,rural,true
+EC,Ecuador,10,Imbabura,1003,Cotacachi,100354,Peñaherrera,rural,true
+EC,Ecuador,10,Imbabura,1003,Cotacachi,100355,Plaza Gutiérrez,rural,true
+EC,Ecuador,10,Imbabura,1003,Cotacachi,100356,Quiroga,rural,true
+EC,Ecuador,10,Imbabura,1003,Cotacachi,100357,Seis de Julio de Cuellaje,rural,true
+EC,Ecuador,10,Imbabura,1003,Cotacachi,100358,Vacas Galindo,rural,true
+EC,Ecuador,10,Imbabura,1004,Otavalo,100401,Jordán,urban,true
+EC,Ecuador,10,Imbabura,1004,Otavalo,100402,San Luis,urban,true
+EC,Ecuador,10,Imbabura,1004,Otavalo,100450,Otavalo,urban,true
+EC,Ecuador,10,Imbabura,1004,Otavalo,100451,Dr. Miguel Egas Cabezas,rural,true
+EC,Ecuador,10,Imbabura,1004,Otavalo,100452,Eugenio Espejo,rural,true
+EC,Ecuador,10,Imbabura,1004,Otavalo,100453,González Suárez,rural,true
+EC,Ecuador,10,Imbabura,1004,Otavalo,100454,Pataquí,rural,true
+EC,Ecuador,10,Imbabura,1004,Otavalo,100455,San José de Quichinche,rural,true
+EC,Ecuador,10,Imbabura,1004,Otavalo,100456,San Juan de Ilumán,rural,true
+EC,Ecuador,10,Imbabura,1004,Otavalo,100457,San Pablo,rural,true
+EC,Ecuador,10,Imbabura,1004,Otavalo,100458,San Rafael,rural,true
+EC,Ecuador,10,Imbabura,1004,Otavalo,100459,Selva Alegre,rural,true
+EC,Ecuador,10,Imbabura,1005,Pimampiro,100550,Pimampiro,urban,true
+EC,Ecuador,10,Imbabura,1005,Pimampiro,100551,Chugá,rural,true
+EC,Ecuador,10,Imbabura,1005,Pimampiro,100552,Mariano Acosta,rural,true
+EC,Ecuador,10,Imbabura,1005,Pimampiro,100553,San Francisco de Sigsipamba,rural,true
+EC,Ecuador,10,Imbabura,1006,San Miguel de Urcuquí,100650,Urcuquí,urban,true
+EC,Ecuador,10,Imbabura,1006,San Miguel de Urcuquí,100651,Cahuasquí,rural,true
+EC,Ecuador,10,Imbabura,1006,San Miguel de Urcuquí,100652,La Merced de Buenos Aires,rural,true
+EC,Ecuador,10,Imbabura,1006,San Miguel de Urcuquí,100653,Pablo Arenas,rural,true
+EC,Ecuador,10,Imbabura,1006,San Miguel de Urcuquí,100654,San Blas,rural,true
+EC,Ecuador,10,Imbabura,1006,San Miguel de Urcuquí,100655,Tumbabiro,rural,true
+EC,Ecuador,11,Loja,1101,Loja,110101,El Sagrario,urban,true
+EC,Ecuador,11,Loja,1101,Loja,110102,San Sebastián,urban,true
+EC,Ecuador,11,Loja,1101,Loja,110103,Sucre,urban,true
+EC,Ecuador,11,Loja,1101,Loja,110104,Valle,urban,true
+EC,Ecuador,11,Loja,1101,Loja,110105,Carigán,urban,true
+EC,Ecuador,11,Loja,1101,Loja,110106,Punzara,urban,true
+EC,Ecuador,11,Loja,1101,Loja,110150,Loja,urban,true
+EC,Ecuador,11,Loja,1101,Loja,110151,Chantaco,rural,true
+EC,Ecuador,11,Loja,1101,Loja,110152,Chuquiribamba,rural,true
+EC,Ecuador,11,Loja,1101,Loja,110153,El Cisne,rural,true
+EC,Ecuador,11,Loja,1101,Loja,110154,Gualel,rural,true
+EC,Ecuador,11,Loja,1101,Loja,110155,Jimbilla,rural,true
+EC,Ecuador,11,Loja,1101,Loja,110156,Malacatos,rural,true
+EC,Ecuador,11,Loja,1101,Loja,110157,San Lucas,rural,true
+EC,Ecuador,11,Loja,1101,Loja,110158,San Pedro de Vilcabamba,rural,true
+EC,Ecuador,11,Loja,1101,Loja,110159,Santiago,rural,true
+EC,Ecuador,11,Loja,1101,Loja,110160,Taquil,rural,true
+EC,Ecuador,11,Loja,1101,Loja,110161,Vilcabamba,rural,true
+EC,Ecuador,11,Loja,1101,Loja,110162,Yangana,rural,true
+EC,Ecuador,11,Loja,1101,Loja,110163,Quinara,rural,true
+EC,Ecuador,11,Loja,1102,Calvas,110201,Cariamanga,urban,true
+EC,Ecuador,11,Loja,1102,Calvas,110202,Chile,urban,true
+EC,Ecuador,11,Loja,1102,Calvas,110203,San Vicente,urban,true
+EC,Ecuador,11,Loja,1102,Calvas,110250,Cariamanga,urban,true
+EC,Ecuador,11,Loja,1102,Calvas,110251,Colaisaca,rural,true
+EC,Ecuador,11,Loja,1102,Calvas,110252,El Lucero,rural,true
+EC,Ecuador,11,Loja,1102,Calvas,110253,Utuana,rural,true
+EC,Ecuador,11,Loja,1102,Calvas,110254,Sanguillín,rural,true
+EC,Ecuador,11,Loja,1103,Catamayo,110301,Catamayo,urban,true
+EC,Ecuador,11,Loja,1103,Catamayo,110302,San José,urban,true
+EC,Ecuador,11,Loja,1103,Catamayo,110350,Catamayo,urban,true
+EC,Ecuador,11,Loja,1103,Catamayo,110351,El Tambo,rural,true
+EC,Ecuador,11,Loja,1103,Catamayo,110352,Guayquichuma,rural,true
+EC,Ecuador,11,Loja,1103,Catamayo,110353,San Pedro de la Bendita,rural,true
+EC,Ecuador,11,Loja,1103,Catamayo,110354,Zambi,rural,true
+EC,Ecuador,11,Loja,1104,Celica,110450,Celica,urban,true
+EC,Ecuador,11,Loja,1104,Celica,110451,Cruzpamba,rural,true
+EC,Ecuador,11,Loja,1104,Celica,110455,Pózul,rural,true
+EC,Ecuador,11,Loja,1104,Celica,110456,Sabanilla,rural,true
+EC,Ecuador,11,Loja,1104,Celica,110457,Teniente Maximiliano Rodríguez Loaiza,rural,true
+EC,Ecuador,11,Loja,1105,Chaguarpamba,110550,Chaguarpamba,urban,true
+EC,Ecuador,11,Loja,1105,Chaguarpamba,110551,Buenavista,rural,true
+EC,Ecuador,11,Loja,1105,Chaguarpamba,110552,El Rosario,rural,true
+EC,Ecuador,11,Loja,1105,Chaguarpamba,110553,Santa Rufina,rural,true
+EC,Ecuador,11,Loja,1105,Chaguarpamba,110554,Amarillos,rural,true
+EC,Ecuador,11,Loja,1106,Espíndola,110650,Amaluza,urban,true
+EC,Ecuador,11,Loja,1106,Espíndola,110651,Bellavista,rural,true
+EC,Ecuador,11,Loja,1106,Espíndola,110652,Jimbura,rural,true
+EC,Ecuador,11,Loja,1106,Espíndola,110653,Santa Teresita,rural,true
+EC,Ecuador,11,Loja,1106,Espíndola,110654,27 de Abril,rural,true
+EC,Ecuador,11,Loja,1106,Espíndola,110655,El Ingenio,rural,true
+EC,Ecuador,11,Loja,1106,Espíndola,110656,El Airo,rural,true
+EC,Ecuador,11,Loja,1107,Gonzanamá,110750,Gonzanamá,urban,true
+EC,Ecuador,11,Loja,1107,Gonzanamá,110751,Changaimina,rural,true
+EC,Ecuador,11,Loja,1107,Gonzanamá,110753,Nambacola,rural,true
+EC,Ecuador,11,Loja,1107,Gonzanamá,110754,Purunuma,rural,true
+EC,Ecuador,11,Loja,1107,Gonzanamá,110756,Sacapalca,rural,true
+EC,Ecuador,11,Loja,1108,Macará,110801,General Eloy Alfaro (San Sebastián),urban,true
+EC,Ecuador,11,Loja,1108,Macará,110802,Macará (Manuel Enrique Rengel Suquilanda),urban,true
+EC,Ecuador,11,Loja,1108,Macará,110850,Macará,urban,true
+EC,Ecuador,11,Loja,1108,Macará,110851,Larama,rural,true
+EC,Ecuador,11,Loja,1108,Macará,110852,La Victoria,rural,true
+EC,Ecuador,11,Loja,1108,Macará,110853,Sabiango,rural,true
+EC,Ecuador,11,Loja,1109,Paltas,110901,Catacocha,urban,true
+EC,Ecuador,11,Loja,1109,Paltas,110902,Lourdes,urban,true
+EC,Ecuador,11,Loja,1109,Paltas,110950,Catacocha,urban,true
+EC,Ecuador,11,Loja,1109,Paltas,110951,Cangonamá,rural,true
+EC,Ecuador,11,Loja,1109,Paltas,110952,Guachanamá,rural,true
+EC,Ecuador,11,Loja,1109,Paltas,110954,Lauro Guerrero,rural,true
+EC,Ecuador,11,Loja,1109,Paltas,110956,Orianga,rural,true
+EC,Ecuador,11,Loja,1109,Paltas,110957,San Antonio,rural,true
+EC,Ecuador,11,Loja,1109,Paltas,110958,Casanga,rural,true
+EC,Ecuador,11,Loja,1109,Paltas,110959,Yamana,rural,true
+EC,Ecuador,11,Loja,1110,Puyango,111050,Alamor,urban,true
+EC,Ecuador,11,Loja,1110,Puyango,111051,Ciano,rural,true
+EC,Ecuador,11,Loja,1110,Puyango,111052,El Arenal,rural,true
+EC,Ecuador,11,Loja,1110,Puyango,111053,El Limo,rural,true
+EC,Ecuador,11,Loja,1110,Puyango,111054,Mercadillo,rural,true
+EC,Ecuador,11,Loja,1110,Puyango,111055,Vicentino,rural,true
+EC,Ecuador,11,Loja,1111,Saraguro,111150,Saraguro,urban,true
+EC,Ecuador,11,Loja,1111,Saraguro,111151,El Paraíso de Celen,rural,true
+EC,Ecuador,11,Loja,1111,Saraguro,111152,El Tablón,rural,true
+EC,Ecuador,11,Loja,1111,Saraguro,111153,Lluzhapa,rural,true
+EC,Ecuador,11,Loja,1111,Saraguro,111154,Manú,rural,true
+EC,Ecuador,11,Loja,1111,Saraguro,111155,San Antonio de Qumbe,rural,true
+EC,Ecuador,11,Loja,1111,Saraguro,111156,San Pablo de Tenta,rural,true
+EC,Ecuador,11,Loja,1111,Saraguro,111157,San Sebastián de Yúluc,rural,true
+EC,Ecuador,11,Loja,1111,Saraguro,111158,Selva Alegre,rural,true
+EC,Ecuador,11,Loja,1111,Saraguro,111159,Urdaneta,rural,true
+EC,Ecuador,11,Loja,1111,Saraguro,111160,Sumaypamba,rural,true
+EC,Ecuador,11,Loja,1112,Sozoranga,111250,Sozoranga,urban,true
+EC,Ecuador,11,Loja,1112,Sozoranga,111251,Nueva Fátima,rural,true
+EC,Ecuador,11,Loja,1112,Sozoranga,111252,Tacamoros,rural,true
+EC,Ecuador,11,Loja,1113,Zapotillo,111350,Zapotillo,urban,true
+EC,Ecuador,11,Loja,1113,Zapotillo,111351,Mangahurco,rural,true
+EC,Ecuador,11,Loja,1113,Zapotillo,111352,Garzareal,rural,true
+EC,Ecuador,11,Loja,1113,Zapotillo,111353,Limones,rural,true
+EC,Ecuador,11,Loja,1113,Zapotillo,111354,Paletillas,rural,true
+EC,Ecuador,11,Loja,1113,Zapotillo,111355,Bolaspamba,rural,true
+EC,Ecuador,11,Loja,1113,Zapotillo,111356,Cazaderos,rural,true
+EC,Ecuador,11,Loja,1114,Pindal,111450,Pindal,urban,true
+EC,Ecuador,11,Loja,1114,Pindal,111451,Chaquinal,rural,true
+EC,Ecuador,11,Loja,1114,Pindal,111452,12 de Diciembre,rural,true
+EC,Ecuador,11,Loja,1114,Pindal,111453,Milagros,rural,true
+EC,Ecuador,11,Loja,1115,Quilanga,111550,Quilanga,urban,true
+EC,Ecuador,11,Loja,1115,Quilanga,111551,Fundochamba,rural,true
+EC,Ecuador,11,Loja,1115,Quilanga,111552,San Antonio de las Aradas,rural,true
+EC,Ecuador,11,Loja,1116,Olmedo,111650,Olmedo,urban,true
+EC,Ecuador,11,Loja,1116,Olmedo,111651,La Tingue,rural,true
+EC,Ecuador,12,Los Ríos,1201,Babahoyo,120101,Clemente Baquerizo,urban,true
+EC,Ecuador,12,Los Ríos,1201,Babahoyo,120102,Doctor Camilo Ponce,urban,true
+EC,Ecuador,12,Los Ríos,1201,Babahoyo,120103,Barreiro,urban,true
+EC,Ecuador,12,Los Ríos,1201,Babahoyo,120104,El Salto,urban,true
+EC,Ecuador,12,Los Ríos,1201,Babahoyo,120150,Babahoyo,urban,true
+EC,Ecuador,12,Los Ríos,1201,Babahoyo,120152,Caracol,rural,true
+EC,Ecuador,12,Los Ríos,1201,Babahoyo,120153,Febres Cordero,rural,true
+EC,Ecuador,12,Los Ríos,1201,Babahoyo,120154,Pimocha,rural,true
+EC,Ecuador,12,Los Ríos,1201,Babahoyo,120155,La Unión,rural,true
+EC,Ecuador,12,Los Ríos,1202,Baba,120250,Baba,urban,true
+EC,Ecuador,12,Los Ríos,1202,Baba,120251,Guare,rural,true
+EC,Ecuador,12,Los Ríos,1202,Baba,120252,Isla de Bejucal,rural,true
+EC,Ecuador,12,Los Ríos,1203,Montalvo,120350,Montalvo,urban,true
+EC,Ecuador,12,Los Ríos,1203,Montalvo,120351,La Esmeralda,rural,true
+EC,Ecuador,12,Los Ríos,1204,Puebloviejo,120450,Puebloviejo,urban,true
+EC,Ecuador,12,Los Ríos,1204,Puebloviejo,120451,Puerto Pechiche,rural,true
+EC,Ecuador,12,Los Ríos,1204,Puebloviejo,120452,San Juan,rural,true
+EC,Ecuador,12,Los Ríos,1205,Quevedo,120501,Quevedo,urban,true
+EC,Ecuador,12,Los Ríos,1205,Quevedo,120502,San Camilo,urban,true
+EC,Ecuador,12,Los Ríos,1205,Quevedo,120504,Guayacán,urban,true
+EC,Ecuador,12,Los Ríos,1205,Quevedo,120505,Nicolás Infante Díaz,urban,true
+EC,Ecuador,12,Los Ríos,1205,Quevedo,120506,San Cristóbal,urban,true
+EC,Ecuador,12,Los Ríos,1205,Quevedo,120507,Siete de Octubre,urban,true
+EC,Ecuador,12,Los Ríos,1205,Quevedo,120508,24 de Mayo,urban,true
+EC,Ecuador,12,Los Ríos,1205,Quevedo,120509,Venus del Río Quevedo,urban,true
+EC,Ecuador,12,Los Ríos,1205,Quevedo,120510,Viva Alfaro,urban,true
+EC,Ecuador,12,Los Ríos,1205,Quevedo,120550,Quevedo,urban,true
+EC,Ecuador,12,Los Ríos,1205,Quevedo,120553,San Carlos,rural,true
+EC,Ecuador,12,Los Ríos,1205,Quevedo,120555,La Esperanza,rural,true
+EC,Ecuador,12,Los Ríos,1206,Urdaneta,120650,Catarama,urban,true
+EC,Ecuador,12,Los Ríos,1206,Urdaneta,120651,Ricaurte,rural,true
+EC,Ecuador,12,Los Ríos,1207,Ventanas,120701,10 de Noviembre,urban,true
+EC,Ecuador,12,Los Ríos,1207,Ventanas,120702,Ventanas,urban,true
+EC,Ecuador,12,Los Ríos,1207,Ventanas,120750,Ventanas,urban,true
+EC,Ecuador,12,Los Ríos,1207,Ventanas,120752,Zapotal,rural,true
+EC,Ecuador,12,Los Ríos,1207,Ventanas,120753,Chacarita,rural,true
+EC,Ecuador,12,Los Ríos,1207,Ventanas,120754,Los Ángeles,rural,true
+EC,Ecuador,12,Los Ríos,1208,Vinces,120801,Balzar de Vinces,urban,true
+EC,Ecuador,12,Los Ríos,1208,Vinces,120802,Vinces Central,urban,true
+EC,Ecuador,12,Los Ríos,1208,Vinces,120803,San Lorenzo de Vinces,urban,true
+EC,Ecuador,12,Los Ríos,1208,Vinces,120850,Vinces,urban,true
+EC,Ecuador,12,Los Ríos,1208,Vinces,120851,Antonio Sotomayor,rural,true
+EC,Ecuador,12,Los Ríos,1209,Palenque,120950,Palenque,urban,true
+EC,Ecuador,12,Los Ríos,1210,Buena Fe,121001,San Jacinto de Buena Fé,urban,true
+EC,Ecuador,12,Los Ríos,1210,Buena Fe,121002,7 de Agosto,urban,true
+EC,Ecuador,12,Los Ríos,1210,Buena Fe,121003,11 de Octubre,urban,true
+EC,Ecuador,12,Los Ríos,1210,Buena Fe,121050,San Jacinto de Buena Fe,urban,true
+EC,Ecuador,12,Los Ríos,1210,Buena Fe,121051,Patricia Pilar,rural,true
+EC,Ecuador,12,Los Ríos,1211,Valencia,121101,Valencia,urban,true
+EC,Ecuador,12,Los Ríos,1211,Valencia,121102,La Unión,urban,true
+EC,Ecuador,12,Los Ríos,1211,Valencia,121103,La Nueva Unión,urban,true
+EC,Ecuador,12,Los Ríos,1211,Valencia,121150,Valencia,urban,true
+EC,Ecuador,12,Los Ríos,1212,Mocache,121250,Mocache,urban,true
+EC,Ecuador,12,Los Ríos,1213,Quinsaloma,121350,Quinsaloma,urban,true
+EC,Ecuador,13,Manabí,1301,Portoviejo,130101,Portoviejo,urban,true
+EC,Ecuador,13,Manabí,1301,Portoviejo,130102,12 de Marzo,urban,true
+EC,Ecuador,13,Manabí,1301,Portoviejo,130103,Colón,urban,true
+EC,Ecuador,13,Manabí,1301,Portoviejo,130104,Picoazá,urban,true
+EC,Ecuador,13,Manabí,1301,Portoviejo,130105,San Pablo,urban,true
+EC,Ecuador,13,Manabí,1301,Portoviejo,130106,Andrés de Vera,urban,true
+EC,Ecuador,13,Manabí,1301,Portoviejo,130107,Francisco Pacheco,urban,true
+EC,Ecuador,13,Manabí,1301,Portoviejo,130108,18 de Octubre,urban,true
+EC,Ecuador,13,Manabí,1301,Portoviejo,130109,Simón Bolívar,urban,true
+EC,Ecuador,13,Manabí,1301,Portoviejo,130150,Portoviejo,urban,true
+EC,Ecuador,13,Manabí,1301,Portoviejo,130151,Abdón Calderón,rural,true
+EC,Ecuador,13,Manabí,1301,Portoviejo,130152,Alhajuela,rural,true
+EC,Ecuador,13,Manabí,1301,Portoviejo,130153,Crucita,rural,true
+EC,Ecuador,13,Manabí,1301,Portoviejo,130154,Pueblo Nuevo,rural,true
+EC,Ecuador,13,Manabí,1301,Portoviejo,130155,Riochico,rural,true
+EC,Ecuador,13,Manabí,1301,Portoviejo,130156,San Plácido,rural,true
+EC,Ecuador,13,Manabí,1301,Portoviejo,130157,Chirijos,rural,true
+EC,Ecuador,13,Manabí,1302,Bolívar,130250,Calceta,urban,true
+EC,Ecuador,13,Manabí,1302,Bolívar,130251,Membrillo,rural,true
+EC,Ecuador,13,Manabí,1302,Bolívar,130252,Quiroga,rural,true
+EC,Ecuador,13,Manabí,1303,Chone,130301,Chone,urban,true
+EC,Ecuador,13,Manabí,1303,Chone,130302,Santa Rita,urban,true
+EC,Ecuador,13,Manabí,1303,Chone,130350,Chone,urban,true
+EC,Ecuador,13,Manabí,1303,Chone,130351,Boyacá,rural,true
+EC,Ecuador,13,Manabí,1303,Chone,130352,Canuto,rural,true
+EC,Ecuador,13,Manabí,1303,Chone,130353,Convento,rural,true
+EC,Ecuador,13,Manabí,1303,Chone,130354,Chibunga,rural,true
+EC,Ecuador,13,Manabí,1303,Chone,130355,Eloy Alfaro,rural,true
+EC,Ecuador,13,Manabí,1303,Chone,130356,Ricaurte,rural,true
+EC,Ecuador,13,Manabí,1303,Chone,130357,San Antonio,rural,true
+EC,Ecuador,13,Manabí,1304,El Carmen,130401,El Carmen,urban,true
+EC,Ecuador,13,Manabí,1304,El Carmen,130402,4 de Diciembre,urban,true
+EC,Ecuador,13,Manabí,1304,El Carmen,130450,El Carmen,urban,true
+EC,Ecuador,13,Manabí,1304,El Carmen,130451,Wilfrido Loor Moreira,rural,true
+EC,Ecuador,13,Manabí,1304,El Carmen,130452,San Pedro de Suma,rural,true
+EC,Ecuador,13,Manabí,1304,El Carmen,130453,Santa María,rural,true
+EC,Ecuador,13,Manabí,1304,El Carmen,130454,El Paraíso la 14,rural,true
+EC,Ecuador,13,Manabí,1305,Flavio Alfaro,130550,Flavio Alfaro,urban,true
+EC,Ecuador,13,Manabí,1305,Flavio Alfaro,130551,San Francisco de Novillo,rural,true
+EC,Ecuador,13,Manabí,1305,Flavio Alfaro,130552,Zapallo,rural,true
+EC,Ecuador,13,Manabí,1306,Jipijapa,130601,Doctor Miguel Morán Lucio,urban,true
+EC,Ecuador,13,Manabí,1306,Jipijapa,130602,Manuel Inocencio Parrales y Guale,urban,true
+EC,Ecuador,13,Manabí,1306,Jipijapa,130603,San Lorenzo de Jipijapa,urban,true
+EC,Ecuador,13,Manabí,1306,Jipijapa,130650,Jipijapa,urban,true
+EC,Ecuador,13,Manabí,1306,Jipijapa,130651,América,rural,true
+EC,Ecuador,13,Manabí,1306,Jipijapa,130652,El Anegado,rural,true
+EC,Ecuador,13,Manabí,1306,Jipijapa,130653,Julcuy,rural,true
+EC,Ecuador,13,Manabí,1306,Jipijapa,130654,La Unión,rural,true
+EC,Ecuador,13,Manabí,1306,Jipijapa,130656,Membrillal,rural,true
+EC,Ecuador,13,Manabí,1306,Jipijapa,130657,Pedro Pablo Gómez,rural,true
+EC,Ecuador,13,Manabí,1306,Jipijapa,130658,Puerto Cayo,rural,true
+EC,Ecuador,13,Manabí,1307,Junín,130750,Junín,urban,true
+EC,Ecuador,13,Manabí,1308,Manta,130801,Los Esteros,urban,true
+EC,Ecuador,13,Manabí,1308,Manta,130802,Manta,urban,true
+EC,Ecuador,13,Manabí,1308,Manta,130803,San Mateo,urban,true
+EC,Ecuador,13,Manabí,1308,Manta,130804,Tarqui,urban,true
+EC,Ecuador,13,Manabí,1308,Manta,130805,Eloy Alfaro,urban,true
+EC,Ecuador,13,Manabí,1308,Manta,130806,Urbimanta,urban,true
+EC,Ecuador,13,Manabí,1308,Manta,130850,Manta,urban,true
+EC,Ecuador,13,Manabí,1308,Manta,130851,San Lorenzo,rural,true
+EC,Ecuador,13,Manabí,1308,Manta,130852,Santa Marianita,rural,true
+EC,Ecuador,13,Manabí,1309,Montecristi,130901,Aníbal San Andrés,urban,true
+EC,Ecuador,13,Manabí,1309,Montecristi,130902,Montecristi,urban,true
+EC,Ecuador,13,Manabí,1309,Montecristi,130903,El Colorado,urban,true
+EC,Ecuador,13,Manabí,1309,Montecristi,130904,General Eloy Alfaro,urban,true
+EC,Ecuador,13,Manabí,1309,Montecristi,130905,Leonidas Proaño,urban,true
+EC,Ecuador,13,Manabí,1309,Montecristi,130906,Isabel Muentes,urban,true
+EC,Ecuador,13,Manabí,1309,Montecristi,130950,Montecristi,urban,true
+EC,Ecuador,13,Manabí,1309,Montecristi,130952,La Pila,rural,true
+EC,Ecuador,13,Manabí,1310,Paján,131050,Paján,urban,true
+EC,Ecuador,13,Manabí,1310,Paján,131051,Campozano,rural,true
+EC,Ecuador,13,Manabí,1310,Paján,131052,Cascol,rural,true
+EC,Ecuador,13,Manabí,1310,Paján,131053,Guale,rural,true
+EC,Ecuador,13,Manabí,1310,Paján,131054,Lascano,rural,true
+EC,Ecuador,13,Manabí,1311,Pichincha,131150,Pichincha,urban,true
+EC,Ecuador,13,Manabí,1311,Pichincha,131151,Barraganete,rural,true
+EC,Ecuador,13,Manabí,1311,Pichincha,131152,San Sebastián,rural,true
+EC,Ecuador,13,Manabí,1312,Rocafuerte,131250,Rocafuerte,urban,true
+EC,Ecuador,13,Manabí,1312,Rocafuerte,131251,Sosote,rural,true
+EC,Ecuador,13,Manabí,1313,Santa Ana,131301,Santa Ana,urban,true
+EC,Ecuador,13,Manabí,1313,Santa Ana,131302,Lodana,urban,true
+EC,Ecuador,13,Manabí,1313,Santa Ana,131350,Santa Ana de Vuelta Larga,urban,true
+EC,Ecuador,13,Manabí,1313,Santa Ana,131351,Ayacucho,rural,true
+EC,Ecuador,13,Manabí,1313,Santa Ana,131352,Honorato Vásquez,rural,true
+EC,Ecuador,13,Manabí,1313,Santa Ana,131353,La Unión,rural,true
+EC,Ecuador,13,Manabí,1313,Santa Ana,131355,San Pablo,rural,true
+EC,Ecuador,13,Manabí,1314,Sucre,131401,Bahía de Caráquez,urban,true
+EC,Ecuador,13,Manabí,1314,Sucre,131402,Leonidas Plaza Gutiérrez,urban,true
+EC,Ecuador,13,Manabí,1314,Sucre,131450,Bahia de Caráquez,urban,true
+EC,Ecuador,13,Manabí,1314,Sucre,131453,Charapotó,rural,true
+EC,Ecuador,13,Manabí,1314,Sucre,131457,San Isidro,rural,true
+EC,Ecuador,13,Manabí,1315,Tosagua,131550,Tosagua,urban,true
+EC,Ecuador,13,Manabí,1315,Tosagua,131551,Bachillero,rural,true
+EC,Ecuador,13,Manabí,1315,Tosagua,131552,Ángel Pedro Giler,rural,true
+EC,Ecuador,13,Manabí,1316,24 de Mayo,131650,Sucre,urban,true
+EC,Ecuador,13,Manabí,1316,24 de Mayo,131651,Bellavista,rural,true
+EC,Ecuador,13,Manabí,1316,24 de Mayo,131652,Noboa,rural,true
+EC,Ecuador,13,Manabí,1316,24 de Mayo,131653,Arquitecto Sixto Durán Ballén,rural,true
+EC,Ecuador,13,Manabí,1317,Pedernales,131750,Pedernales,urban,true
+EC,Ecuador,13,Manabí,1317,Pedernales,131751,Cojimíes,rural,true
+EC,Ecuador,13,Manabí,1317,Pedernales,131752,Diez de Agosto,rural,true
+EC,Ecuador,13,Manabí,1317,Pedernales,131753,Atahualpa,rural,true
+EC,Ecuador,13,Manabí,1318,Olmedo,131850,Olmedo,urban,true
+EC,Ecuador,13,Manabí,1319,Puerto López,131950,Puerto López,urban,true
+EC,Ecuador,13,Manabí,1319,Puerto López,131951,Machalilla,rural,true
+EC,Ecuador,13,Manabí,1319,Puerto López,131952,Salango,rural,true
+EC,Ecuador,13,Manabí,1320,Jama,132050,Jama,urban,true
+EC,Ecuador,13,Manabí,1321,Jaramijó,132150,Jaramijó,urban,true
+EC,Ecuador,13,Manabí,1322,San Vicente,132250,San Vicente,urban,true
+EC,Ecuador,13,Manabí,1322,San Vicente,132251,Canoa,rural,true
+EC,Ecuador,14,Morona Santiago,1401,Morona,140150,Macas,urban,true
+EC,Ecuador,14,Morona Santiago,1401,Morona,140151,Alshi,rural,true
+EC,Ecuador,14,Morona Santiago,1401,Morona,140153,General Proaño,rural,true
+EC,Ecuador,14,Morona Santiago,1401,Morona,140156,San Isidro,rural,true
+EC,Ecuador,14,Morona Santiago,1401,Morona,140158,Sinaí,rural,true
+EC,Ecuador,14,Morona Santiago,1401,Morona,140160,Zuña,rural,true
+EC,Ecuador,14,Morona Santiago,1401,Morona,140162,Cuchaentza,rural,true
+EC,Ecuador,14,Morona Santiago,1401,Morona,140164,Río Blanco,rural,true
+EC,Ecuador,14,Morona Santiago,1401,Morona,140190,"Zona en Estudio ""Sinaí-Cuchaentza""",unspecified,true
+EC,Ecuador,14,Morona Santiago,1402,Gualaquiza,140201,Gualaquiza,urban,true
+EC,Ecuador,14,Morona Santiago,1402,Gualaquiza,140202,Mercedes Molina,urban,true
+EC,Ecuador,14,Morona Santiago,1402,Gualaquiza,140250,Gualaquiza,urban,true
+EC,Ecuador,14,Morona Santiago,1402,Gualaquiza,140251,Amazonas,rural,true
+EC,Ecuador,14,Morona Santiago,1402,Gualaquiza,140252,Bermejos,rural,true
+EC,Ecuador,14,Morona Santiago,1402,Gualaquiza,140253,Bomboíza,rural,true
+EC,Ecuador,14,Morona Santiago,1402,Gualaquiza,140254,Chigüinda,rural,true
+EC,Ecuador,14,Morona Santiago,1402,Gualaquiza,140255,El Rosario,rural,true
+EC,Ecuador,14,Morona Santiago,1402,Gualaquiza,140256,Nueva Tarqui,rural,true
+EC,Ecuador,14,Morona Santiago,1402,Gualaquiza,140257,San Miguel de Cuyes,rural,true
+EC,Ecuador,14,Morona Santiago,1402,Gualaquiza,140258,El Ideal,rural,true
+EC,Ecuador,14,Morona Santiago,1403,Limón Indanza,140350,Gral. Leonidas Plaza Gutiérrez,urban,true
+EC,Ecuador,14,Morona Santiago,1403,Limón Indanza,140351,Indanza,rural,true
+EC,Ecuador,14,Morona Santiago,1403,Limón Indanza,140353,San Antonio,rural,true
+EC,Ecuador,14,Morona Santiago,1403,Limón Indanza,140356,San Miguel de Conchay,rural,true
+EC,Ecuador,14,Morona Santiago,1403,Limón Indanza,140357,Santa Susana de Chiviaza,rural,true
+EC,Ecuador,14,Morona Santiago,1403,Limón Indanza,140358,Yunganza,rural,true
+EC,Ecuador,14,Morona Santiago,1404,Palora,140450,Palora,urban,true
+EC,Ecuador,14,Morona Santiago,1404,Palora,140451,Arapicos,rural,true
+EC,Ecuador,14,Morona Santiago,1404,Palora,140452,Cumandá,rural,true
+EC,Ecuador,14,Morona Santiago,1404,Palora,140454,Sangay,rural,true
+EC,Ecuador,14,Morona Santiago,1404,Palora,140455,16 de Agosto,rural,true
+EC,Ecuador,14,Morona Santiago,1405,Santiago,140550,Santiago de Méndez,urban,true
+EC,Ecuador,14,Morona Santiago,1405,Santiago,140551,Copal,rural,true
+EC,Ecuador,14,Morona Santiago,1405,Santiago,140552,Chupianza,rural,true
+EC,Ecuador,14,Morona Santiago,1405,Santiago,140553,Patuca,rural,true
+EC,Ecuador,14,Morona Santiago,1405,Santiago,140554,San Luis de El Acho,rural,true
+EC,Ecuador,14,Morona Santiago,1405,Santiago,140556,Tayuza,rural,true
+EC,Ecuador,14,Morona Santiago,1405,Santiago,140557,San Francisco de Chinimbimi,rural,true
+EC,Ecuador,14,Morona Santiago,1406,Sucúa,140650,Sucúa,urban,true
+EC,Ecuador,14,Morona Santiago,1406,Sucúa,140651,Asunción,rural,true
+EC,Ecuador,14,Morona Santiago,1406,Sucúa,140652,Huambi,rural,true
+EC,Ecuador,14,Morona Santiago,1406,Sucúa,140655,Santa Marianita de Jesús,rural,true
+EC,Ecuador,14,Morona Santiago,1407,Huamboya,140750,Huamboya,urban,true
+EC,Ecuador,14,Morona Santiago,1407,Huamboya,140751,Chiguaza,rural,true
+EC,Ecuador,14,Morona Santiago,1408,San Juan Bosco,140850,San Juan Bosco,urban,true
+EC,Ecuador,14,Morona Santiago,1408,San Juan Bosco,140851,Pan de Azúcar,rural,true
+EC,Ecuador,14,Morona Santiago,1408,San Juan Bosco,140852,San Carlos de Limón,rural,true
+EC,Ecuador,14,Morona Santiago,1408,San Juan Bosco,140853,San Jacinto de Wakambeis,rural,true
+EC,Ecuador,14,Morona Santiago,1408,San Juan Bosco,140854,Santiago de Pananza,rural,true
+EC,Ecuador,14,Morona Santiago,1409,Taisha,140950,Taisha,urban,true
+EC,Ecuador,14,Morona Santiago,1409,Taisha,140951,Huasaga,rural,true
+EC,Ecuador,14,Morona Santiago,1409,Taisha,140952,Macuma,rural,true
+EC,Ecuador,14,Morona Santiago,1409,Taisha,140953,Tuutinentsa,rural,true
+EC,Ecuador,14,Morona Santiago,1409,Taisha,140954,Pumpuentsa,rural,true
+EC,Ecuador,14,Morona Santiago,1410,Logroño,141050,Logroño,urban,true
+EC,Ecuador,14,Morona Santiago,1410,Logroño,141051,Yaupi,rural,true
+EC,Ecuador,14,Morona Santiago,1410,Logroño,141052,Shimpis,rural,true
+EC,Ecuador,14,Morona Santiago,1411,Pablo Sexto,141150,Pablo Sexto,urban,true
+EC,Ecuador,14,Morona Santiago,1412,Tiwintza,141250,Santiago,urban,true
+EC,Ecuador,14,Morona Santiago,1412,Tiwintza,141251,San José de Morona,rural,true
+EC,Ecuador,14,Morona Santiago,1413,Sevilla Don Bosco,141350,Sevilla Don Bosco,urban,true
+EC,Ecuador,15,Napo,1501,Tena,150150,Tena,urban,true
+EC,Ecuador,15,Napo,1501,Tena,150151,Ahuano,rural,true
+EC,Ecuador,15,Napo,1501,Tena,150153,Chontapunta,rural,true
+EC,Ecuador,15,Napo,1501,Tena,150154,Pano,rural,true
+EC,Ecuador,15,Napo,1501,Tena,150155,Puerto Misahuallí,rural,true
+EC,Ecuador,15,Napo,1501,Tena,150156,Puerto Napo,rural,true
+EC,Ecuador,15,Napo,1501,Tena,150157,Tálag,rural,true
+EC,Ecuador,15,Napo,1501,Tena,150158,San Juan de Muyuna,rural,true
+EC,Ecuador,15,Napo,1503,Archidona,150350,Archidona,urban,true
+EC,Ecuador,15,Napo,1503,Archidona,150352,Cotundo,rural,true
+EC,Ecuador,15,Napo,1503,Archidona,150354,San Pablo de Ushpayacu,rural,true
+EC,Ecuador,15,Napo,1503,Archidona,150356,Hatun Sumaku,rural,true
+EC,Ecuador,15,Napo,1504,El Chaco,150450,El Chaco,urban,true
+EC,Ecuador,15,Napo,1504,El Chaco,150451,Gonzalo Díaz de Pineda,rural,true
+EC,Ecuador,15,Napo,1504,El Chaco,150452,Linares,rural,true
+EC,Ecuador,15,Napo,1504,El Chaco,150453,Oyacachi,rural,true
+EC,Ecuador,15,Napo,1504,El Chaco,150454,Santa Rosa,rural,true
+EC,Ecuador,15,Napo,1504,El Chaco,150455,Sardinas,rural,true
+EC,Ecuador,15,Napo,1507,Quijos,150750,Baeza,urban,true
+EC,Ecuador,15,Napo,1507,Quijos,150751,Cosanga,rural,true
+EC,Ecuador,15,Napo,1507,Quijos,150752,Cuyuja,rural,true
+EC,Ecuador,15,Napo,1507,Quijos,150753,Papallacta,rural,true
+EC,Ecuador,15,Napo,1507,Quijos,150754,San Francisco de Borja,rural,true
+EC,Ecuador,15,Napo,1507,Quijos,150756,Sumaco,rural,true
+EC,Ecuador,15,Napo,1509,Carlos Julio Arosemena Tola,150950,Carlos Julio Arosemena Tola,urban,true
+EC,Ecuador,16,Pastaza,1601,Pastaza,160150,Puyo,urban,true
+EC,Ecuador,16,Pastaza,1601,Pastaza,160152,Canelos,rural,true
+EC,Ecuador,16,Pastaza,1601,Pastaza,160154,Diez de Agosto,rural,true
+EC,Ecuador,16,Pastaza,1601,Pastaza,160155,Fátima,rural,true
+EC,Ecuador,16,Pastaza,1601,Pastaza,160156,Montalvo,rural,true
+EC,Ecuador,16,Pastaza,1601,Pastaza,160157,Pomona,rural,true
+EC,Ecuador,16,Pastaza,1601,Pastaza,160158,Río Corrientes,rural,true
+EC,Ecuador,16,Pastaza,1601,Pastaza,160159,Río Tigre,rural,true
+EC,Ecuador,16,Pastaza,1601,Pastaza,160161,Sarayacu,rural,true
+EC,Ecuador,16,Pastaza,1601,Pastaza,160162,Simón Bolívar,rural,true
+EC,Ecuador,16,Pastaza,1601,Pastaza,160163,Tarqui,rural,true
+EC,Ecuador,16,Pastaza,1601,Pastaza,160164,Teniente Hugo Ortiz,rural,true
+EC,Ecuador,16,Pastaza,1601,Pastaza,160165,Veracruz,rural,true
+EC,Ecuador,16,Pastaza,1601,Pastaza,160166,El Triunfo,rural,true
+EC,Ecuador,16,Pastaza,1601,Pastaza,160167,Shuar Pastaza,rural,true
+EC,Ecuador,16,Pastaza,1602,Mera,160250,Mera,urban,true
+EC,Ecuador,16,Pastaza,1602,Mera,160251,Madre Tierra,rural,true
+EC,Ecuador,16,Pastaza,1602,Mera,160252,Shell,rural,true
+EC,Ecuador,16,Pastaza,1603,Santa Clara,160350,Santa Clara,urban,true
+EC,Ecuador,16,Pastaza,1603,Santa Clara,160351,San José,rural,true
+EC,Ecuador,16,Pastaza,1604,Arajuno,160450,Arajuno,urban,true
+EC,Ecuador,16,Pastaza,1604,Arajuno,160451,Curaray,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170101,Belisario Quevedo,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170102,Carcelén,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170103,Centro Histórico,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170104,Cochapamba,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170105,Comité del Pueblo,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170106,Cotocollao,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170107,Chilibulo,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170108,Chillogallo,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170109,Chimbacalle,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170110,El Condado,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170111,Guamaní,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170112,Iñaquito,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170113,Itchimbía,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170114,Jipijapa,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170115,Kennedy,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170116,La Argelia,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170117,La Concepción,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170118,La Ecuatoriana,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170119,La Ferroviaria,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170120,La Libertad,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170121,La Magdalena,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170122,La Mena,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170123,Mariscal Sucre,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170124,Ponceano,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170125,Puengasí,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170126,Quitumbe,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170127,Rumipamba,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170128,San Bartolo,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170129,San Isidro del Inca,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170130,San Juan,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170131,Solanda,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170132,Turubamba,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170150,Quito,urban,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170151,Alangasí,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170152,Amaguaña,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170153,Atahualpa,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170154,Calacalí,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170155,Calderón,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170156,Conocoto,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170157,Cumbayá,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170158,Chavezpamba,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170159,Checa,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170160,El Quinche,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170161,Gualea,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170162,Guangopolo,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170163,Guayllabamba,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170164,La Merced,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170165,Llano Chico,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170166,Lloa,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170168,Nanegal,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170169,Nanegalito,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170170,Nayón,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170171,Nono,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170172,Pacto,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170174,Perucho,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170175,Pifo,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170176,Píntag,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170177,Pomasqui,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170178,Puéllaro,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170179,Puembo,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170180,San Antonio,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170181,San José de Minas,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170183,Tababela,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170184,Tumbaco,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170185,Yaruquí,rural,true
+EC,Ecuador,17,Pichincha,1701,Distrito Metropolitano de Quito,170186,Zámbiza,rural,true
+EC,Ecuador,17,Pichincha,1702,Cayambe,170250,Cayambe,urban,true
+EC,Ecuador,17,Pichincha,1702,Cayambe,170251,Ascázubi,rural,true
+EC,Ecuador,17,Pichincha,1702,Cayambe,170252,Cangahua,rural,true
+EC,Ecuador,17,Pichincha,1702,Cayambe,170253,Olmedo,rural,true
+EC,Ecuador,17,Pichincha,1702,Cayambe,170254,Otón,rural,true
+EC,Ecuador,17,Pichincha,1702,Cayambe,170255,Santa Rosa de Cuzubamba,rural,true
+EC,Ecuador,17,Pichincha,1702,Cayambe,170256,San José de Ayora,rural,true
+EC,Ecuador,17,Pichincha,1702,Cayambe,170257,Juan Montalvo,rural,true
+EC,Ecuador,17,Pichincha,1703,Mejía,170350,Machachi,urban,true
+EC,Ecuador,17,Pichincha,1703,Mejía,170351,Aloag,rural,true
+EC,Ecuador,17,Pichincha,1703,Mejía,170352,Aloasí,rural,true
+EC,Ecuador,17,Pichincha,1703,Mejía,170353,Cutuglahua,rural,true
+EC,Ecuador,17,Pichincha,1703,Mejía,170354,El Chaupi,rural,true
+EC,Ecuador,17,Pichincha,1703,Mejía,170355,Manuel Cornejo Astorga,rural,true
+EC,Ecuador,17,Pichincha,1703,Mejía,170356,Tambillo,rural,true
+EC,Ecuador,17,Pichincha,1703,Mejía,170357,Uyumbicho,rural,true
+EC,Ecuador,17,Pichincha,1704,Pedro Moncayo,170450,Tabacundo,urban,true
+EC,Ecuador,17,Pichincha,1704,Pedro Moncayo,170451,La Esperanza,rural,true
+EC,Ecuador,17,Pichincha,1704,Pedro Moncayo,170452,Malchinguí,rural,true
+EC,Ecuador,17,Pichincha,1704,Pedro Moncayo,170453,Tocachi,rural,true
+EC,Ecuador,17,Pichincha,1704,Pedro Moncayo,170454,Tupigachi,rural,true
+EC,Ecuador,17,Pichincha,1705,Rumiñahui,170501,Sangolquí,urban,true
+EC,Ecuador,17,Pichincha,1705,Rumiñahui,170502,San Pedro de Taboada,urban,true
+EC,Ecuador,17,Pichincha,1705,Rumiñahui,170503,San Rafael,urban,true
+EC,Ecuador,17,Pichincha,1705,Rumiñahui,170504,Fajardo,urban,true
+EC,Ecuador,17,Pichincha,1705,Rumiñahui,170550,Sangolquí,urban,true
+EC,Ecuador,17,Pichincha,1705,Rumiñahui,170551,Cotogchoa,rural,true
+EC,Ecuador,17,Pichincha,1705,Rumiñahui,170552,Rumipamba,rural,true
+EC,Ecuador,17,Pichincha,1707,San Miguel de los Bancos,170750,San Miguel de los Bancos,urban,true
+EC,Ecuador,17,Pichincha,1707,San Miguel de los Bancos,170751,Mindo,rural,true
+EC,Ecuador,17,Pichincha,1708,Pedro Vicente Maldonado,170850,Pedro Vicente Maldonado,urban,true
+EC,Ecuador,17,Pichincha,1709,Puerto Quito,170950,Puerto Quito,urban,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180101,Atocha – Ficoa,urban,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180102,Celiano Monge,urban,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180103,Huachi Chico,urban,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180104,Huachi Loreto,urban,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180105,La Merced,urban,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180106,La Península,urban,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180107,Matriz,urban,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180108,Pishilata,urban,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180109,San Francisco,urban,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180150,Ambato,urban,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180151,Ambatillo,rural,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180152,Atahualpa,rural,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180153,Augusto N. Martínez,rural,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180154,Constantino Fernández,rural,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180155,Huachi Grande,rural,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180156,Izamba,rural,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180157,Juan Benigno Vela,rural,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180158,Montalvo,rural,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180159,Pasa,rural,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180160,Picaihua,rural,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180161,Pilagüín,rural,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180162,Quisapincha,rural,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180163,San Bartolomé de Pinllo,rural,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180164,San Fernando,rural,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180165,Santa Rosa,rural,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180166,Totoras,rural,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180167,Cunchibamba,rural,true
+EC,Ecuador,18,Tungurahua,1801,Ambato,180168,Unamuncho,rural,true
+EC,Ecuador,18,Tungurahua,1802,Baños de Agua Santa,180250,Baños,urban,true
+EC,Ecuador,18,Tungurahua,1802,Baños de Agua Santa,180251,Lligua,rural,true
+EC,Ecuador,18,Tungurahua,1802,Baños de Agua Santa,180252,Río Negro,rural,true
+EC,Ecuador,18,Tungurahua,1802,Baños de Agua Santa,180253,Río Verde,rural,true
+EC,Ecuador,18,Tungurahua,1802,Baños de Agua Santa,180254,Ulba,rural,true
+EC,Ecuador,18,Tungurahua,1803,Cevallos,180350,Cevallos,urban,true
+EC,Ecuador,18,Tungurahua,1804,Mocha,180450,Mocha,urban,true
+EC,Ecuador,18,Tungurahua,1804,Mocha,180451,Pinguilí,rural,true
+EC,Ecuador,18,Tungurahua,1805,Patate,180550,Patate,urban,true
+EC,Ecuador,18,Tungurahua,1805,Patate,180551,El Triunfo,rural,true
+EC,Ecuador,18,Tungurahua,1805,Patate,180552,Los Andes,rural,true
+EC,Ecuador,18,Tungurahua,1805,Patate,180553,Sucre,rural,true
+EC,Ecuador,18,Tungurahua,1806,Quero,180650,Quero,urban,true
+EC,Ecuador,18,Tungurahua,1806,Quero,180651,Rumipamba,rural,true
+EC,Ecuador,18,Tungurahua,1806,Quero,180652,Yanayacu Mochapata,rural,true
+EC,Ecuador,18,Tungurahua,1807,San Pedro de Pelileo,180701,Pelileo,urban,true
+EC,Ecuador,18,Tungurahua,1807,San Pedro de Pelileo,180702,Pelileo Grande,urban,true
+EC,Ecuador,18,Tungurahua,1807,San Pedro de Pelileo,180750,Pelileo,urban,true
+EC,Ecuador,18,Tungurahua,1807,San Pedro de Pelileo,180751,Benítez,rural,true
+EC,Ecuador,18,Tungurahua,1807,San Pedro de Pelileo,180752,Bolívar,rural,true
+EC,Ecuador,18,Tungurahua,1807,San Pedro de Pelileo,180753,Cotaló,rural,true
+EC,Ecuador,18,Tungurahua,1807,San Pedro de Pelileo,180754,Chiquicha,rural,true
+EC,Ecuador,18,Tungurahua,1807,San Pedro de Pelileo,180755,El Rosario,rural,true
+EC,Ecuador,18,Tungurahua,1807,San Pedro de Pelileo,180756,García Moreno,rural,true
+EC,Ecuador,18,Tungurahua,1807,San Pedro de Pelileo,180757,Guambaló,rural,true
+EC,Ecuador,18,Tungurahua,1807,San Pedro de Pelileo,180758,Salasaca,rural,true
+EC,Ecuador,18,Tungurahua,1808,Santiago de Píllaro,180801,Ciudad Nueva,urban,true
+EC,Ecuador,18,Tungurahua,1808,Santiago de Píllaro,180802,Píllaro,urban,true
+EC,Ecuador,18,Tungurahua,1808,Santiago de Píllaro,180850,Píllaro,urban,true
+EC,Ecuador,18,Tungurahua,1808,Santiago de Píllaro,180851,Baquerizo Moreno,rural,true
+EC,Ecuador,18,Tungurahua,1808,Santiago de Píllaro,180852,Emilio María Terán,rural,true
+EC,Ecuador,18,Tungurahua,1808,Santiago de Píllaro,180853,Marcos Espinel,rural,true
+EC,Ecuador,18,Tungurahua,1808,Santiago de Píllaro,180854,Presidente Urbina,rural,true
+EC,Ecuador,18,Tungurahua,1808,Santiago de Píllaro,180855,San Andrés,rural,true
+EC,Ecuador,18,Tungurahua,1808,Santiago de Píllaro,180856,San José de Poaló,rural,true
+EC,Ecuador,18,Tungurahua,1808,Santiago de Píllaro,180857,San Miguelito,rural,true
+EC,Ecuador,18,Tungurahua,1809,Tisaleo,180950,Tisaleo,urban,true
+EC,Ecuador,18,Tungurahua,1809,Tisaleo,180951,Quinchicoto,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1901,Zamora,190101,El Limón,urban,true
+EC,Ecuador,19,Zamora Chinchipe,1901,Zamora,190102,Zamora,urban,true
+EC,Ecuador,19,Zamora Chinchipe,1901,Zamora,190150,Zamora,urban,true
+EC,Ecuador,19,Zamora Chinchipe,1901,Zamora,190151,Cumbaratza,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1901,Zamora,190152,Guadalupe,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1901,Zamora,190153,Imbana,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1901,Zamora,190155,Sabanilla,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1901,Zamora,190156,Timbara,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1901,Zamora,190158,San Carlos de las Minas,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1902,Chinchipe,190250,Zumba,urban,true
+EC,Ecuador,19,Zamora Chinchipe,1902,Chinchipe,190251,Chito,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1902,Chinchipe,190252,El Chorro,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1902,Chinchipe,190254,La Chonta,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1902,Chinchipe,190256,Pucapamba,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1902,Chinchipe,190259,San Andrés,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1903,Nangaritza,190350,Guayzimi,urban,true
+EC,Ecuador,19,Zamora Chinchipe,1903,Nangaritza,190351,Zurmi,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1903,Nangaritza,190352,Nuevo Paraíso,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1903,Nangaritza,190353,Nankais,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1904,Yacuambi,190450,28 de Mayo,urban,true
+EC,Ecuador,19,Zamora Chinchipe,1904,Yacuambi,190451,La Paz,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1904,Yacuambi,190452,Tutupali,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1905,Yantzaza,190550,Yantzaza,urban,true
+EC,Ecuador,19,Zamora Chinchipe,1905,Yantzaza,190551,Chicaña,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1905,Yantzaza,190553,Los Encuentros,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1906,El Pangui,190650,El Pangui,urban,true
+EC,Ecuador,19,Zamora Chinchipe,1906,El Pangui,190651,El Guisme,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1906,El Pangui,190652,Pachicutza,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1906,El Pangui,190653,Tundayme,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1907,Centinela del Cóndor,190750,Zumbi,urban,true
+EC,Ecuador,19,Zamora Chinchipe,1907,Centinela del Cóndor,190752,Triunfo Dorado,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1907,Centinela del Cóndor,190753,Panguintza,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1908,Palanda,190850,Palanda,urban,true
+EC,Ecuador,19,Zamora Chinchipe,1908,Palanda,190851,El Porvenir del Carmen,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1908,Palanda,190852,San Francisco del Vergel,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1908,Palanda,190853,Valladolid,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1908,Palanda,190854,La Canela,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1909,Paquisha,190950,Paquisha,urban,true
+EC,Ecuador,19,Zamora Chinchipe,1909,Paquisha,190951,Bellavista,rural,true
+EC,Ecuador,19,Zamora Chinchipe,1909,Paquisha,190952,Nuevo Quito,rural,true
+EC,Ecuador,20,Galápagos,2001,San Cristóbal,200150,Puerto Baquerizo Moreno,urban,true
+EC,Ecuador,20,Galápagos,2001,San Cristóbal,200151,El Progreso,rural,true
+EC,Ecuador,20,Galápagos,2001,San Cristóbal,200152,Isla Santa María Floreana,rural,true
+EC,Ecuador,20,Galápagos,2002,Isabela,200250,Puerto Villamil,urban,true
+EC,Ecuador,20,Galápagos,2002,Isabela,200251,Tomás de Berlanga,rural,true
+EC,Ecuador,20,Galápagos,2003,Santa Cruz,200350,Puerto Ayora,urban,true
+EC,Ecuador,20,Galápagos,2003,Santa Cruz,200351,Bella Vista,rural,true
+EC,Ecuador,20,Galápagos,2003,Santa Cruz,200352,Santa Rosa,rural,true
+EC,Ecuador,21,Sucumbíos,2101,Lago Agrio,210150,Nueva Loja,urban,true
+EC,Ecuador,21,Sucumbíos,2101,Lago Agrio,210152,Dureno,rural,true
+EC,Ecuador,21,Sucumbíos,2101,Lago Agrio,210153,General Farfán,rural,true
+EC,Ecuador,21,Sucumbíos,2101,Lago Agrio,210155,El Eno,rural,true
+EC,Ecuador,21,Sucumbíos,2101,Lago Agrio,210156,Pacayacu,rural,true
+EC,Ecuador,21,Sucumbíos,2101,Lago Agrio,210157,Jambelí,rural,true
+EC,Ecuador,21,Sucumbíos,2101,Lago Agrio,210158,Santa Cecilia,rural,true
+EC,Ecuador,21,Sucumbíos,2101,Lago Agrio,210160,10 de Agosto,rural,true
+EC,Ecuador,21,Sucumbíos,2102,Gonzalo Pizarro,210250,Lumbaquí,urban,true
+EC,Ecuador,21,Sucumbíos,2102,Gonzalo Pizarro,210251,El Reventador,rural,true
+EC,Ecuador,21,Sucumbíos,2102,Gonzalo Pizarro,210252,Gonzalo Pizarro,rural,true
+EC,Ecuador,21,Sucumbíos,2102,Gonzalo Pizarro,210254,Puerto Libre,rural,true
+EC,Ecuador,21,Sucumbíos,2103,Putumayo,210350,Puerto El Carmen de Putumayo,urban,true
+EC,Ecuador,21,Sucumbíos,2103,Putumayo,210351,Palma Roja,rural,true
+EC,Ecuador,21,Sucumbíos,2103,Putumayo,210352,Puerto Bolívar,rural,true
+EC,Ecuador,21,Sucumbíos,2103,Putumayo,210353,Puerto Rodríguez,rural,true
+EC,Ecuador,21,Sucumbíos,2103,Putumayo,210354,Santa Elena,rural,true
+EC,Ecuador,21,Sucumbíos,2103,Putumayo,210355,Sansahuari,rural,true
+EC,Ecuador,21,Sucumbíos,2104,Shushufindi,210450,Shushufindi,urban,true
+EC,Ecuador,21,Sucumbíos,2104,Shushufindi,210451,Limoncocha,rural,true
+EC,Ecuador,21,Sucumbíos,2104,Shushufindi,210452,Pañacocha,rural,true
+EC,Ecuador,21,Sucumbíos,2104,Shushufindi,210453,San Roque,rural,true
+EC,Ecuador,21,Sucumbíos,2104,Shushufindi,210454,San Pedro de los Cofánes,rural,true
+EC,Ecuador,21,Sucumbíos,2104,Shushufindi,210455,Siete de Julio,rural,true
+EC,Ecuador,21,Sucumbíos,2104,Shushufindi,210456,La Magdalena,rural,true
+EC,Ecuador,21,Sucumbíos,2104,Shushufindi,210457,La Primavera,rural,true
+EC,Ecuador,21,Sucumbíos,2105,Sucumbíos,210550,La Bonita,urban,true
+EC,Ecuador,21,Sucumbíos,2105,Sucumbíos,210551,El Playón de San Francisco,rural,true
+EC,Ecuador,21,Sucumbíos,2105,Sucumbíos,210552,La Sofía,rural,true
+EC,Ecuador,21,Sucumbíos,2105,Sucumbíos,210553,Rosa Florida,rural,true
+EC,Ecuador,21,Sucumbíos,2105,Sucumbíos,210554,Santa Bárbara,rural,true
+EC,Ecuador,21,Sucumbíos,2106,Cascales,210650,El Dorado de Cascales,urban,true
+EC,Ecuador,21,Sucumbíos,2106,Cascales,210651,Santa Rosa de Sucumbíos,rural,true
+EC,Ecuador,21,Sucumbíos,2106,Cascales,210652,Sevilla,rural,true
+EC,Ecuador,21,Sucumbíos,2106,Cascales,210653,Nueva Troncal,rural,true
+EC,Ecuador,21,Sucumbíos,2107,Cuyabeno,210750,Tarapoa,urban,true
+EC,Ecuador,21,Sucumbíos,2107,Cuyabeno,210751,Cuyabeno,rural,true
+EC,Ecuador,21,Sucumbíos,2107,Cuyabeno,210752,Aguas Negras,rural,true
+EC,Ecuador,22,Orellana,2201,Francisco de Orellana,220150,El Coca,urban,true
+EC,Ecuador,22,Orellana,2201,Francisco de Orellana,220151,Dayuma,rural,true
+EC,Ecuador,22,Orellana,2201,Francisco de Orellana,220152,Taracoa,rural,true
+EC,Ecuador,22,Orellana,2201,Francisco de Orellana,220153,Alejandro Labaka,rural,true
+EC,Ecuador,22,Orellana,2201,Francisco de Orellana,220154,El Dorado,rural,true
+EC,Ecuador,22,Orellana,2201,Francisco de Orellana,220155,El Edén,rural,true
+EC,Ecuador,22,Orellana,2201,Francisco de Orellana,220156,García Moreno,rural,true
+EC,Ecuador,22,Orellana,2201,Francisco de Orellana,220157,Inés Arango,rural,true
+EC,Ecuador,22,Orellana,2201,Francisco de Orellana,220158,La Belleza,rural,true
+EC,Ecuador,22,Orellana,2201,Francisco de Orellana,220159,Nuevo Paraíso,rural,true
+EC,Ecuador,22,Orellana,2201,Francisco de Orellana,220160,San José de Guayusa,rural,true
+EC,Ecuador,22,Orellana,2201,Francisco de Orellana,220161,San Luis de Armenia,rural,true
+EC,Ecuador,22,Orellana,2202,Aguarico,220201,Nuevo Rocafuerte,urban,true
+EC,Ecuador,22,Orellana,2202,Aguarico,220202,Tiputini,urban,true
+EC,Ecuador,22,Orellana,2202,Aguarico,220250,Nuevo Rocafuerte,urban,true
+EC,Ecuador,22,Orellana,2202,Aguarico,220251,Capitán Augusto Rivadeneyra,rural,true
+EC,Ecuador,22,Orellana,2202,Aguarico,220252,Cononaco,rural,true
+EC,Ecuador,22,Orellana,2202,Aguarico,220253,Santa María de Huiririma,rural,true
+EC,Ecuador,22,Orellana,2202,Aguarico,220255,Yasuní,rural,true
+EC,Ecuador,22,Orellana,2203,La Joya de los Sachas,220350,La Joya de los Sachas,urban,true
+EC,Ecuador,22,Orellana,2203,La Joya de los Sachas,220351,Enokanqui,rural,true
+EC,Ecuador,22,Orellana,2203,La Joya de los Sachas,220352,Pompeya,rural,true
+EC,Ecuador,22,Orellana,2203,La Joya de los Sachas,220353,San Carlos,rural,true
+EC,Ecuador,22,Orellana,2203,La Joya de los Sachas,220354,San Sebastián del Coca,rural,true
+EC,Ecuador,22,Orellana,2203,La Joya de los Sachas,220355,Lago San Pedro,rural,true
+EC,Ecuador,22,Orellana,2203,La Joya de los Sachas,220356,Rumipamba,rural,true
+EC,Ecuador,22,Orellana,2203,La Joya de los Sachas,220357,Tres de Noviembre,rural,true
+EC,Ecuador,22,Orellana,2203,La Joya de los Sachas,220358,Unión Milagreña,rural,true
+EC,Ecuador,22,Orellana,2204,Loreto,220450,Loreto,urban,true
+EC,Ecuador,22,Orellana,2204,Loreto,220451,Ávila,rural,true
+EC,Ecuador,22,Orellana,2204,Loreto,220452,Puerto Murialdo,rural,true
+EC,Ecuador,22,Orellana,2204,Loreto,220453,San José de Payamino,rural,true
+EC,Ecuador,22,Orellana,2204,Loreto,220454,San José de Dahuano,rural,true
+EC,Ecuador,22,Orellana,2204,Loreto,220455,San Vicente de Huaticocha,rural,true
+EC,Ecuador,23,Santo Domingo de los Tsáchilas,2301,Santo Domingo,230101,Abraham Calazacón,urban,true
+EC,Ecuador,23,Santo Domingo de los Tsáchilas,2301,Santo Domingo,230102,Bombolí,urban,true
+EC,Ecuador,23,Santo Domingo de los Tsáchilas,2301,Santo Domingo,230103,Chiguilpe,urban,true
+EC,Ecuador,23,Santo Domingo de los Tsáchilas,2301,Santo Domingo,230104,Río Toachi,urban,true
+EC,Ecuador,23,Santo Domingo de los Tsáchilas,2301,Santo Domingo,230105,Río Verde,urban,true
+EC,Ecuador,23,Santo Domingo de los Tsáchilas,2301,Santo Domingo,230106,Santo Domingo de los Colorados,urban,true
+EC,Ecuador,23,Santo Domingo de los Tsáchilas,2301,Santo Domingo,230107,Zaracay,urban,true
+EC,Ecuador,23,Santo Domingo de los Tsáchilas,2301,Santo Domingo,230150,Santo Domingo de los Colorados,urban,true
+EC,Ecuador,23,Santo Domingo de los Tsáchilas,2301,Santo Domingo,230151,Alluriquín,rural,true
+EC,Ecuador,23,Santo Domingo de los Tsáchilas,2301,Santo Domingo,230152,Puerto Limón,rural,true
+EC,Ecuador,23,Santo Domingo de los Tsáchilas,2301,Santo Domingo,230153,Luz de América,rural,true
+EC,Ecuador,23,Santo Domingo de los Tsáchilas,2301,Santo Domingo,230154,San Jacinto del Búa,rural,true
+EC,Ecuador,23,Santo Domingo de los Tsáchilas,2301,Santo Domingo,230155,Valle Hermoso,rural,true
+EC,Ecuador,23,Santo Domingo de los Tsáchilas,2301,Santo Domingo,230156,El Esfuerzo,rural,true
+EC,Ecuador,23,Santo Domingo de los Tsáchilas,2301,Santo Domingo,230157,Santa María del Toachi,rural,true
+EC,Ecuador,23,Santo Domingo de los Tsáchilas,2302,La Concordia,230250,La Concordia,urban,true
+EC,Ecuador,23,Santo Domingo de los Tsáchilas,2302,La Concordia,230251,Monterrey,rural,true
+EC,Ecuador,23,Santo Domingo de los Tsáchilas,2302,La Concordia,230252,La Villegas,rural,true
+EC,Ecuador,23,Santo Domingo de los Tsáchilas,2302,La Concordia,230253,Plan Piloto,rural,true
+EC,Ecuador,24,Santa Elena,2401,Santa Elena,240101,Ballenita,urban,true
+EC,Ecuador,24,Santa Elena,2401,Santa Elena,240102,Santa Elena,urban,true
+EC,Ecuador,24,Santa Elena,2401,Santa Elena,240150,Santa Elena,urban,true
+EC,Ecuador,24,Santa Elena,2401,Santa Elena,240151,Atahualpa,rural,true
+EC,Ecuador,24,Santa Elena,2401,Santa Elena,240152,Colonche,rural,true
+EC,Ecuador,24,Santa Elena,2401,Santa Elena,240153,Chanduy,rural,true
+EC,Ecuador,24,Santa Elena,2401,Santa Elena,240154,Manglaralto,rural,true
+EC,Ecuador,24,Santa Elena,2401,Santa Elena,240155,Simón Bolívar,rural,true
+EC,Ecuador,24,Santa Elena,2401,Santa Elena,240156,San José de Ancón,rural,true
+EC,Ecuador,24,Santa Elena,2402,La Libertad,240250,La Libertad,urban,true
+EC,Ecuador,24,Santa Elena,2403,Salinas,240301,Carlos Espinoza Larrea,urban,true
+EC,Ecuador,24,Santa Elena,2403,Salinas,240302,General Alberto Enríquez Gallo,urban,true
+EC,Ecuador,24,Santa Elena,2403,Salinas,240303,Vicente Rocafuerte,urban,true
+EC,Ecuador,24,Santa Elena,2403,Salinas,240304,Santa Rosa,urban,true
+EC,Ecuador,24,Santa Elena,2403,Salinas,240350,Salinas,urban,true
+EC,Ecuador,24,Santa Elena,2403,Salinas,240351,Anconcito,rural,true
+EC,Ecuador,24,Santa Elena,2403,Salinas,240352,José Luis Tamayo,rural,true
+EC,Ecuador,90,Zona en Estudio: Juval (Cañar-Chimborazo),9006,Zona en Estudio: Juval (Cañar-Chimborazo),900651,Zona en Estudio: Juval (Cañar-Chimborazo),unspecified,true

@@ -80,7 +80,14 @@ class Canton(Base, TimestampMixin):
 
 class Parish(Base, TimestampMixin):
     __tablename__ = "parishes"
-    __table_args__ = (UniqueConstraint("canton_id", "name", name="uq_parish_canton_name"),)
+    __table_args__ = (
+        UniqueConstraint(
+            "canton_id",
+            "name",
+            "official_code",
+            name="uq_parish_canton_name_official_code",
+        ),
+    )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
     canton_id: Mapped[UUID] = mapped_column(ForeignKey("cantons.id", ondelete="RESTRICT"), index=True)

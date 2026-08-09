@@ -89,6 +89,12 @@ def test_project_foundation_models_are_normalized_and_exact():
     assert next(iter(projects.c.project_type_id.foreign_keys)).target_fullname == "project_types.id"
     assert next(iter(template_sections.c.work_classification_id.foreign_keys)).target_fullname == "work_classifications.id"
     assert parishes.c.official_code.unique is True
+    assert any(
+        constraint.name == "uq_parish_canton_name_official_code"
+        and {column.name for column in constraint.columns}
+        == {"canton_id", "name", "official_code"}
+        for constraint in parishes.constraints
+    )
     area_type = projects.c.approx_area.type
     assert isinstance(area_type, Numeric)
     assert (area_type.precision, area_type.scale) == (18, 6)

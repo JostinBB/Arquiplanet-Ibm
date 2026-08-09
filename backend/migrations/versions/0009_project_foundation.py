@@ -45,6 +45,7 @@ def _add_location_metadata(table_name: str, *, parish: bool = False) -> None:
         )
         batch.add_column(sa.Column("search_name", sa.String(160), nullable=True))
         if parish:
+            batch.drop_constraint("uq_parish_canton_name", type_="unique")
             batch.add_column(
                 sa.Column(
                     "parish_type",
@@ -64,6 +65,11 @@ def _add_location_metadata(table_name: str, *, parish: bool = False) -> None:
             f"uq_{table_name}_official_code",
             ["official_code"],
         )
+        if parish:
+            batch.create_unique_constraint(
+                "uq_parish_canton_name_official_code",
+                ["canton_id", "name", "official_code"],
+            )
         batch.create_index(f"ix_{table_name}_source_release_id", ["source_release_id"])
         batch.create_index(f"ix_{table_name}_is_active", ["is_active"])
         batch.create_index(f"ix_{table_name}_search_name", ["search_name"])
@@ -242,6 +248,11 @@ def _drop_location_metadata(table_name: str, *, parish: bool = False) -> None:
         batch.drop_index(f"ix_{table_name}_is_active")
         batch.drop_index(f"ix_{table_name}_source_release_id")
         batch.drop_constraint(f"uq_{table_name}_official_code", type_="unique")
+        if parish:
+            batch.drop_constraint(
+                "uq_parish_canton_name_official_code",
+                type_="unique",
+            )
         batch.drop_constraint(
             f"fk_{table_name}_source_release_id_location_catalog_releases",
             type_="foreignkey",
@@ -252,6 +263,11 @@ def _drop_location_metadata(table_name: str, *, parish: bool = False) -> None:
         batch.drop_column("is_active")
         batch.drop_column("source_release_id")
         batch.drop_column("official_code")
+        if parish:
+            batch.create_unique_constraint(
+                "uq_parish_canton_name",
+                ["canton_id", "name"],
+            )
 
 
 def downgrade() -> None:
