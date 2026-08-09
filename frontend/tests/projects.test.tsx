@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ProjectsPage } from "../src/modules/projects/ProjectsPage";
@@ -35,7 +36,7 @@ function renderProjects(projects: Project[] = [project]) {
     return [];
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={queryClient}><ProjectsPage /></QueryClientProvider>);
+  return render(<MemoryRouter><QueryClientProvider client={queryClient}><ProjectsPage /></QueryClientProvider></MemoryRouter>);
 }
 
 afterEach(() => {

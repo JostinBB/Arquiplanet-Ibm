@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 
 import { api } from "../../shared/api";
 import { humanRecordLabel } from "../../shared/recordLabels";
@@ -12,6 +13,7 @@ import { ProjectWizard } from "./ProjectWizard";
 
 export function ProjectsPage() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [success, setSuccess] = useState("");
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<Project[]>("/projects") });
@@ -32,6 +34,7 @@ export function ProjectsPage() {
     setSuccess(`${humanRecordLabel("Proyecto", result.project.display_number)} creado con su calendario${result.initial_budget_id ? " y presupuesto inicial" : ""}.`);
     setOpen(false);
     await queryClient.invalidateQueries({ queryKey: ["projects"] });
+    navigate(`/projects/${result.project.id}`);
   }
 
   function deleteProject(project: Project) {

@@ -67,6 +67,23 @@ export interface ProjectOnboardingResult {
   applied_template_id: string | null;
 }
 
+export interface ProjectDashboardActivity {
+  id: string; name: string; planned_start: string | null; planned_finish: string | null;
+  forecast_start: string | null; forecast_finish: string | null; is_critical: boolean; status: string;
+}
+
+export interface ProjectDashboardAlert {
+  code: string; severity: string; title: string; message: string;
+}
+
+export interface ProjectDashboardRead {
+  project_id: string; as_of: string; budget_total_cents: number | null;
+  physical_progress_percent: string | null; economic_progress_percent: string | null;
+  planned_start: string | null; forecast_finish: string | null; delay_days: number | null;
+  upcoming_activities: ProjectDashboardActivity[]; alerts: ProjectDashboardAlert[];
+  warning_codes: string[];
+}
+
 export interface Unit {
   id: string; code: string; name: string; symbol: string; dimension: string;
   display_precision: number; archived_at: string | null;
