@@ -49,6 +49,10 @@ class Project(Base, TimestampMixin, ArchiveMixin):
     parish_id: Mapped[UUID | None] = mapped_column(ForeignKey("parishes.id", ondelete="RESTRICT"), index=True)
     canton_ref: Mapped["Canton"] = relationship(foreign_keys=[canton_id], lazy="joined")
     parish_ref: Mapped["Parish | None"] = relationship(foreign_keys=[parish_id], lazy="joined")
+    client_ref: Mapped["Client | None"] = relationship(foreign_keys=[client_id], lazy="joined")
+    project_type_ref: Mapped["ProjectType | None"] = relationship(
+        foreign_keys=[project_type_id], lazy="joined"
+    )
     address: Mapped[str | None] = mapped_column(Text)
     currency: Mapped[str] = mapped_column(String(3), default="USD")
     base_date: Mapped[date] = mapped_column(Date)
@@ -72,5 +76,26 @@ class Project(Base, TimestampMixin, ArchiveMixin):
     def parish(self) -> str | None:
         return self.parish_ref.name if self.parish_ref else None
 
+    @property
+    def client(self) -> "Client | None":
+        return self.client_ref
+
+    @property
+    def project_type(self) -> "ProjectType | None":
+        return self.project_type_ref
+
+    @property
+    def needs_profile_completion(self) -> bool:
+        return any(
+            (
+                self.client_id is None,
+                not self.responsible_name,
+                self.project_type_id is None,
+                self.parish_id is None,
+            )
+        )
+
 
 from app.locations.models import Canton, Parish  # noqa: E402
+from app.clients.models import Client  # noqa: E402
+from app.templates.models import ProjectType  # noqa: E402

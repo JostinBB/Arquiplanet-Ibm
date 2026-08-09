@@ -411,7 +411,7 @@ def _lock_calendar_for_edit(
     return calendar, schedules
 
 
-def _create_calendar_record(
+def build_calendar(
     session: Session,
     data: WorkCalendarCreate,
     correlation_id: UUID,
@@ -462,7 +462,7 @@ def create_calendar(
             status_code=409,
             field="name",
         )
-    calendar = _create_calendar_record(session, data, correlation_id)
+    calendar = build_calendar(session, data, correlation_id)
     try:
         session.commit()
     except IntegrityError as exc:
@@ -623,7 +623,7 @@ def _calendar_for_schedule(
     calendar = repository.default_calendar(session, budget.project_id)
     if calendar is not None:
         return calendar
-    return _create_calendar_record(
+    return build_calendar(
         session,
         WorkCalendarCreate(
             project_id=budget.project_id,

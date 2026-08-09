@@ -2,7 +2,10 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.clients.schemas import ClientCreate, ClientSummary
+from app.templates.schemas import ProjectTypeRead
 
 
 class OrmSchema(BaseModel):
@@ -13,6 +16,14 @@ class ProjectCreate(BaseModel):
     code: str | None = Field(default=None, min_length=1, max_length=50)
     name: str = Field(min_length=1, max_length=255)
     description: str | None = None
+    client_id: UUID | None = None
+    responsible_name: str | None = Field(default=None, max_length=255)
+    project_type_id: UUID | None = None
+    approx_area: Decimal | None = Field(
+        default=None, gt=0, max_digits=18, decimal_places=6
+    )
+    floor_count: int | None = Field(default=None, gt=0)
+    tentative_start_date: date | None = None
     canton_id: UUID
     parish_id: UUID | None = None
     address: str | None = None
@@ -36,6 +47,14 @@ class ProjectUpdate(BaseModel):
     code: str | None = Field(default=None, min_length=1, max_length=50)
     name: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = None
+    client_id: UUID | None = None
+    responsible_name: str | None = Field(default=None, min_length=1, max_length=255)
+    project_type_id: UUID | None = None
+    approx_area: Decimal | None = Field(
+        default=None, gt=0, max_digits=18, decimal_places=6
+    )
+    floor_count: int | None = Field(default=None, gt=0)
+    tentative_start_date: date | None = None
     canton_id: UUID | None = None
     parish_id: UUID | None = None
     address: str | None = None
@@ -55,6 +74,14 @@ class ProjectRead(OrmSchema):
     code: str
     name: str
     description: str | None
+    client_id: UUID | None
+    client: ClientSummary | None
+    responsible_name: str | None
+    project_type_id: UUID | None
+    project_type: ProjectTypeRead | None
+    approx_area: Decimal | None
+    floor_count: int | None
+    tentative_start_date: date | None
     country: str
     province: str
     canton: str
@@ -70,6 +97,46 @@ class ProjectRead(OrmSchema):
     created_at: datetime
     updated_at: datetime
     archived_at: datetime | None
+    needs_profile_completion: bool
+
+
+class ProjectOnboardingCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    description: str | None = None
+    client_id: UUID | None = None
+    new_client: ClientCreate | None = None
+    responsible_name: str = Field(min_length=1, max_length=255)
+    project_type_id: UUID
+    parish_id: UUID
+    address: str | None = None
+    approx_area: Decimal | None = Field(
+        default=None, gt=0, max_digits=18, decimal_places=6
+    )
+    floor_count: int | None = Field(default=None, gt=0)
+    tentative_start_date: date | None = None
+    base_date: date
+    template_id: UUID | None = None
+
+    @field_validator("name", "responsible_name")
+    @classmethod
+    def normalize_required_text(cls, value: str) -> str:
+        normalized = " ".join(value.split())
+        if not normalized:
+            raise ValueError("Este campo es obligatorio.")
+        return normalized
+
+    @model_validator(mode="after")
+    def exactly_one_client_source(self):
+        if (self.client_id is None) == (self.new_client is None):
+            raise ValueError("Selecciona un cliente o crea uno nuevo.")
+        return self
+
+
+class ProjectOnboardingRead(BaseModel):
+    project: ProjectRead
+    default_calendar_id: UUID
+    initial_budget_id: UUID | None
+    applied_template_id: UUID | None
 
 
 class UnitCreate(BaseModel):

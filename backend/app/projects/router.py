@@ -6,7 +6,15 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_session
 from app.projects import repository, service
-from app.projects.schemas import ProjectCreate, ProjectRead, ProjectUpdate, UnitCreate, UnitRead
+from app.projects.schemas import (
+    ProjectCreate,
+    ProjectOnboardingCreate,
+    ProjectOnboardingRead,
+    ProjectRead,
+    ProjectUpdate,
+    UnitCreate,
+    UnitRead,
+)
 
 
 project_router = APIRouter(prefix="/projects", tags=["projects"])
@@ -22,6 +30,19 @@ def create_project(data: ProjectCreate, request: Request, session: SessionDepend
 @project_router.get("", response_model=list[ProjectRead])
 def list_projects(session: SessionDependency, include_archived: bool = False):
     return repository.list_projects(session, include_archived=include_archived)
+
+
+@project_router.post(
+    "/onboard",
+    response_model=ProjectOnboardingRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def onboard_project(
+    data: ProjectOnboardingCreate,
+    request: Request,
+    session: SessionDependency,
+):
+    return service.onboard_project(session, data, request.state.correlation_id)
 
 
 @project_router.get("/{project_id}", response_model=ProjectRead)

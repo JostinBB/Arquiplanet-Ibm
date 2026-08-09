@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import delete, select, update
@@ -8,9 +9,22 @@ from app.core.audit import write_audit_event
 from app.core.errors import DomainError
 from app.projects import repository
 from app.projects.models import Project, Unit
-from app.projects.schemas import ProjectCreate, ProjectRead, ProjectUpdate, UnitCreate, UnitRead
+from app.projects.schemas import (
+    ProjectCreate,
+    ProjectOnboardingCreate,
+    ProjectOnboardingRead,
+    ProjectRead,
+    ProjectUpdate,
+    UnitCreate,
+    UnitRead,
+)
 from app.locations.repository import validate_location
+from app.locations.models import Parish
 from app.core.codes import internal_code, next_number, reconcile_code
+from app.clients import service as client_service
+from app.schedules import service as schedule_service
+from app.schedules.schemas import WorkCalendarCreate
+from app.templates import service as template_service
 from app.inventory.models import InventoryDocument, WarehouseProject
 from app.execution.models import DailyReport
 from app.budgets.models import Budget
@@ -29,7 +43,11 @@ def _project_snapshot(project: Project) -> dict:
     return ProjectRead.model_validate(project).model_dump(mode="json")
 
 
-def create_project(session: Session, data: ProjectCreate, correlation_id: UUID) -> Project:
+def build_project(
+    session: Session,
+    data: ProjectCreate,
+    correlation_id: UUID,
+) -> Project:
     if data.code and repository.get_project_by_code(session, data.code):
         raise DomainError(
             "PROJECT_CODE_EXISTS",
@@ -38,6 +56,10 @@ def create_project(session: Session, data: ProjectCreate, correlation_id: UUID) 
             field="code",
         )
     validate_location(session, data.canton_id, data.parish_id)
+    if data.client_id is not None:
+        client_service.require_client(session, data.client_id)
+    if data.project_type_id is not None:
+        template_service.require_project_type(session, data.project_type_id)
     display_number = next_number(session, "project")
     code = data.code or internal_code("PRJ", display_number)
     if data.code:
@@ -55,8 +77,108 @@ def create_project(session: Session, data: ProjectCreate, correlation_id: UUID) 
         after=_project_snapshot(project),
         correlation_id=correlation_id,
     )
-    session.commit()
     return project
+
+
+def create_project(session: Session, data: ProjectCreate, correlation_id: UUID) -> Project:
+    try:
+        project = build_project(session, data, correlation_id)
+        session.commit()
+        return project
+    except Exception:
+        session.rollback()
+        raise
+
+
+def onboard_project(
+    session: Session,
+    data: ProjectOnboardingCreate,
+    correlation_id: UUID,
+) -> ProjectOnboardingRead:
+    """Create the complete project foundation in one database transaction."""
+    try:
+        client = (
+            client_service.require_client(session, data.client_id)
+            if data.client_id is not None
+            else client_service.build_client(session, data.new_client, correlation_id)
+        )
+        project_type = template_service.require_project_type(
+            session, data.project_type_id
+        )
+        parish = session.get(Parish, data.parish_id)
+        if parish is None:
+            raise DomainError(
+                "PARISH_NOT_FOUND",
+                "Selecciona una parroquia válida.",
+                field="parish_id",
+            )
+        validate_location(session, parish.canton_id, parish.id)
+        template = (
+            template_service.require_template(session, data.template_id)
+            if data.template_id is not None
+            else None
+        )
+        if template is not None and template.project_type_id != project_type.id:
+            raise DomainError(
+                "TEMPLATE_PROJECT_TYPE_MISMATCH",
+                "La plantilla no corresponde al tipo de proyecto seleccionado.",
+                field="template_id",
+            )
+
+        project = build_project(
+            session,
+            ProjectCreate(
+                name=data.name,
+                description=data.description,
+                client_id=client.id,
+                responsible_name=data.responsible_name,
+                project_type_id=project_type.id,
+                parish_id=parish.id,
+                canton_id=parish.canton_id,
+                address=data.address,
+                approx_area=data.approx_area,
+                floor_count=data.floor_count,
+                tentative_start_date=data.tentative_start_date,
+                base_date=data.base_date,
+                currency="USD",
+                default_indirect_rate=Decimal("0"),
+                default_tax_rate=Decimal("0.13"),
+            ),
+            correlation_id,
+        )
+        calendar = schedule_service.build_calendar(
+            session,
+            WorkCalendarCreate(
+                project_id=project.id,
+                name="Calendario de obra",
+                hours_per_day=Decimal("8.000000"),
+                timezone="America/Guayaquil",
+                working_weekdays=[0, 1, 2, 3, 4, 5],
+                is_default=True,
+            ),
+            correlation_id,
+        )
+        budget = (
+            template_service.apply_template(
+                session,
+                project,
+                template,
+                data.base_date,
+                correlation_id,
+            )
+            if template is not None
+            else None
+        )
+        session.commit()
+        return ProjectOnboardingRead(
+            project=ProjectRead.model_validate(project),
+            default_calendar_id=calendar.id,
+            initial_budget_id=budget.id if budget is not None else None,
+            applied_template_id=template.id if template is not None else None,
+        )
+    except Exception:
+        session.rollback()
+        raise
 
 
 def require_project(
