@@ -445,6 +445,7 @@ td small { display: block; max-width: 320px; margin-top: 4px; color: var(--muted
 .daily-step-title span, .daily-review-head span { color: var(--copper-dark); font: 700 11px "Cascadia Mono", monospace; letter-spacing: .08em; text-transform: uppercase; }
 .daily-step-title h2 { margin: 3px 0 0; color: var(--green-900); font-size: 22px; }
 .daily-step-title small, .field-help { color: var(--muted); }
+.daily-step-title .text-button, .daily-card .text-button { min-height: 44px; padding: 8px 0; }
 .execution-grid { display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); gap: 12px; }
 .execution-grid label { display: grid; align-content: start; gap: 6px; }
 .execution-grid .span-2 { grid-column: span 2; }

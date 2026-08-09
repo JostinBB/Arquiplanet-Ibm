@@ -13,11 +13,12 @@ export interface DailyReportPayload {
   costs: Array<{ activity_id: string; budget_item_id: string; category: string; description: string; quantity: string; unit_cost_cents: number; reference: string | null }>;
 }
 
-export function DailyReportForm({ projectId, schedule, budgetItems, isSaving, onCancel, onPublish }: {
+export function DailyReportForm({ projectId, schedule, budgetItems, initialDate, isSaving, onCancel, onPublish }: {
   projectId: string; schedule: Schedule; budgetItems: BudgetItem[]; isSaving: boolean;
+  initialDate?: string;
   onCancel: () => void; onPublish: (payload: DailyReportPayload) => void;
 }) {
-  const [date, setDate] = useState(todayIso());
+  const [date, setDate] = useState(initialDate ?? todayIso());
   const [responsible, setResponsible] = useState(() => localStorage.getItem("arquiplanet.execution.responsible") ?? "");
   const [weather, setWeather] = useState<(typeof weatherOptions)[number]>("despejado");
   const [workingHours, setWorkingHours] = useState("8");

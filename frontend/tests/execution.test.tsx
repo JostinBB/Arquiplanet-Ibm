@@ -32,6 +32,21 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("partes diarios", () => {
+  it("respeta la fecha enviada desde el calendario", async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    vi.spyOn(api, "get").mockImplementation((path) => {
+      if (path === "/projects") return Promise.resolve([project]);
+      if (path === "/schedules") return Promise.resolve([schedule]);
+      if (path.startsWith("/daily-reports")) return Promise.resolve([]);
+      if (path === "/budgets/budget-1") return Promise.resolve({ id: "budget-1", sections: [] });
+      return Promise.resolve([]);
+    });
+    render(<MemoryRouter initialEntries={["/execution?project=project-1&date=2026-08-15"]}><QueryClientProvider client={queryClient}><ExecutionPage /></QueryClientProvider></MemoryRouter>);
+    await user.click(await screen.findByRole("button", { name: "Nuevo parte" }));
+    expect(screen.getByLabelText("Fecha")).toHaveValue("2026-08-15");
+  });
+
   it("propone responsable anterior y actividades programadas", async () => {
     const user = userEvent.setup();
     renderExecution();
