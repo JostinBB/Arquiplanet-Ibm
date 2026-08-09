@@ -42,6 +42,11 @@ EXPECTED_TABLES = {
     "daily_reports",
     "daily_activity_entries",
     "execution_cost_entries",
+    "clients",
+    "location_catalog_releases",
+    "project_types",
+    "project_templates",
+    "project_template_sections",
 }
 
 EXPECTED_LIBRARY_COLUMNS = {
@@ -64,6 +69,29 @@ SCOPE_PROJECT_CHECK = (
 
 def test_model_registry_contains_all_domain_tables():
     assert EXPECTED_TABLES <= set(Base.metadata.tables)
+
+
+def test_project_foundation_models_are_normalized_and_exact():
+    tables = Base.metadata.tables
+    projects = tables["projects"]
+    parishes = tables["parishes"]
+    template_sections = tables["project_template_sections"]
+
+    assert {
+        "client_id",
+        "responsible_name",
+        "project_type_id",
+        "approx_area",
+        "floor_count",
+        "tentative_start_date",
+    } <= set(projects.c.keys())
+    assert next(iter(projects.c.client_id.foreign_keys)).target_fullname == "clients.id"
+    assert next(iter(projects.c.project_type_id.foreign_keys)).target_fullname == "project_types.id"
+    assert next(iter(template_sections.c.work_classification_id.foreign_keys)).target_fullname == "work_classifications.id"
+    assert parishes.c.official_code.unique is True
+    area_type = projects.c.approx_area.type
+    assert isinstance(area_type, Numeric)
+    assert (area_type.precision, area_type.scale) == (18, 6)
 
 
 def test_money_columns_use_bigint():
@@ -203,7 +231,7 @@ def test_scope_project_constraint_is_applied_by_successor_migration(tmp_path):
     }
     assert after_head == {"ck_apus_scope_project": SCOPE_PROJECT_CHECK}
     with engine.connect() as connection:
-        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0008"
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0009"
 
     command.upgrade(config, "head")
     final_checks = {

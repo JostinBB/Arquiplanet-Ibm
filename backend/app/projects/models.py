@@ -24,6 +24,8 @@ class Project(Base, TimestampMixin, ArchiveMixin):
     __table_args__ = (
         CheckConstraint("default_indirect_rate >= 0", name="ck_projects_indirect_nonnegative"),
         CheckConstraint("default_tax_rate >= 0", name="ck_projects_tax_nonnegative"),
+        CheckConstraint("approx_area IS NULL OR approx_area > 0", name="ck_projects_area_positive"),
+        CheckConstraint("floor_count IS NULL OR floor_count > 0", name="ck_projects_floor_count_positive"),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
@@ -31,6 +33,18 @@ class Project(Base, TimestampMixin, ArchiveMixin):
     code: Mapped[str] = mapped_column(String(50), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(255), index=True)
     description: Mapped[str | None] = mapped_column(Text)
+    client_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("clients.id", ondelete="RESTRICT"),
+        index=True,
+    )
+    responsible_name: Mapped[str | None] = mapped_column(String(255))
+    project_type_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("project_types.id", ondelete="RESTRICT"),
+        index=True,
+    )
+    approx_area: Mapped[Decimal | None] = mapped_column(Numeric(18, 6))
+    floor_count: Mapped[int | None] = mapped_column(Integer)
+    tentative_start_date: Mapped[date | None] = mapped_column(Date)
     canton_id: Mapped[UUID] = mapped_column(ForeignKey("cantons.id", ondelete="RESTRICT"), index=True)
     parish_id: Mapped[UUID | None] = mapped_column(ForeignKey("parishes.id", ondelete="RESTRICT"), index=True)
     canton_ref: Mapped["Canton"] = relationship(foreign_keys=[canton_id], lazy="joined")

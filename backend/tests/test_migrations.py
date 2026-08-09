@@ -179,7 +179,7 @@ def test_upgrade_repairs_only_known_demo_graph_and_adds_apu_scope_indexes(tmp_pa
     engine.dispose()
 
 
-def test_head_is_execution_revision_0008(tmp_path):
+def test_head_is_project_foundation_revision_0009(tmp_path):
     database_path = tmp_path / "normalized-head.db"
     config = _alembic_config(database_path)
 
@@ -210,15 +210,33 @@ def test_head_is_execution_revision_0008(tmp_path):
         "daily_reports",
         "daily_activity_entries",
         "execution_cost_entries",
+        "clients",
+        "location_catalog_releases",
+        "project_types",
+        "project_templates",
+        "project_template_sections",
     } <= set(inspector.get_table_names())
     assert "uq_warehouses_canton_name_without_parish" in {
         index["name"] for index in inspector.get_indexes("warehouses")
     }
     with engine.connect() as connection:
-        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0008"
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0009"
     project_columns = {column["name"] for column in inspector.get_columns("projects")}
-    assert {"canton_id", "parish_id", "display_number"} <= project_columns
+    assert {
+        "canton_id",
+        "parish_id",
+        "display_number",
+        "client_id",
+        "responsible_name",
+        "project_type_id",
+        "approx_area",
+        "floor_count",
+        "tentative_start_date",
+    } <= project_columns
     assert not ({"country", "province", "canton", "parish"} & project_columns)
+
+    parish_columns = {column["name"] for column in inspector.get_columns("parishes")}
+    assert {"official_code", "source_release_id", "is_active", "search_name", "parish_type"} <= parish_columns
 
     def ondelete(table: str, column: str) -> str | None:
         foreign_key = next(
