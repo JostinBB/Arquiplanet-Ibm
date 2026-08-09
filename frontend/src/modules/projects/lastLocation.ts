@@ -6,6 +6,7 @@ const LAST_LOCATION_KEY = "arquiplanet:last-project-location";
 
 export function rememberLocation(location: LocationSearchResult): void {
   window.localStorage.setItem(LAST_LOCATION_KEY, JSON.stringify(location));
+  rememberCantonId(location.canton_id);
 }
 
 export function getRememberedLocation(): LocationSearchResult | null {

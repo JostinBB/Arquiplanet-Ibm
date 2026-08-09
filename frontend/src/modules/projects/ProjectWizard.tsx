@@ -161,7 +161,7 @@ function ProjectWizardForm({ clients, projectTypes, defaultLocation, onCancel, o
 
       {step === 1 ? <div className="wizard-fields">
         <div className="panel-title"><span>Paso 02</span><h2>Ubicación de la obra</h2></div>
-        <LocationSearch key={draft.location?.id ?? "location-empty"} value={draft.location} onChange={(location) => update({ location })} />
+        <LocationSearch value={draft.location} onChange={(location) => update({ location })} />
         <label className="span-2">Dirección o referencia <span className="optional-label">Opcional</span>
           <textarea rows={2} value={draft.address} onChange={(event) => update({ address: event.target.value })} placeholder="Calle, sector o referencia para llegar" />
         </label>

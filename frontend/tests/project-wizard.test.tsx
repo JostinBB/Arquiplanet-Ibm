@@ -116,6 +116,7 @@ it("crea una obra desde Paccha con cliente nuevo y plantilla", async () => {
     }),
   ));
   expect(window.localStorage.getItem("arquiplanet:last-project-location")).toContain("parish-paccha");
+  expect(window.localStorage.getItem("arquiplanet:last-canton-id")).toBe("canton-cuenca");
 });
 
 it("conserva el borrador completo cuando la API falla", async () => {
