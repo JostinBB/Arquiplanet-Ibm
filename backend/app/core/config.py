@@ -17,6 +17,10 @@ class Settings(BaseSettings):
         default="postgresql+psycopg://arquiplanet:arquiplanet_local@localhost:5432/arquiplanet"
     )
     cors_origins: str = "http://localhost:5173"
+    document_storage_root: str = "/data/project-files"
+    document_max_file_bytes: int = 2_147_483_648
+    document_trash_retention_days: int = 30
+    document_zip_max_selection: int = 2_000
 
     @property
     def cors_origin_list(self) -> list[str]:

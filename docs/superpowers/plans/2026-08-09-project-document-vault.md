@@ -38,7 +38,7 @@
 - Create: `backend/tests/test_document_storage.py`
 - Modify: `.env.example`
 
-- [ ] **Step 1: Escribir las pruebas rojas del almacenamiento local**
+- [x] **Step 1: Escribir las pruebas rojas del almacenamiento local**
 
 Crear pruebas con `tmp_path` que fijen este contrato:
 
@@ -53,7 +53,7 @@ test_preview_policy_only_allows_pdf_safe_images_and_plain_text
 
 La primera prueba debe usar un nombre como `../../plano final.pdf`, comprobar SHA-256 y verificar que ninguna ruta almacenada contiene el nombre del usuario. La prueba de límite debe utilizar un stream sin `Content-Length`.
 
-- [ ] **Step 2: Ejecutar la prueba y confirmar RED**
+- [x] **Step 2: Ejecutar la prueba y confirmar RED**
 
 Run:
 
@@ -63,7 +63,7 @@ Run:
 
 Expected: error de importación de `app.documents.storage` o símbolos ausentes; no aceptar un fallo de infraestructura Docker.
 
-- [ ] **Step 3: Implementar el contrato de almacenamiento**
+- [x] **Step 3: Implementar el contrato de almacenamiento**
 
 Definir en `storage.py`:
 
@@ -75,21 +75,19 @@ class StagedObject:
     sha256: str
 
 @dataclass(frozen=True)
-class StoredObject:
-    storage_key: str
-    size_bytes: int
-    sha256: str
-
-@dataclass(frozen=True)
 class QuarantinedObject:
     original_key: str
     quarantine_key: str
 
+@dataclass(frozen=True)
+class QuarantineBatch:
+    token: UUID
+    entries: tuple[QuarantinedObject, ...]
+
 class DocumentStorage(Protocol):
     def stage(self, stream: BinaryIO, *, max_bytes: int) -> StagedObject:
         raise NotImplementedError
-    def promote(self, staged: StagedObject, *, project_id: UUID,
-                document_id: UUID, revision_id: UUID) -> StoredObject:
+    def commit(self, staged: StagedObject, storage_key: str) -> None:
         raise NotImplementedError
     def open(self, storage_key: str) -> BinaryIO:
         raise NotImplementedError
@@ -97,11 +95,11 @@ class DocumentStorage(Protocol):
         raise NotImplementedError
     def discard_staged(self, staging_key: str) -> None:
         raise NotImplementedError
-    def quarantine(self, storage_keys: Sequence[str], *, token: UUID) -> Sequence[QuarantinedObject]:
+    def quarantine(self, storage_keys: Sequence[str], token: UUID) -> QuarantineBatch:
         raise NotImplementedError
-    def restore_quarantine(self, objects: Sequence[QuarantinedObject]) -> None:
+    def restore(self, batch: QuarantineBatch) -> None:
         raise NotImplementedError
-    def purge_quarantine(self, objects: Sequence[QuarantinedObject]) -> None:
+    def purge(self, batch: QuarantineBatch) -> None:
         raise NotImplementedError
 ```
 
@@ -110,19 +108,16 @@ Implementar `LocalDocumentStorage` con `Path.resolve()` y verificación `candida
 Definir en `security.py`:
 
 ```python
-def normalize_document_name(value: str) -> str:
-    raise NotImplementedError
 def validate_document_name(value: str) -> str:
     raise NotImplementedError
 def normalized_name_key(value: str) -> str:
     raise NotImplementedError
-def detected_preview_kind(filename: str, media_type: str | None) -> Literal["pdf", "image", "text"] | None:
-    raise NotImplementedError
-def content_disposition_filename(value: str) -> str:
+def detected_preview_kind(filename: str, media_type: str | None,
+                          sample: bytes) -> Literal["pdf", "image", "text"] | None:
     raise NotImplementedError
 ```
 
-Eliminar caracteres de control y separadores, conservar un nombre humano limpio, normalizar clave con Unicode NFKC + `casefold`, y rechazar nombres vacíos, `.`/`..`, extensiones dobles peligrosas y la lista cerrada `.exe`, `.com`, `.bat`, `.cmd`, `.msi`, `.ps1`, `.vbs`, `.js`, `.jar`, `.scr`, `.hta`, `.sh`.
+Rechazar caracteres de control y separadores, conservar un nombre humano limpio, normalizar clave con Unicode NFKC + `casefold`, y rechazar nombres vacíos, `.`/`..`, nombres reservados de Windows, páginas activas, extensiones ejecutables o de script. La vista previa exige además firma válida de PDF/imagen o decodificación UTF-8 segura; el MIME enviado por el navegador nunca decide por sí solo.
 
 Añadir a `Settings`:
 
@@ -135,7 +130,7 @@ document_zip_max_selection: int = 2_000
 
 Reflejar las cuatro variables en `.env.example`.
 
-- [ ] **Step 4: Ejecutar focales y confirmar GREEN**
+- [x] **Step 4: Ejecutar focales y confirmar GREEN**
 
 Run:
 
@@ -145,7 +140,7 @@ Run:
 
 Expected: todas pasan; los archivos temporales de la prueba quedan solo bajo `tmp_path`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git add backend/app/documents backend/app/core/config.py backend/tests/test_document_storage.py .env.example
@@ -203,16 +198,16 @@ Expected: faltan las tablas y la cabeza aún es `0009`.
 Crear exactamente estas entidades:
 
 ```text
-DocumentCategory(id, key, name, sort_order, is_active)
-ProjectFolder(id, project_id, parent_id, name, normalized_name, trashed_at,
-              trashed_parent_id, created_at, updated_at, row_version)
-ProjectDocument(id, project_id, folder_id, category_id, name, normalized_name,
-                description, trashed_at, trashed_folder_id, created_at,
-                updated_at, row_version)
+DocumentCategory(id, key, name, description, sort_order, is_active, created_at, updated_at)
+ProjectFolder(id, project_id, category_id, parent_id, name, normalized_name,
+              deleted_at, purge_after, created_at, updated_at, row_version)
+ProjectDocument(id, project_id, folder_id, category_id, title, normalized_title,
+                description, deleted_at, purge_after, created_at, updated_at,
+                row_version)
 ProjectDocumentRevision(id, document_id, revision_number, storage_key,
-                        original_filename, media_type, extension, size_bytes,
-                        sha256, preview_kind, uploaded_by, created_at)
-DocumentTag(id, name, normalized_name, created_at)
+                        original_filename, media_type, safe_extension, size_bytes,
+                        sha256, note, uploaded_by, created_at)
+DocumentTag(id, project_id, name, normalized_name, created_at)
 ProjectDocumentTag(document_id, tag_id)
 ```
 
@@ -221,8 +216,8 @@ ProjectDocumentTag(document_id, tag_id)
 La migración debe crear índices parciales activos en PostgreSQL:
 
 ```sql
-UNIQUE NULLS NOT DISTINCT (project_id, parent_id, normalized_name) WHERE trashed_at IS NULL
-UNIQUE NULLS NOT DISTINCT (project_id, folder_id, normalized_name) WHERE trashed_at IS NULL
+UNIQUE NULLS NOT DISTINCT (project_id, category_id, parent_id, normalized_name) WHERE deleted_at IS NULL
+UNIQUE NULLS NOT DISTINCT (project_id, category_id, folder_id, normalized_title) WHERE deleted_at IS NULL
 ```
 
 En SQLite de tests, reflejar el mismo alcance con índices de expresión `COALESCE(parent_id, NIL_UUID)` y `COALESCE(folder_id, NIL_UUID)`. Las pruebas PostgreSQL verifican además el DDL real `NULLS NOT DISTINCT`. Esto conserva 3FN: no se almacena un valor derivado solo para conseguir unicidad.
