@@ -1,5 +1,10 @@
 import ast
 from pathlib import Path
+from uuid import UUID
+
+from sqlalchemy import select
+
+from app.inventory.models import InventoryMovement
 
 from tests.test_execution import daily_payload, planned_project  # noqa: F401
 from tests.test_inventory import create_and_post, inventory_seed  # noqa: F401
@@ -120,3 +125,33 @@ def test_material_actual_cost_comes_from_frozen_inventory_valuation(
     ).json()
 
     assert body["earned_value"]["ac_cents"] == 3_500
+
+
+def test_missing_historical_material_value_is_warned_not_invented(
+    client, session, planned_project, inventory_seed
+):
+    _published_analytical_project(client, planned_project)
+    create_and_post(
+        client,
+        "receipt",
+        [{"warehouse_id": inventory_seed.site_id, "resource_id": inventory_seed.material_id, "quantity_delta": "2.000000", "unit_cost_cents": 500}],
+    )
+    create_and_post(
+        client,
+        "consumption",
+        [{"warehouse_id": inventory_seed.site_id, "resource_id": inventory_seed.material_id, "budget_item_id": planned_project.budget_item_id, "quantity_delta": "-1.000000"}],
+        project_id=planned_project.project_id,
+    )
+    movement = session.scalar(
+        select(InventoryMovement).where(
+                InventoryMovement.budget_item_id == UUID(planned_project.budget_item_id)
+        )
+    )
+    movement.total_cost_cents = None
+    session.commit()
+
+    body = client.get(
+        f"/api/v1/analytics/projects/{planned_project.project_id}/overview",
+        params={"status_date": "2026-08-05"},
+    ).json()
+    assert "MATERIAL_COST_MISSING" in {item["code"] for item in body["warnings"]}

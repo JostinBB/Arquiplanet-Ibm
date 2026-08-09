@@ -3,7 +3,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_serializer, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_serializer, field_validator, model_validator
 
 from app.costs.money import MAX_SAFE_CENTS
 
@@ -126,6 +126,13 @@ class DailyReportUpdate(StrictSchema):
     @classmethod
     def hours_are_text(cls, value):
         return None if value is None else _decimal_text(value, "Las horas de jornada", positive=True)
+
+    @model_validator(mode="after")
+    def collections_cannot_be_explicit_null(self):
+        for field in ("activities", "costs"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} debe ser una lista; usa [] para vaciarla.")
+        return self
 
 
 class DailyReportCorrectionCreate(StrictSchema):

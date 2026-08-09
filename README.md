@@ -1,6 +1,6 @@
 # Arquiplanet Costos
 
-Aplicación local para proyectos de arquitectura y construcción en Cuenca y Azuay. Permite mantener bancos de recursos y precios, crear APUs versionados, elaborar presupuestos auditables, controlar existencias por obra y preparar el cronograma de ejecución.
+Aplicación local para proyectos de arquitectura y construcción en Cuenca y Azuay. Permite mantener bancos de recursos y precios, crear APUs versionados, elaborar presupuestos auditables, controlar existencias, planificar con calendarios, registrar la ejecución real y analizar costo, plazo y productividad.
 
 > **Alcance de seguridad:** esta entrega está pensada para una sola computadora. Docker publica la interfaz y la API únicamente en `127.0.0.1`; no debe exponerse en Internet ni cambiarse a una interfaz de red sin añadir autenticación, autorización por proyecto y endurecimiento específico de despliegue.
 
@@ -16,8 +16,8 @@ El iniciador crea `.env` desde el ejemplo cuando hace falta, construye los conte
 
 ```text
 Proyecto → Recursos y precios → APU → Presupuesto publicado
-         → Bodega y movimientos → Cronograma → Avance y plan semanal
-         → Excel
+         → Bodega → Cronograma y línea base → Parte diario
+         → Calendario real/pronóstico → Analítica y curva S → Excel
 ```
 
 1. **Proyecto:** define la obra y su ubicación; Cuenca es el valor inicial y se recuerda el último cantón utilizado.
@@ -26,7 +26,9 @@ Proyecto → Recursos y precios → APU → Presupuesto publicado
 4. **Presupuesto:** organiza partidas por capítulos, usa versiones publicadas de APU y muestra el resumen de costos.
 5. **Almacén:** consulta existencias generales, por obra o por bodega y registra entradas, transferencias, consumos y devoluciones.
 6. **Cronograma:** elige las partidas publicadas que conviene planificar, define rendimientos y dependencias, guarda una línea base y controla avance, restricciones y PPC.
-7. **Salida:** exporta los documentos oficiales disponibles sin depender del Excel de ejemplo.
+7. **Ejecución:** registra un parte diario guiado con cantidades, horas, cuadrilla, clima y costos no materiales. Los materiales llegan del kardex de Almacén.
+8. **Analítica:** compara plan, línea base y realidad mediante curva S, PV, EV, AC, SPI, CPI, EAC, PPC, rendimiento y alertas explicables.
+9. **Salida:** exporta los documentos oficiales disponibles sin depender del Excel de ejemplo.
 
 ## Arquitectura modular y criterio de POO
 
@@ -44,6 +46,8 @@ Dentro de cada módulo, la dirección normal es `router → service → reposito
 | `budgets` | capítulos, partidas, ajustes y revisiones | cada partida usa una versión publicada |
 | `inventory` | bodegas, documentos y movimientos | saldo derivado de un libro publicado |
 | `schedules` | calendario, CPM, línea base, avance y Last Planner | línea base inmutable, avance append-only y compromisos auditados |
+| `execution` | partes diarios, cantidades, horas y costos no materiales | borrador editable; publicación inmutable; corrección enlazada al original |
+| `analytics` | curva S, valor ganado, productividad, alertas y comparación | solo lectura; fórmulas puras; falta de datos nunca se convierte en cero |
 | `costs` | fórmulas de dinero exacto | funciones puras, sin acceso a base |
 | `locations` | países, provincias, cantones y parroquias | catálogo territorial compartido, Cuenca/Azuay primero |
 | `imports` | adaptadores para fuentes de referencia | traduce datos externos sin contaminar el dominio |
@@ -62,16 +66,21 @@ flowchart LR
         BUD["budgets"]
         INV["inventory"]
         SCH["schedules"]
+        EXE["execution"]
+        ANA["analytics<br/>solo lectura"]
         COST["costs<br/>funciones puras"]
         IMP["imports<br/>adaptadores"]
     end
-    API --> PRJ & LOC & RES & APU & BUD & INV & SCH
+    API --> PRJ & LOC & RES & APU & BUD & INV & SCH & EXE & ANA
     APU --> COST
     BUD --> COST
     IMP --> RES & APU & BUD
     INV -. "partidas consumidas" .-> BUD
     SCH -. "partidas seleccionadas" .-> BUD
-    PRJ & LOC & RES & APU & BUD & INV & SCH --> DB[("PostgreSQL<br/>FK, catálogos normalizados<br/>y snapshots auditables")]
+    EXE --> SCH
+    EXE -. "costos materiales publicados" .-> INV
+    ANA -. "lee, no modifica" .-> BUD & INV & SCH & EXE
+    PRJ & LOC & RES & APU & BUD & INV & SCH & EXE --> DB[("PostgreSQL<br/>FK, catálogos normalizados<br/>y snapshots auditables")]
     XLSX_REF["XLSX de referencia"] --> IMP
     BUD --> XLSX["XLSX"]
     APU --> XLSX
@@ -1091,6 +1100,183 @@ sequenceDiagram
     Importer-->>Usuario: presupuesto reutilizado o importado
 ```
 
+## Ejecución real y analítica de ingeniería
+
+El ciclo nuevo es **Planificar → Ejecutar → Medir → Aprender**. `schedules` conserva el plan y sus calendarios; `execution` guarda hechos de campo; `inventory` aporta consumos de materiales valorizados; y `analytics` combina únicamente registros publicados. Cada módulo conserva su propio `models`, `schemas`, `repository`, `service`, `router` y pruebas cuando los necesita.
+
+### Guía de uso diario
+
+1. En **Cronograma**, configura los días laborables, feriados y jornadas extraordinarias; guarda una línea base cuando el plan contractual esté aprobado.
+2. La vista **Calendario** compara línea base, plan vigente y fechas reales/pronosticadas. Una actividad puede usar el calendario general o uno particular.
+3. Al finalizar la jornada, abre **Ejecución → Nuevo parte**. El sistema propone el responsable anterior y las actividades programadas para el día.
+4. Registra cantidad, horas, personas y días restantes. Los costos de material provienen del consumo publicado en **Almacén**; aquí solo se agregan mano de obra, equipo, transporte, subcontrato o extras.
+5. Revisa y publica. El parte queda inmutable; cualquier cambio crea una corrección enlazada y conserva el original.
+6. En **Analítica**, selecciona obra y fecha de corte para ver costo semanal, curva S, valor ganado, productividad, PPC, pronóstico y alertas.
+
+`N/D` significa que no existe evidencia suficiente para calcular el indicador. **No es un valor cero**. La pantalla explica qué dato falta: línea base, avance publicado, costo real o compromisos cerrados.
+
+### Esquema normalizado de ejecución
+
+```mermaid
+erDiagram
+    PROJECTS ||--o{ DAILY_REPORTS : registra
+    SCHEDULES ||--o{ DAILY_REPORTS : contextualiza
+    DAILY_REPORTS ||--o{ DAILY_ACTIVITY_ENTRIES : contiene
+    DAILY_REPORTS ||--o{ EXECUTION_COST_ENTRIES : contiene
+    DAILY_REPORTS o|--o{ DAILY_REPORTS : corrige
+    SCHEDULE_ACTIVITIES ||--o{ DAILY_ACTIVITY_ENTRIES : ejecuta
+    SCHEDULE_ACTIVITIES ||--o{ EXECUTION_COST_ENTRIES : imputa
+    BUDGET_ITEMS ||--o{ EXECUTION_COST_ENTRIES : valoriza
+    WORK_CALENDARS ||--o{ SCHEDULE_ACTIVITIES : calendario_opcional
+    INVENTORY_DOCUMENT_LINES }o--o| BUDGET_ITEMS : consumo_real
+
+    DAILY_REPORTS {
+        uuid id PK
+        uuid project_id FK
+        uuid schedule_id FK
+        date report_date
+        text responsible
+        numeric working_hours
+        text status
+        uuid corrects_report_id FK
+        timestamptz published_at
+        int row_version
+    }
+    DAILY_ACTIVITY_ENTRIES {
+        uuid id PK
+        uuid daily_report_id FK
+        uuid activity_id FK
+        text entry_status
+        numeric quantity_today
+        numeric work_hours
+        int crew_size
+        int remaining_duration_days
+    }
+    EXECUTION_COST_ENTRIES {
+        uuid id PK
+        uuid daily_report_id FK
+        uuid activity_id FK
+        uuid budget_item_id FK
+        text category
+        numeric quantity
+        bigint unit_cost_cents
+        bigint total_cents
+    }
+```
+
+`daily_reports` es la cabecera atómica; `daily_activity_entries` evita repetir datos del parte por actividad; `execution_cost_entries` separa costos no materiales y los relaciona con una partida. Los movimientos de inventario siguen en su libro independiente para no duplicar cantidades ni costos. Las claves foráneas aplican cascada solo a borradores eliminables; un proyecto con ejecución oficial se archiva en vez de destruir su historia.
+
+### Clases y dependencias de módulos
+
+```mermaid
+classDiagram
+    class DailyReportService {
+      +createDraft()
+      +publish()
+      +createCorrection()
+    }
+    class ForecastCalculator {
+      +calculate(statusDate) ScheduleForecast
+    }
+    class EarnedValueCalculator {
+      +overview(statusDate) EarnedValue
+      +curve(bucket) CurvePoint[]
+    }
+    class InventoryValuation {
+      +movingAverage()
+      +freezeConsumptionCost()
+    }
+    class DailyReport
+    class DailyActivityEntry
+    class ExecutionCostEntry
+    class Schedule
+    class WorkCalendar
+
+    DailyReport "1" *-- "1..*" DailyActivityEntry
+    DailyReport "1" *-- "0..*" ExecutionCostEntry
+    DailyReportService --> DailyReport
+    DailyActivityEntry --> Schedule
+    ForecastCalculator --> DailyActivityEntry
+    ForecastCalculator --> WorkCalendar
+    EarnedValueCalculator --> ForecastCalculator
+    EarnedValueCalculator --> InventoryValuation
+```
+
+No se usa POO por obligación. Las entidades con identidad y ciclo de vida son clases SQLAlchemy; los contratos son modelos Pydantic; valores complejos del calendario son `dataclass` inmutables. Las fórmulas estadísticas y monetarias son funciones puras con `Decimal` e enteros porque así son más fáciles de revisar y probar.
+
+### Caso de uso completo
+
+```mermaid
+flowchart LR
+    A["Arquitecto / residente"] --> P["Publicar presupuesto"]
+    P --> C["Crear cronograma y calendario"]
+    C --> B["Guardar línea base"]
+    B --> D["Registrar parte diario"]
+    D --> M["Publicar consumo de almacén"]
+    D --> F["Recalcular fechas reales y pronóstico"]
+    M --> E["Calcular costo real"]
+    F --> E
+    E --> S["Curva S y valor ganado"]
+    S --> R["Revisar alertas, rendimiento y PPC"]
+    R --> D
+```
+
+### Secuencia de publicación y medición
+
+```mermaid
+sequenceDiagram
+    actor U as Responsable de obra
+    participant UI as Ejecución React
+    participant EX as execution.service
+    participant DB as PostgreSQL
+    participant AN as analytics.service
+    participant SC as schedules.forecast
+
+    U->>UI: completa y revisa parte
+    UI->>EX: crear borrador
+    EX->>DB: valida obra, cronograma y actividades
+    UI->>EX: publicar borrador
+    EX->>DB: bloquea y marca published
+    U->>UI: abre Analítica al corte
+    UI->>AN: solicita resumen y curva S
+    AN->>DB: lee línea base, partes y kardex publicados
+    AN->>SC: calcula estado real y fin proyectado
+    SC-->>AN: fechas y advertencias
+    AN-->>UI: PV, EV, AC, SPI, CPI, EAC y alertas
+```
+
+### Fórmulas auditables
+
+Para una fecha de corte, el presupuesto a la terminación es $BAC$. El valor planificado es la parte del presupuesto que la línea base debía completar; el valor ganado usa la fracción física realmente ejecutada; y el costo real suma consumos valorizados publicados más costos no materiales publicados:
+
+$$PV=\sum_i BAC_i\times \%Plan_i$$
+
+$$EV=\sum_i BAC_i\times \%Real_i$$
+
+$$AC=\sum CostoMaterialPublicado+\sum CostoNoMaterialPublicado$$
+
+Los índices y pronósticos se calculan sin `float`:
+
+$$SPI=\frac{EV}{PV}$$
+
+$$CPI=\frac{EV}{AC}$$
+
+$$SV=EV-PV \qquad CV=EV-AC$$
+
+$$EAC=\frac{BAC}{CPI} \qquad ETC=EAC-AC$$
+
+Para productividad observada:
+
+$$R_{observado}=\frac{\sum CantidadEjecutada}{\sum HorasTrabajadas}$$
+
+La curva S acumula por semana $PV$, $EV$ y $AC$. Un índice menor que 1 genera una advertencia explicable; no modifica el cronograma ni publica decisiones automáticamente.
+
+### Analítica de datos y evolución responsable
+
+La primera etapa es descriptiva y determinista: tendencia semanal, desviaciones, rendimiento observado, alertas por umbral y comparación entre obras. El módulo `analytics` es de solo lectura y devuelve `formula_version`, fecha de cálculo y advertencias de calidad. Esto permite reproducir cualquier resultado.
+
+Antes de entrenar modelos de ciencia de datos se requieren suficientes obras comparables, unidades homogéneas, calendarios completos y partes publicados sin huecos. Una futura predicción de duración o costo deberá versionar conjunto de datos y modelo, separar entrenamiento/evaluación, mostrar error e intervalo de confianza y exigir aprobación humana. Hasta entonces, el pronóstico operativo usa reglas transparentes de calendario, duración restante, dependencias y rendimiento observado.
+
 ## Arranque con Docker
 
 Requisitos: Docker Desktop con Compose v2 y puertos 5173/8000 disponibles.
@@ -1199,7 +1385,7 @@ Get-Content arquiplanet-backup.sql | docker compose exec -T db psql -U arquiplan
 
 ## Alcance de esta primera versión
 
-Incluye proyectos, unidades, recursos, historial de precios, APUs, versiones, componentes, presupuestos, rubros, partidas, ajustes, resumen de costos, auditoría, almacén con kardex publicado, cronograma CPM, líneas base, avance y Last Planner con restricciones, compromisos y PPC.
+Incluye proyectos, unidades, recursos, historial de precios, APUs, versiones, componentes, presupuestos, rubros, partidas, ajustes, resumen de costos, auditoría, almacén con kardex valorizado, cronograma CPM con calendarios, líneas base, partes diarios corregibles, avance real, pronóstico, Last Planner, restricciones, compromisos, PPC, curva S, valor ganado, productividad y alertas explicables.
 
 | Salida | Disponible | Formato |
 |---|---:|---|

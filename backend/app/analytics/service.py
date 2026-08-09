@@ -100,7 +100,6 @@ def _load_context(
             BudgetSection.budget_id == schedule.budget_id,
             InventoryDocument.status.in_(("posted", "reversed")),
             InventoryDocument.occurred_on <= status_date,
-            InventoryMovement.total_cost_cents.is_not(None),
         )
         .order_by(InventoryDocument.occurred_on, InventoryMovement.id)
     ).all()
@@ -181,6 +180,8 @@ def _actual_cost(context: AnalyticsContext, through_date: date) -> int:
     materials = 0
     for row in context.material_rows:
         if row.occurred_on > through_date:
+            continue
+        if row.total_cost_cents is None:
             continue
         # A stock exit is an incurred cost; a return/reversal reduces it.
         sign = 1 if row.quantity_delta < 0 else -1

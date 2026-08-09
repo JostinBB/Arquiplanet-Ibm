@@ -269,6 +269,19 @@ def test_daily_report_rejects_activity_outside_schedule(client, planned_project)
     assert response.json()["error"]["code"] == "EXECUTION_ACTIVITY_MISMATCH"
 
 
+def test_daily_report_patch_rejects_explicit_null_collections(client, planned_project):
+    report = client.post(
+        "/api/v1/daily-reports", json=daily_payload(planned_project)
+    ).json()
+
+    for field in ("activities", "costs"):
+        response = client.patch(
+            f"/api/v1/daily-reports/{report['id']}",
+            json={"row_version": report["row_version"], field: None},
+        )
+        assert response.status_code == 422
+
+
 def test_project_with_published_execution_cannot_be_deleted(client, planned_project):
     report = client.post(
         "/api/v1/daily-reports", json=daily_payload(planned_project)
