@@ -16,6 +16,7 @@ from app.schedules.router import calendar_router, router as schedule_router
 from app.execution.router import router as execution_router
 from app.analytics.router import router as analytics_router
 from app.clients.router import router as client_router
+from app.templates.router import router as template_router
 
 
 def create_app() -> FastAPI:
@@ -48,6 +49,7 @@ def create_app() -> FastAPI:
 
     app.include_router(core_router, prefix=settings.api_prefix)
     app.include_router(client_router, prefix=settings.api_prefix)
+    app.include_router(template_router, prefix=settings.api_prefix)
     app.include_router(project_router, prefix=settings.api_prefix)
     app.include_router(unit_router, prefix=settings.api_prefix)
     app.include_router(resource_router, prefix=settings.api_prefix)

@@ -58,3 +58,15 @@ class ProjectTemplateSection(Base):
     )
     name_override: Mapped[str | None] = mapped_column(String(255))
     sort_order: Mapped[int] = mapped_column(Integer)
+    classification_ref: Mapped["WorkClassification"] = relationship(lazy="joined")
+
+    @property
+    def classification_key(self) -> str:
+        return self.classification_ref.key
+
+    @property
+    def name(self) -> str:
+        return self.name_override or self.classification_ref.name
+
+
+from app.core.catalog_models import WorkClassification  # noqa: E402
