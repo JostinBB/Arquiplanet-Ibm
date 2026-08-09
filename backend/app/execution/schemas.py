@@ -18,12 +18,15 @@ class StrictSchema(BaseModel):
 
 
 def _decimal_text(value: object, label: str, *, positive: bool = False) -> Decimal:
-    if not isinstance(value, str):
-        raise ValueError(f"{label} debe enviarse como texto decimal.")
-    try:
-        parsed = Decimal(value)
-    except (InvalidOperation, ValueError) as exc:
-        raise ValueError(f"{label} debe enviarse como texto decimal.") from exc
+    if isinstance(value, Decimal):
+        parsed = value
+    else:
+        if not isinstance(value, str):
+            raise ValueError(f"{label} debe enviarse como texto decimal.")
+        try:
+            parsed = Decimal(value)
+        except (InvalidOperation, ValueError) as exc:
+            raise ValueError(f"{label} debe enviarse como texto decimal.") from exc
     if not parsed.is_finite() or parsed.as_tuple().exponent < -6:
         raise ValueError(f"{label} admite máximo seis decimales.")
     if (positive and parsed <= 0) or (not positive and parsed < 0):

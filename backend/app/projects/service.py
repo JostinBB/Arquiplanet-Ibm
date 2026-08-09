@@ -12,6 +12,7 @@ from app.projects.schemas import ProjectCreate, ProjectRead, ProjectUpdate, Unit
 from app.locations.repository import validate_location
 from app.core.codes import internal_code, next_number, reconcile_code
 from app.inventory.models import InventoryDocument, WarehouseProject
+from app.execution.models import DailyReport
 from app.budgets.models import Budget
 from app.schedules import repository as schedule_repository
 from app.schedules.models import (
@@ -162,6 +163,20 @@ def delete_project(session: Session, project_id: UUID, correlation_id: UUID) -> 
     )
     schedule_ids = [schedule.id for schedule in locked_schedules]
     if schedule_ids:
+        official_execution = session.scalar(
+            select(DailyReport.id)
+            .where(
+                DailyReport.schedule_id.in_(schedule_ids),
+                DailyReport.status.in_(("published", "corrected")),
+            )
+            .limit(1)
+        )
+        if official_execution:
+            raise DomainError(
+                "PROJECT_HAS_OFFICIAL_EXECUTION",
+                "La obra tiene partes diarios publicados; archívala en lugar de eliminarla.",
+                status_code=409,
+            )
         official_baseline = session.scalar(
             select(ScheduleBaseline.id)
             .where(ScheduleBaseline.schedule_id.in_(schedule_ids))
@@ -190,6 +205,12 @@ def delete_project(session: Session, project_id: UUID, correlation_id: UUID) -> 
                 "El proyecto tiene planificación oficial; archívelo en lugar de eliminarlo.",
                 status_code=409,
             )
+    session.execute(
+        delete(DailyReport).where(
+            DailyReport.project_id == project_id,
+            DailyReport.status == "draft",
+        )
+    )
     session.execute(
         delete(InventoryDocument).where(
             InventoryDocument.project_id == project_id,
