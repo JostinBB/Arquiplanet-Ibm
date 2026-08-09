@@ -1,7 +1,7 @@
 # Diseño: bóveda documental por proyecto
 
 Fecha: 2026-08-09  
-Estado: aprobado en conversación, pendiente de revisión del documento  
+Estado: aprobado y revisado
 Alcance: almacenamiento local preparado para migrar a nube
 
 ## 1. Objetivo
