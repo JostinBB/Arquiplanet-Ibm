@@ -7,8 +7,9 @@ const navigation = [
   ["04", "APUs", "/apus"],
   ["05", "Presupuestos", "/budgets"],
   ["06", "Cronograma", "/schedules"],
-  ["07", "Almacén", "/inventory"],
-  ["08", "Historial", "/audit"],
+  ["07", "Ejecución", "/execution"],
+  ["08", "Almacén", "/inventory"],
+  ["09", "Historial", "/audit"],
 ] as const;
 
 export function AppShell() {

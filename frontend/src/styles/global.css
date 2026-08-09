@@ -429,6 +429,57 @@ td small { display: block; max-width: 320px; margin-top: 4px; color: var(--muted
 .apu-price-ledger .grand-total span, .apu-price-ledger .grand-total .formula { color: #acc2ba; }
 .apu-price-ledger .grand-total strong { color: #f3b283; }
 
+/* Ejecución: captura de campo guiada, legible incluso desde una tablet. */
+.execution-page { max-width: 1440px; }
+.execution-scope { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(240px, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.execution-scope > label, .execution-scope > div { min-height: 82px; padding: 14px 18px; display: grid; align-content: center; gap: 6px; background: var(--paper-strong); }
+.execution-scope label, .execution-grid label { color: #485650; font-size: 12px; font-weight: 700; }
+.execution-scope select, .execution-grid input, .execution-grid select, .execution-grid textarea { width: 100%; min-height: 44px; padding: 9px 11px; color: var(--ink); background: #fffdf8; border: 1px solid #b8c4bd; font: 16px/1.35 "Segoe UI", sans-serif; }
+.execution-scope span { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+.execution-scope strong { color: var(--green-900); font-size: 18px; }
+.daily-form-shell { display: grid; gap: 14px; }
+.daily-step { display: grid; grid-template-columns: 64px minmax(0, 1fr); background: var(--paper-strong); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.daily-step-number { padding-top: 21px; color: var(--copper); background: var(--green-950); text-align: center; font: 700 17px "Cascadia Mono", monospace; }
+.daily-step-body { min-width: 0; padding: 20px; }
+.daily-step-title { margin-bottom: 16px; display: flex; align-items: end; justify-content: space-between; gap: 16px; }
+.daily-step-title span, .daily-review-head span { color: var(--copper-dark); font: 700 11px "Cascadia Mono", monospace; letter-spacing: .08em; text-transform: uppercase; }
+.daily-step-title h2 { margin: 3px 0 0; color: var(--green-900); font-size: 22px; }
+.daily-step-title small, .field-help { color: var(--muted); }
+.execution-grid { display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); gap: 12px; }
+.execution-grid label { display: grid; align-content: start; gap: 6px; }
+.execution-grid .span-2 { grid-column: span 2; }
+.field-help { margin: -5px 0 15px; font-size: 14px; }
+.optional-label { color: var(--muted); font-weight: 400; }
+.activity-capture-list { display: grid; gap: 10px; }
+.activity-capture-list fieldset { min-width: 0; padding: 0; background: #f5f6f1; border: 1px solid #d4ddd7; }
+.activity-check { min-height: 58px; padding: 10px 14px; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.activity-check input { width: 20px; height: 20px; accent-color: var(--green-900); }
+.activity-check span { display: grid; gap: 3px; }
+.activity-check strong { color: var(--green-900); font-size: 16px; }
+.activity-check small { color: var(--muted); }
+.activity-capture-grid { padding: 12px 14px 15px; display: grid; grid-template-columns: 1.25fr repeat(4, minmax(110px, 1fr)); gap: 10px; border-top: 1px solid #d4ddd7; }
+.activity-capture-grid label { display: grid; gap: 5px; color: #485650; font-size: 11px; font-weight: 700; }
+.activity-capture-grid input, .activity-capture-grid select { min-height: 44px; padding: 8px; background: #fff; border: 1px solid #b8c4bd; font-size: 15px; }
+.daily-review { display: grid; gap: 18px; padding: 22px; background: var(--paper-strong); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.daily-review-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: 13px; }
+.daily-review-head strong { color: var(--green-900); font: 700 18px "Cascadia Mono", monospace; }
+.daily-facts { margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
+.daily-facts div { padding: 12px 14px; border-left: 2px solid var(--copper); background: #f2f4ef; }
+.daily-facts dt { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+.daily-facts dd { margin: 5px 0 0; color: var(--green-900); font-weight: 700; }
+.daily-review-list { display: grid; gap: 7px; }
+.daily-review-list article { padding: 11px 13px; display: flex; justify-content: space-between; gap: 12px; background: #f5f6f1; border: 1px solid #dbe1dc; }
+.daily-review-list span { color: var(--muted); }
+.official-note { margin: 0; padding: 13px 15px; color: #5c4018; background: #f5ead1; border-left: 4px solid var(--copper); }
+.execution-ledger { background: var(--paper-strong); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.daily-card-list { display: grid; }
+.daily-card { min-height: 82px; padding: 12px 18px; display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 16px; border-top: 1px solid var(--line); }
+.daily-date { display: grid; place-items: center; padding: 8px; color: #fff; background: var(--green-900); }
+.daily-date span { font: 700 22px "Cascadia Mono", monospace; }
+.daily-date small { color: #b9cbc4; }
+.daily-card h3, .daily-card p { margin: 3px 0; }
+.daily-card p { color: var(--muted); }
+
 @media (max-width: 1024px) {
   .apu-library-toolbar { grid-template-columns: 1fr; }
   .library-context { overflow-x: auto; }
@@ -453,6 +504,8 @@ td small { display: block; max-width: 320px; margin-top: 4px; color: var(--muted
   .schedule-timeline { overflow-x: auto; }
   .schedule-timeline-heading { min-width: 650px; }
   .schedule-timeline-rows, .schedule-timeline-scale, .schedule-timeline-legend { min-width: 650px; }
+  .execution-grid { grid-template-columns: 1fr 1fr; }
+  .activity-capture-grid { grid-template-columns: 1fr 1fr; }
 }
 
 @media (max-width: 600px) {
@@ -473,4 +526,12 @@ td small { display: block; max-width: 320px; margin-top: 4px; color: var(--muted
   .schedule-timeline-heading { align-items: stretch; flex-direction: column; }
   .schedule-timeline-heading label { width: 100%; }
   .schedule-advanced > .schedule-editor-grid, .schedule-advanced > .table-panel { margin: 12px; }
+  .execution-scope, .execution-grid, .daily-facts { grid-template-columns: 1fr; }
+  .execution-grid .span-2 { grid-column: auto; }
+  .daily-step { grid-template-columns: 42px minmax(0, 1fr); }
+  .daily-step-body { padding: 15px 12px; }
+  .daily-step-title, .daily-review-list article { align-items: flex-start; flex-direction: column; }
+  .activity-capture-grid { grid-template-columns: 1fr; }
+  .daily-card { grid-template-columns: 54px minmax(0, 1fr); }
+  .daily-card > div:last-child { grid-column: 2; }
 }

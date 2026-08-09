@@ -139,7 +139,7 @@ export interface WorkCalendar {
   weekdays: WorkCalendarWeekday[]; exceptions: WorkCalendarException[];
 }
 export interface ScheduleActivity {
-  id: string; schedule_id: string; parent_id: string | null; name: string; activity_type: string;
+  id: string; schedule_id: string; parent_id: string | null; work_calendar_id?: string | null; name: string; activity_type: string;
   planned_start: string | null; planned_finish: string | null; duration_days: number | null;
   planned_quantity: string | null; daily_productivity: string | null; crews: number; duration_source: string;
   early_start: string | null; early_finish: string | null; late_start: string | null; late_finish: string | null;
@@ -153,6 +153,65 @@ export interface ScheduleCommitment { id: string; weekly_plan_id: string; activi
 export interface ScheduleWeeklyPlan { id: string; schedule_id: string; week_start: string; window_end: string; status: "draft" | "locked"; notes: string | null; locked_at: string | null; commitments: ScheduleCommitment[]; }
 export interface SchedulePpc { weekly_plan_id: string; week_start: string; completed: number; not_completed: number; ppc_percent: string | null; }
 export interface Schedule { id: string; budget_id: string; project_id: string; work_calendar_id: string; name: string; start_date: string; status: string; row_version: number; archived_at: string | null; activities: ScheduleActivity[]; activity_budget_items: Array<{ activity_id: string; budget_item_id: string; allocated_quantity: string }>; dependencies: ScheduleDependency[]; baselines: ScheduleBaseline[]; progress_entries: ScheduleProgress[]; constraints: ScheduleConstraint[]; weekly_plans: ScheduleWeeklyPlan[]; }
+
+export type DailyEntryStatus = "worked" | "started" | "completed" | "suspended" | "not_worked";
+export type ExecutionCostCategory = "labor" | "equipment" | "transport" | "subcontract" | "extra";
+export interface DailyActivityEntry {
+  id: string; daily_report_id: string; activity_id: string; entry_status: DailyEntryStatus;
+  quantity_today: string; work_hours: string; crew_size: number; remaining_duration_days: number | null;
+  notes: string | null; created_at: string;
+}
+export interface ExecutionCostEntry {
+  id: string; daily_report_id: string; activity_id: string; budget_item_id: string;
+  category: ExecutionCostCategory; description: string; quantity: string; unit_cost_cents: number;
+  total_cents: number; reference: string | null; created_at: string;
+}
+export interface DailyReport {
+  id: string; project_id: string; schedule_id: string; report_date: string; responsible: string;
+  weather: "despejado" | "nublado" | "lluvia" | "tormenta" | "otro"; working_hours: string;
+  general_notes: string | null; non_working_reason: string | null; status: "draft" | "published" | "corrected";
+  corrects_report_id: string | null; correction_reason: string | null; published_at: string | null;
+  row_version: number; created_at: string; updated_at: string; activities: DailyActivityEntry[]; costs: ExecutionCostEntry[];
+}
+export interface ActivityActualState {
+  activity_id: string; actual_start: string | null; actual_finish: string | null; cumulative_quantity: string;
+  remaining_duration_days: number | null; observed_productivity: string | null;
+  status: "not_started" | "in_progress" | "suspended" | "completed";
+}
+export interface ForecastActivity {
+  activity_id: string; actual_start: string | null; actual_finish: string | null; forecast_start: string | null;
+  forecast_finish: string | null; remaining_duration_days: number; calendar_source: "schedule" | "activity";
+  warning_codes: string[];
+}
+export interface ScheduleForecast {
+  schedule_id: string; status_date: string; projected_finish: string | null;
+  activities: ForecastActivity[]; warning_codes: string[];
+}
+export interface AnalyticsWarning { code: string; message: string; }
+export interface EarnedValue {
+  bac_cents: number; pv_cents: number; ev_cents: number; ac_cents: number; sv_cents: number; cv_cents: number;
+  spi: string | null; cpi: string | null; etc_cents: number | null; eac_cents: number | null;
+}
+export interface AnalyticsAlert {
+  code: string; severity: "critical" | "warning" | "info"; title: string; message: string;
+  activity_id: string | null; report_id: string | null;
+}
+export interface AnalyticsOverview {
+  project_id: string; schedule_id: string; baseline_id: string | null; status_date: string; formula_version: string;
+  calculated_at: string; warnings: AnalyticsWarning[]; earned_value: EarnedValue;
+  forecast: { projected_finish: string | null; warning_codes: string[] };
+  physical_percent: string; ppc_percent: string | null; alerts: AnalyticsAlert[];
+}
+export interface CurvePoint { on_date: string; pv_cents: number; ev_cents: number; ac_cents: number; }
+export interface AnalyticsCurve {
+  project_id: string; schedule_id: string; baseline_id: string | null; status_date: string; formula_version: string;
+  bucket: "day" | "week"; warnings: AnalyticsWarning[]; points: CurvePoint[];
+}
+export interface ActivityComparison {
+  activity_id: string; activity_name: string; baseline_start: string | null; baseline_finish: string | null;
+  forecast_start: string | null; forecast_finish: string | null; actual_start: string | null; actual_finish: string | null;
+  warning_codes: string[];
+}
 
 export interface Canton {
   id: string; province_id: string; name: string;
