@@ -10,6 +10,7 @@ from app.core.database import get_session
 from app.core.models import Base
 from app.main import create_app
 from app.locations.seed import seed_minimal_catalogs
+from app.documents.seed import seed_document_categories
 
 
 @pytest.fixture
@@ -29,6 +30,7 @@ def session() -> Iterator[Session]:
     Base.metadata.create_all(engine)
     with Session(engine, expire_on_commit=False) as database_session:
         seed_minimal_catalogs(database_session)
+        seed_document_categories(database_session)
         yield database_session
     Base.metadata.drop_all(engine)
     engine.dispose()

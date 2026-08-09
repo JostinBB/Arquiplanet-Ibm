@@ -163,7 +163,7 @@ git commit -m "feat: add private document storage port"
 - Modify: `backend/tests/test_migrations.py`
 - Create: `backend/tests/test_document_models.py`
 
-- [ ] **Step 1: Escribir pruebas rojas de metadatos y migración**
+- [x] **Step 1: Escribir pruebas rojas de metadatos y migración**
 
 Fijar tablas, claves únicas, índices, checks y acciones `ON DELETE`:
 
@@ -185,7 +185,7 @@ Probar como mínimo:
 - índices que comienzan por cada FK usada para cascada;
 - Alembic con una sola cabeza `0010` y upgrade/downgrade sobre PostgreSQL.
 
-- [ ] **Step 2: Ejecutar y confirmar RED**
+- [x] **Step 2: Ejecutar y confirmar RED**
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/test_document_models.py tests/test_schema.py tests/test_migrations.py -q
@@ -193,7 +193,7 @@ Probar como mínimo:
 
 Expected: faltan las tablas y la cabeza aún es `0009`.
 
-- [ ] **Step 3: Implementar modelos normalizados**
+- [x] **Step 3: Implementar modelos normalizados**
 
 Crear exactamente estas entidades:
 
@@ -211,18 +211,20 @@ DocumentTag(id, project_id, name, normalized_name, created_at)
 ProjectDocumentTag(document_id, tag_id)
 ```
 
-`project_documents` no contiene `current_revision_id`: la revisión vigente se obtiene por `MAX(revision_number)` para evitar doble fuente de verdad. Tampoco contiene columnas de alcance duplicadas: `folder_id` y `parent_id` siguen siendo nullable para representar la raíz y PostgreSQL 16 resuelve la unicidad de `NULL` con `NULLS NOT DISTINCT`.
+`project_documents` no contiene `current_revision_id`: la revisión vigente se obtiene por `MAX(revision_number)` para evitar doble fuente de verdad. Tampoco contiene columnas de alcance duplicadas: `folder_id` y `parent_id` siguen siendo nullable para representar la raíz. Claves foráneas compuestas garantizan que padre/carpeta compartan proyecto y categoría.
 
 La migración debe crear índices parciales activos en PostgreSQL:
 
 ```sql
-UNIQUE NULLS NOT DISTINCT (project_id, category_id, parent_id, normalized_name) WHERE deleted_at IS NULL
-UNIQUE NULLS NOT DISTINCT (project_id, category_id, folder_id, normalized_title) WHERE deleted_at IS NULL
+UNIQUE (project_id, category_id, normalized_name) WHERE parent_id IS NULL AND deleted_at IS NULL
+UNIQUE (project_id, category_id, parent_id, normalized_name) WHERE parent_id IS NOT NULL AND deleted_at IS NULL
+UNIQUE (project_id, category_id, normalized_title) WHERE folder_id IS NULL AND deleted_at IS NULL
+UNIQUE (project_id, category_id, folder_id, normalized_title) WHERE folder_id IS NOT NULL AND deleted_at IS NULL
 ```
 
-En SQLite de tests, reflejar el mismo alcance con índices de expresión `COALESCE(parent_id, NIL_UUID)` y `COALESCE(folder_id, NIL_UUID)`. Las pruebas PostgreSQL verifican además el DDL real `NULLS NOT DISTINCT`. Esto conserva 3FN: no se almacena un valor derivado solo para conseguir unicidad.
+Crear los mismos cuatro índices parciales en SQLite y PostgreSQL. Separar raíz y nivel anidado evita la semántica de `NULL` sin almacenar valores derivados y conserva 3FN.
 
-- [ ] **Step 4: Sembrar categorías idempotentes**
+- [x] **Step 4: Sembrar categorías idempotentes**
 
 Crear `documents.seed.DOCUMENT_CATEGORIES` y `seed_document_categories(session)`, e invocarlo desde `core.seed.main` y el fixture de tests, con claves estables:
 
@@ -232,7 +234,7 @@ cad, bim, costs, reports, legal, survey, media, schedule, deliverables, other
 
 Usar UUID constantes por clave, nombres visibles en español y `sort_order` estable. La migración inserta las mismas filas con `ON CONFLICT (key) DO UPDATE`; el seed de aplicación hace upsert equivalente por SQLAlchemy. Ejecutar el seed dos veces en la prueba y comprobar que no duplica ni cambia UUID existentes.
 
-- [ ] **Step 5: Registrar metadatos y ejecutar migración real**
+- [x] **Step 5: Registrar metadatos y ejecutar migración real**
 
 Importar `app.documents.models` al final de `app/core/models.py`. Ejecutar:
 
@@ -245,7 +247,7 @@ docker compose exec backend alembic heads
 
 Expected: current/head `0010`; todas las pruebas focales pasan.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```powershell
 git add backend/app/documents/models.py backend/app/documents/seed.py backend/migrations/versions/0010_project_document_vault.py backend/app/core/models.py backend/app/core/seed.py backend/tests/conftest.py backend/tests/test_document_models.py backend/tests/test_schema.py backend/tests/test_migrations.py
@@ -271,7 +273,7 @@ git commit -m "feat: add normalized project document schema"
 Crear fixtures para dos proyectos y probar:
 
 ```text
-GET    /api/v1/document-categories
+GET    /api/v1/projects/{project_id}/documents/categories
 GET    /api/v1/projects/{project_id}/documents/items
 GET    /api/v1/projects/{project_id}/documents/folders
 POST   /api/v1/projects/{project_id}/documents/folders
@@ -349,7 +351,7 @@ DOCUMENT_FOLDER_CYCLE (409, field=parent_id)
 DOCUMENT_VERSION_CONFLICT (409, field=row_version)
 ```
 
-Incrementar `row_version` mediante UPDATE condicional; auditar create/update/move con snapshots humanos. Registrar `category_router` y `project_documents_router` en `main.py`.
+Incrementar `row_version` mediante UPDATE condicional; auditar create/update/move con snapshots humanos. Registrar `project_documents_router` en `main.py`; categorías y demás recursos documentales viven bajo el proyecto de la URL.
 
 - [ ] **Step 5: Ejecutar focales y regresión de proyectos**
 
@@ -444,7 +446,7 @@ En tests, sobrescribir la dependencia con una instancia por `tmp_path`. No usar 
 8. hacer flush/auditoría/commit;
 9. eliminar staging o compensar archivo promovido ante cualquier excepción.
 
-Para PostgreSQL, serializar cargas del mismo ámbito con advisory transaction lock derivado de `(project_id, folder_scope, normalized_name)` y probar el flujo concurrente contra el contenedor `db`; SQLite solo prueba reglas no concurrentes.
+Para PostgreSQL, serializar cargas del mismo ámbito con advisory transaction lock derivado de la tupla lógica `(project_id, folder_id o raíz, normalized_title)` y probar el flujo concurrente contra el contenedor `db`; SQLite solo prueba reglas no concurrentes.
 
 Definir respuesta:
 
@@ -645,12 +647,12 @@ Normalizar tags NFKC/casefold, máximo 20 por documento y 60 caracteres por tag.
 
 - [ ] **Step 4: Implementar papelera sin mover bytes**
 
-Al enviar a papelera, actualizar `trashed_at` y guardar `trashed_parent_id`/`trashed_folder_id`; los bytes conservan claves opacas. La lista normal excluye cualquier elemento cuyo ancestro esté en papelera. La vista papelera presenta solo raíces de cada grupo para evitar doble selección accidental.
+Al enviar a papelera, actualizar `deleted_at` y `purge_after` en todo el subárbol sin cambiar `parent_id` ni `folder_id`; los bytes conservan claves opacas. La lista normal excluye cualquier elemento cuyo ancestro esté en papelera. La vista papelera presenta solo raíces de cada grupo para evitar doble selección accidental.
 
 La purga manual verifica:
 
 ```python
-now >= trashed_at + timedelta(days=settings.document_trash_retention_days)
+now >= purge_after
 ```
 
 No crear un job automático en esta entrega.
@@ -812,9 +814,9 @@ Definir en `shared/types.ts`:
 ```typescript
 type DocumentPreviewKind = "pdf" | "image" | "text";
 interface DocumentCategory { id: string; key: string; name: string; sort_order: number; }
-interface ProjectFolder { id: string; project_id: string; parent_id: string | null; name: string; row_version: number; trashed_at: string | null; }
+interface ProjectFolder { id: string; project_id: string; category_id: string; parent_id: string | null; name: string; row_version: number; deleted_at: string | null; purge_after: string | null; }
 interface DocumentRevision { id: string; revision_number: number; original_filename: string; media_type: string | null; extension: string; size_bytes: number; sha256: string; preview_kind: DocumentPreviewKind | null; created_at: string; }
-interface ProjectDocument { id: string; project_id: string; folder_id: string | null; category: DocumentCategory | null; name: string; description: string | null; row_version: number; trashed_at: string | null; current_revision: DocumentRevision; revision_count: number; tags: DocumentTag[]; }
+interface ProjectDocument { id: string; project_id: string; folder_id: string | null; category: DocumentCategory; title: string; description: string | null; row_version: number; deleted_at: string | null; purge_after: string | null; current_revision: DocumentRevision; revision_count: number; tags: DocumentTag[]; }
 interface DocumentItemPage { items: DocumentItem[]; page: number; page_size: number; total: number; storage: ProjectStorageSummary; }
 interface UploadProgress { loaded: number; total: number | null; percent: number | null; }
 ```

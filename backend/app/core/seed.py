@@ -22,6 +22,7 @@ from app.resources.schemas import ResourceCreate, ResourcePriceCreate
 from app.locations.seed import seed_catalogs
 from app.locations import repository as location_repository
 from app.templates import service as template_service
+from app.documents.seed import seed_document_categories
 
 
 DEMO_PROJECT_CODE = "PRJ-001"
@@ -31,6 +32,7 @@ def seed_demo(session: Session) -> dict[str, str]:
     """Create or resume the demo dataset after any partially completed startup."""
     correlation_id = uuid4()
     seed_catalogs(session)
+    seed_document_categories(session)
     template_service.seed_project_templates(session)
     cuenca = location_repository.cuenca(session)
     sayausi = location_repository.sayausi(session)
@@ -259,6 +261,7 @@ def main() -> None:
     with SessionLocal() as session:
         if os.getenv("SEED_DEMO", "false").lower() not in {"1", "true", "yes"}:
             seed_catalogs(session)
+            seed_document_categories(session)
             template_service.seed_project_templates(session)
             return
         seeded = seed_demo(session)

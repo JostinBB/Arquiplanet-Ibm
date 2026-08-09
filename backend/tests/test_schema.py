@@ -47,6 +47,12 @@ EXPECTED_TABLES = {
     "project_types",
     "project_templates",
     "project_template_sections",
+    "document_categories",
+    "project_folders",
+    "project_documents",
+    "project_document_revisions",
+    "document_tags",
+    "project_document_tags",
 }
 
 EXPECTED_LIBRARY_COLUMNS = {
@@ -237,7 +243,7 @@ def test_scope_project_constraint_is_applied_by_successor_migration(tmp_path):
     }
     assert after_head == {"ck_apus_scope_project": SCOPE_PROJECT_CHECK}
     with engine.connect() as connection:
-        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0009"
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0010"
 
     command.upgrade(config, "head")
     final_checks = {

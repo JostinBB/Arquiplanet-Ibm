@@ -116,3 +116,4 @@ from app.resources import models as resource_models  # noqa: E402,F401
 from app.inventory import models as inventory_models  # noqa: E402,F401
 from app.schedules import models as schedule_models  # noqa: E402,F401
 from app.execution import models as execution_models  # noqa: E402,F401
+from app.documents import models as document_models  # noqa: E402,F401

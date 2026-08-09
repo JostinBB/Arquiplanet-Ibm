@@ -179,7 +179,7 @@ def test_upgrade_repairs_only_known_demo_graph_and_adds_apu_scope_indexes(tmp_pa
     engine.dispose()
 
 
-def test_head_is_project_foundation_revision_0009(tmp_path):
+def test_head_is_project_document_vault_revision_0010(tmp_path):
     database_path = tmp_path / "normalized-head.db"
     config = _alembic_config(database_path)
 
@@ -215,12 +215,18 @@ def test_head_is_project_foundation_revision_0009(tmp_path):
         "project_types",
         "project_templates",
         "project_template_sections",
+        "document_categories",
+        "project_folders",
+        "project_documents",
+        "project_document_revisions",
+        "document_tags",
+        "project_document_tags",
     } <= set(inspector.get_table_names())
     assert "uq_warehouses_canton_name_without_parish" in {
         index["name"] for index in inspector.get_indexes("warehouses")
     }
     with engine.connect() as connection:
-        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0009"
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0010"
     project_columns = {column["name"] for column in inspector.get_columns("projects")}
     assert {
         "canton_id",
