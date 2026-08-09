@@ -179,7 +179,7 @@ def test_upgrade_repairs_only_known_demo_graph_and_adds_apu_scope_indexes(tmp_pa
     engine.dispose()
 
 
-def test_head_is_inventory_revision_0006(tmp_path):
+def test_head_is_schedule_revision_0007(tmp_path):
     database_path = tmp_path / "normalized-head.db"
     config = _alembic_config(database_path)
 
@@ -193,11 +193,26 @@ def test_head_is_inventory_revision_0006(tmp_path):
     assert {"warehouses", "warehouse_projects", "inventory_documents", "inventory_movements"} <= set(
         inspector.get_table_names()
     )
+    assert {
+        "work_calendars",
+        "work_calendar_weekdays",
+        "work_calendar_exceptions",
+        "schedules",
+        "schedule_activities",
+        "schedule_activity_budget_items",
+        "schedule_dependencies",
+        "schedule_baselines",
+        "schedule_baseline_activities",
+        "schedule_progress_entries",
+        "schedule_constraints",
+        "weekly_plans",
+        "weekly_commitments",
+    } <= set(inspector.get_table_names())
     assert "uq_warehouses_canton_name_without_parish" in {
         index["name"] for index in inspector.get_indexes("warehouses")
     }
     with engine.connect() as connection:
-        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0006"
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0007"
     project_columns = {column["name"] for column in inspector.get_columns("projects")}
     assert {"canton_id", "parish_id", "display_number"} <= project_columns
     assert not ({"country", "province", "canton", "parish"} & project_columns)
@@ -223,6 +238,63 @@ def test_head_is_inventory_revision_0006(tmp_path):
     assert ondelete("inventory_movements", "warehouse_id") == "RESTRICT"
     assert ondelete("inventory_movements", "resource_id") == "RESTRICT"
     assert ondelete("inventory_movements", "budget_item_id") == "SET NULL"
+    engine.dispose()
+
+
+def test_schedule_migration_upgrades_and_downgrades_from_0006(tmp_path):
+    database_path = tmp_path / "schedule.db"
+    config = _alembic_config(database_path)
+    command.upgrade(config, "0006")
+
+    command.upgrade(config, "0007")
+
+    engine = create_engine(f"sqlite:///{database_path.as_posix()}")
+    inspector = inspect(engine)
+    assert {
+        "work_calendars",
+        "schedules",
+        "schedule_activities",
+        "schedule_dependencies",
+        "schedule_baselines",
+        "schedule_progress_entries",
+        "weekly_plans",
+        "weekly_commitments",
+    } <= set(inspector.get_table_names())
+
+    def ondelete(table: str, column: str) -> str | None:
+        foreign_key = next(
+            item
+            for item in inspector.get_foreign_keys(table)
+            if item["constrained_columns"] == [column]
+        )
+        return foreign_key.get("options", {}).get("ondelete")
+
+    assert ondelete("schedules", "budget_id") == "CASCADE"
+    assert ondelete("schedules", "work_calendar_id") == "CASCADE"
+    assert ondelete("schedule_activities", "schedule_id") == "CASCADE"
+    assert ondelete("schedule_activity_budget_items", "budget_item_id") == "CASCADE"
+    assert ondelete("schedule_baselines", "schedule_id") == "CASCADE"
+    assert ondelete("schedule_progress_entries", "activity_id") == "CASCADE"
+    assert ondelete("weekly_commitments", "activity_id") == "CASCADE"
+    assert ("activity_id",) not in {
+        tuple(item["constrained_columns"])
+        for item in inspector.get_foreign_keys("schedule_baseline_activities")
+    }
+    assert "ix_schedule_activity_budget_items_budget_item_id" in {
+        item["name"]
+        for item in inspector.get_indexes("schedule_activity_budget_items")
+    }
+    engine.dispose()
+
+    command.downgrade(config, "0006")
+
+    engine = create_engine(f"sqlite:///{database_path.as_posix()}")
+    inspector = inspect(engine)
+    assert not ({"work_calendars", "schedules", "schedule_activities"} & set(
+        inspector.get_table_names()
+    ))
+    with engine.connect() as connection:
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0006"
     engine.dispose()
 
 

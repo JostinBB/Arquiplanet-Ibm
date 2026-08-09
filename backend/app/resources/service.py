@@ -8,7 +8,7 @@ from app.apus.models import ApuComponent, ApuVersion
 from app.core.audit import write_audit_event
 from app.core.codes import next_code, next_number, reconcile_code
 from app.core.errors import DomainError
-from app.inventory.models import InventoryDocument, InventoryMovement
+from app.inventory import repository as inventory_repository
 from app.projects import repository as project_repository
 from app.resources import repository
 from app.resources.models import DEFAULT_INVENTORY_POLICIES, Resource, ResourcePrice
@@ -105,15 +105,7 @@ def update_resource(
     if (
         "inventory_policy" in updates
         and updates["inventory_policy"] != resource.inventory_policy
-        and session.scalar(
-            select(InventoryMovement.id)
-            .join(InventoryDocument, InventoryDocument.id == InventoryMovement.document_id)
-            .where(
-                InventoryMovement.resource_id == resource.id,
-                InventoryDocument.status.in_(("posted", "reversed")),
-            )
-            .limit(1)
-        )
+        and inventory_repository.resource_has_published_movements(session, resource.id)
     ):
         raise DomainError(
             "RESOURCE_INVENTORY_POSTED",
@@ -167,21 +159,33 @@ def update_resource(
 
 
 def archive_resource(session: Session, resource_id: UUID, correlation_id: UUID) -> Resource:
-    resource = require_resource(session, resource_id)
-    before = _resource_snapshot(resource)
-    resource.archived_at = datetime.now(timezone.utc)
-    session.flush()
-    write_audit_event(
-        session,
-        entity_type="resource",
-        entity_id=resource.id,
-        action="archive",
-        before=before,
-        after=_resource_snapshot(resource),
-        correlation_id=correlation_id,
-    )
-    session.commit()
-    return resource
+    try:
+        resource = require_resource(session, resource_id, for_update=True)
+        if inventory_repository.resource_has_nonzero_published_balance(
+            session, resource.id
+        ):
+            raise DomainError(
+                "RESOURCE_HAS_STOCK",
+                "No se puede archivar el recurso mientras tenga existencias publicadas.",
+                status_code=409,
+            )
+        before = _resource_snapshot(resource)
+        resource.archived_at = datetime.now(timezone.utc)
+        session.flush()
+        write_audit_event(
+            session,
+            entity_type="resource",
+            entity_id=resource.id,
+            action="archive",
+            before=before,
+            after=_resource_snapshot(resource),
+            correlation_id=correlation_id,
+        )
+        session.commit()
+        return resource
+    except Exception:
+        session.rollback()
+        raise
 
 
 def add_price(

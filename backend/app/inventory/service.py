@@ -21,6 +21,7 @@ from app.inventory.models import (
 from app.inventory.schemas import (
     InventoryDocumentCreate,
     InventoryDocumentUpdate,
+    InventoryDocumentWithMovementsCreate,
     InventoryMovementCreate,
     WarehouseCreate,
     WarehouseUpdate,
@@ -184,8 +185,12 @@ def create_warehouse(
     return warehouse
 
 
-def require_warehouse(session: Session, warehouse_id: UUID) -> Warehouse:
-    warehouse = repository.get_warehouse(session, warehouse_id)
+def require_warehouse(
+    session: Session, warehouse_id: UUID, *, for_update: bool = False
+) -> Warehouse:
+    warehouse = repository.get_warehouse(
+        session, warehouse_id, for_update=for_update
+    )
     if warehouse is None or warehouse.archived_at is not None:
         raise DomainError("WAREHOUSE_NOT_FOUND", "Bodega no encontrada.", status_code=404)
     return warehouse
@@ -197,7 +202,7 @@ def update_warehouse(
     data: WarehouseUpdate,
     correlation_id: UUID,
 ) -> Warehouse:
-    warehouse = require_warehouse(session, warehouse_id)
+    warehouse = require_warehouse(session, warehouse_id, for_update=True)
     before = warehouse_snapshot(session, warehouse)
     updates = data.model_dump(exclude_unset=True)
     next_canton_id = updates.get("canton_id", warehouse.canton_id)
@@ -253,6 +258,51 @@ def update_warehouse(
     return warehouse
 
 
+def archive_warehouse(
+    session: Session, warehouse_id: UUID, correlation_id: UUID
+) -> Warehouse:
+    try:
+        warehouse = require_warehouse(session, warehouse_id, for_update=True)
+        if repository.warehouse_has_nonzero_published_balance(session, warehouse.id):
+            raise DomainError(
+                "WAREHOUSE_HAS_STOCK",
+                "No se puede archivar la bodega mientras tenga existencias publicadas.",
+                status_code=409,
+            )
+        if repository.warehouse_has_draft_document_references(session, warehouse.id):
+            raise DomainError(
+                "WAREHOUSE_HAS_DRAFT_DOCUMENTS",
+                "No se puede archivar la bodega mientras esté usada por documentos en borrador.",
+                status_code=409,
+            )
+        before = warehouse_snapshot(session, warehouse)
+        session.execute(
+            update(WarehouseProject)
+            .where(
+                WarehouseProject.warehouse_id == warehouse.id,
+                WarehouseProject.is_default.is_(True),
+            )
+            .values(is_default=False)
+        )
+        warehouse.archived_at = datetime.now(timezone.utc)
+        warehouse.row_version += 1
+        session.flush()
+        write_audit_event(
+            session,
+            entity_type="warehouse",
+            entity_id=warehouse.id,
+            action="archive",
+            before=before,
+            after=warehouse_snapshot(session, warehouse),
+            correlation_id=correlation_id,
+        )
+        session.commit()
+        return warehouse
+    except Exception:
+        session.rollback()
+        raise
+
+
 def require_document(
     session: Session, document_id: UUID, *, for_update: bool = False
 ) -> InventoryDocument:
@@ -275,7 +325,7 @@ def _require_draft(document: InventoryDocument) -> None:
         )
 
 
-def create_document(
+def _create_document(
     session: Session, data: InventoryDocumentCreate, correlation_id: UUID
 ) -> InventoryDocument:
     if data.project_id is not None and session.get(Project, data.project_id) is None:
@@ -298,8 +348,38 @@ def create_document(
         after=document_snapshot(session, document),
         correlation_id=correlation_id,
     )
-    session.commit()
     return document
+
+
+def create_document(
+    session: Session, data: InventoryDocumentCreate, correlation_id: UUID
+) -> InventoryDocument:
+    try:
+        document = _create_document(session, data, correlation_id)
+        session.commit()
+        return document
+    except Exception:
+        session.rollback()
+        raise
+
+
+def create_document_with_movements(
+    session: Session,
+    data: InventoryDocumentWithMovementsCreate,
+    correlation_id: UUID,
+) -> InventoryDocument:
+    try:
+        document = _create_document(session, data.document, correlation_id)
+        repository.lock_warehouses(
+            session, {movement.warehouse_id for movement in data.movements}
+        )
+        for movement_data in data.movements:
+            _add_movement(session, document.id, movement_data, correlation_id)
+        session.commit()
+        return document
+    except Exception:
+        session.rollback()
+        raise
 
 
 def update_document(
@@ -339,7 +419,7 @@ def update_document(
     return document
 
 
-def add_movement(
+def _add_movement(
     session: Session,
     document_id: UUID,
     data: InventoryMovementCreate,
@@ -347,7 +427,7 @@ def add_movement(
 ) -> InventoryMovement:
     document = require_document(session, document_id, for_update=True)
     _require_draft(document)
-    require_warehouse(session, data.warehouse_id)
+    require_warehouse(session, data.warehouse_id, for_update=True)
     resource = session.get(Resource, data.resource_id)
     if resource is None:
         raise DomainError(
@@ -405,8 +485,22 @@ def add_movement(
         after=_movement_snapshot(movement),
         correlation_id=correlation_id,
     )
-    session.commit()
     return movement
+
+
+def add_movement(
+    session: Session,
+    document_id: UUID,
+    data: InventoryMovementCreate,
+    correlation_id: UUID,
+) -> InventoryMovement:
+    try:
+        movement = _add_movement(session, document_id, data, correlation_id)
+        session.commit()
+        return movement
+    except Exception:
+        session.rollback()
+        raise
 
 
 def delete_movement(
@@ -558,14 +652,27 @@ def _post_document(
     preliminary = require_document(session, document_id, for_update=True)
     _require_draft(preliminary)
     preliminary_movements = repository.list_movements(session, document_id)
-    repository.lock_warehouses(
+    locked_warehouses = repository.lock_warehouses(
         session, {movement.warehouse_id for movement in preliminary_movements}
     )
+    if any(warehouse.archived_at is not None for warehouse in locked_warehouses):
+        raise DomainError(
+            "INVENTORY_WAREHOUSE_ARCHIVED",
+            "No se puede publicar sobre una bodega archivada.",
+            status_code=409,
+            field="warehouse_id",
+        )
     resources = repository.lock_resources(
         session, {movement.resource_id for movement in preliminary_movements}
     )
-    session.refresh(preliminary, with_for_update=True)
-    document = preliminary
+    if any(resource.archived_at is not None for resource in resources):
+        raise DomainError(
+            "INVENTORY_RESOURCE_ARCHIVED",
+            "No se puede publicar con un recurso archivado.",
+            status_code=409,
+            field="resource_id",
+        )
+    document = require_document(session, document_id, for_update=True)
     _require_draft(document)
     movements = repository.list_movements(session, document.id)
     if any(resource.inventory_policy == "non_stock" for resource in resources):

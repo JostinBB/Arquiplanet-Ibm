@@ -12,6 +12,7 @@ from app.projects.router import project_router, unit_router
 from app.resources.router import router as resource_router
 from app.locations.router import router as location_router
 from app.inventory.router import router as inventory_router, warehouse_router
+from app.schedules.router import calendar_router, router as schedule_router
 
 
 def create_app() -> FastAPI:
@@ -51,6 +52,8 @@ def create_app() -> FastAPI:
     app.include_router(budget_router, prefix=settings.api_prefix)
     app.include_router(warehouse_router, prefix=settings.api_prefix)
     app.include_router(inventory_router, prefix=settings.api_prefix)
+    app.include_router(calendar_router, prefix=settings.api_prefix)
+    app.include_router(schedule_router, prefix=settings.api_prefix)
 
     return app
 

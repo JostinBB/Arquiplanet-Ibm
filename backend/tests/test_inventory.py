@@ -1,14 +1,22 @@
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import func, select
 
 from app.apus.models import Apu, ApuVersion
 from app.budgets.models import Budget, BudgetItem, BudgetSection
-from app.inventory.models import InventoryDocument, InventoryMovement, WarehouseProject
+from app.core.models import AuditEvent
+from app.inventory import repository as inventory_repository
+from app.inventory import service as inventory_service
+from app.inventory.models import (
+    InventoryDocument,
+    InventoryMovement,
+    Warehouse,
+    WarehouseProject,
+)
 from app.locations.models import Canton
 from app.resources.models import Resource
 
@@ -148,6 +156,347 @@ def balance_of(rows, warehouse_id, resource_id=None):
     ]
     assert len(matches) == 1
     return matches[0]["quantity"]
+
+
+def test_create_document_with_movements_is_atomic(client, session, inventory_seed):
+    response = client.post(
+        "/api/v1/inventory/documents/with-movements",
+        json={
+            "document": {
+                "document_type": "transfer",
+                "project_id": inventory_seed.project_id,
+                "occurred_on": "2026-08-04",
+                "reference": "TRASLADO-ATOMICO",
+                "responsible": "Responsable de obra",
+                "reason": None,
+            },
+            "movements": [
+                {
+                    "warehouse_id": inventory_seed.central_id,
+                    "resource_id": inventory_seed.material_id,
+                    "quantity_delta": "-2.500000",
+                    "sort_order": 0,
+                },
+                {
+                    "warehouse_id": inventory_seed.site_id,
+                    "resource_id": inventory_seed.material_id,
+                    "quantity_delta": "2.500000",
+                    "sort_order": 1,
+                },
+            ],
+        },
+    )
+
+    assert response.status_code == 201, response.text
+    document = response.json()
+    assert document["status"] == "draft"
+    assert document["row_version"] == 3
+    assert [row["quantity_delta"] for row in document["movements"]] == [
+        "-2.500000",
+        "2.500000",
+    ]
+    assert session.scalar(select(func.count()).select_from(InventoryDocument)) == 1
+    assert session.scalar(select(func.count()).select_from(InventoryMovement)) == 2
+
+
+def test_atomic_document_prelocks_all_warehouses_in_one_deterministic_batch(
+    client, inventory_seed, monkeypatch
+):
+    locked_sets: list[set[UUID]] = []
+    original_lock = inventory_repository.lock_warehouses
+
+    def tracking_lock(session, warehouse_ids):
+        locked_sets.append(set(warehouse_ids))
+        return original_lock(session, warehouse_ids)
+
+    monkeypatch.setattr(inventory_repository, "lock_warehouses", tracking_lock)
+
+    response = client.post(
+        "/api/v1/inventory/documents/with-movements",
+        json={
+            "document": {
+                "document_type": "transfer",
+                "occurred_on": "2026-08-04",
+                "responsible": "Responsable de obra",
+            },
+            "movements": [
+                {
+                    "warehouse_id": inventory_seed.site_id,
+                    "resource_id": inventory_seed.material_id,
+                    "quantity_delta": "-1.000000",
+                },
+                {
+                    "warehouse_id": inventory_seed.central_id,
+                    "resource_id": inventory_seed.material_id,
+                    "quantity_delta": "1.000000",
+                },
+            ],
+        },
+    )
+
+    assert response.status_code == 201, response.text
+    assert locked_sets == [
+        {UUID(inventory_seed.central_id), UUID(inventory_seed.site_id)}
+    ]
+
+
+def test_atomic_document_uses_counter_before_warehouse_locks(
+    client, inventory_seed, monkeypatch
+):
+    lock_order: list[str] = []
+    original_create = inventory_service._create_document
+    original_lock = inventory_repository.lock_warehouses
+
+    def tracking_create(session, data, correlation_id):
+        lock_order.append("counter")
+        return original_create(session, data, correlation_id)
+
+    def tracking_lock(session, warehouse_ids):
+        lock_order.append("warehouses")
+        return original_lock(session, warehouse_ids)
+
+    monkeypatch.setattr(inventory_service, "_create_document", tracking_create)
+    monkeypatch.setattr(inventory_repository, "lock_warehouses", tracking_lock)
+
+    response = client.post(
+        "/api/v1/inventory/documents/with-movements",
+        json={
+            "document": {
+                "document_type": "receipt",
+                "occurred_on": "2026-08-04",
+                "responsible": "Responsable de obra",
+            },
+            "movements": [
+                {
+                    "warehouse_id": inventory_seed.central_id,
+                    "resource_id": inventory_seed.material_id,
+                    "quantity_delta": "1.000000",
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 201, response.text
+    assert lock_order == ["counter", "warehouses"]
+
+
+def test_create_document_with_movements_rolls_back_everything_on_line_error(
+    client, session, inventory_seed
+):
+    response = client.post(
+        "/api/v1/inventory/documents/with-movements",
+        json={
+            "document": {
+                "document_type": "receipt",
+                "occurred_on": "2026-08-04",
+                "responsible": "Responsable de obra",
+            },
+            "movements": [
+                {
+                    "warehouse_id": inventory_seed.central_id,
+                    "resource_id": inventory_seed.material_id,
+                    "quantity_delta": "1.000000",
+                    "sort_order": 0,
+                },
+                {
+                    "warehouse_id": inventory_seed.central_id,
+                    "resource_id": inventory_seed.labor_id,
+                    "quantity_delta": "1.000000",
+                    "sort_order": 1,
+                },
+            ],
+        },
+    )
+
+    assert response.status_code == 422, response.text
+    assert response.json()["error"]["code"] == "INVENTORY_RESOURCE_NON_STOCK"
+    assert not session.in_transaction()
+    assert session.scalar(select(func.count()).select_from(InventoryDocument)) == 0
+    assert session.scalar(select(func.count()).select_from(InventoryMovement)) == 0
+    assert session.scalar(
+        select(func.count())
+        .select_from(AuditEvent)
+        .where(AuditEvent.entity_type == "inventory_document")
+    ) == 0
+
+
+def test_archive_warehouse_with_zero_balance_preserves_posted_history(
+    client, session, inventory_seed
+):
+    create_and_post(
+        client,
+        "receipt",
+        [
+            {
+                "warehouse_id": inventory_seed.central_id,
+                "resource_id": inventory_seed.material_id,
+                "quantity_delta": "3.000000",
+            }
+        ],
+    )
+    create_and_post(
+        client,
+        "consumption",
+        [
+            {
+                "warehouse_id": inventory_seed.central_id,
+                "resource_id": inventory_seed.material_id,
+                "quantity_delta": "-3.000000",
+            }
+        ],
+    )
+
+    response = client.post(f"/api/v1/warehouses/{inventory_seed.central_id}/archive")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["archived_at"] is not None
+    assert response.json()["row_version"] == 2
+    assert inventory_seed.central_id not in {
+        warehouse["id"] for warehouse in client.get("/api/v1/warehouses").json()
+    }
+    session.expire_all()
+    archived = session.get(Warehouse, UUID(inventory_seed.central_id))
+    assert archived is not None
+    assert archived.archived_at is not None
+    assert session.scalar(
+        select(func.count())
+        .select_from(InventoryMovement)
+        .where(InventoryMovement.warehouse_id == UUID(inventory_seed.central_id))
+    ) == 2
+    archived_event = session.scalar(
+        select(AuditEvent).where(
+            AuditEvent.entity_type == "warehouse",
+            AuditEvent.entity_id == UUID(inventory_seed.central_id),
+            AuditEvent.action == "archive",
+        )
+    )
+    assert archived_event is not None
+    assert archived_event.before_values["archived_at"] is None
+    assert archived_event.after_values["archived_at"] is not None
+
+    repeated = client.post(f"/api/v1/warehouses/{inventory_seed.central_id}/archive")
+    assert repeated.status_code == 404
+    assert repeated.json()["error"]["code"] == "WAREHOUSE_NOT_FOUND"
+
+
+def test_archive_warehouse_rejects_nonzero_published_balance(
+    client, session, inventory_seed
+):
+    create_and_post(
+        client,
+        "receipt",
+        [
+            {
+                "warehouse_id": inventory_seed.central_id,
+                "resource_id": inventory_seed.material_id,
+                "quantity_delta": "0.000001",
+            }
+        ],
+    )
+
+    response = client.post(f"/api/v1/warehouses/{inventory_seed.central_id}/archive")
+
+    assert response.status_code == 409, response.text
+    assert response.json()["error"]["code"] == "WAREHOUSE_HAS_STOCK"
+    assert "existencias" in response.json()["error"]["message"].lower()
+    assert not session.in_transaction()
+    assert inventory_seed.central_id in {
+        warehouse["id"] for warehouse in client.get("/api/v1/warehouses").json()
+    }
+
+
+def test_archive_warehouse_rejects_draft_references(client, session, inventory_seed):
+    create_document(
+        client,
+        "receipt",
+        [
+            {
+                "warehouse_id": inventory_seed.central_id,
+                "resource_id": inventory_seed.material_id,
+                "quantity_delta": "1.000000",
+            }
+        ],
+    )
+
+    response = client.post(f"/api/v1/warehouses/{inventory_seed.central_id}/archive")
+
+    assert response.status_code == 409, response.text
+    assert response.json()["error"]["code"] == "WAREHOUSE_HAS_DRAFT_DOCUMENTS"
+    assert "borrador" in response.json()["error"]["message"].lower()
+    assert not session.in_transaction()
+    assert session.get(Warehouse, UUID(inventory_seed.central_id)).archived_at is None
+
+
+def test_archive_warehouse_returns_404_for_unknown_id(client):
+    response = client.post(f"/api/v1/warehouses/{uuid4()}/archive")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "WAREHOUSE_NOT_FOUND"
+
+
+def test_archive_warehouse_clears_its_default_project_flag(
+    client, session, inventory_seed
+):
+    response = client.post(f"/api/v1/warehouses/{inventory_seed.site_id}/archive")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["default_project_id"] is None
+    association = session.scalar(
+        select(WarehouseProject).where(
+            WarehouseProject.warehouse_id == UUID(inventory_seed.site_id),
+            WarehouseProject.project_id == UUID(inventory_seed.project_id),
+        )
+    )
+    assert association is not None
+    assert association.is_default is False
+
+
+def test_reversal_cannot_restore_stock_into_an_archived_warehouse(
+    client, session, inventory_seed
+):
+    create_and_post(
+        client,
+        "receipt",
+        [
+            {
+                "warehouse_id": inventory_seed.central_id,
+                "resource_id": inventory_seed.material_id,
+                "quantity_delta": "3.000000",
+            }
+        ],
+    )
+    consumption = create_and_post(
+        client,
+        "consumption",
+        [
+            {
+                "warehouse_id": inventory_seed.central_id,
+                "resource_id": inventory_seed.material_id,
+                "quantity_delta": "-3.000000",
+            }
+        ],
+    )
+    archived = client.post(
+        f"/api/v1/warehouses/{inventory_seed.central_id}/archive"
+    )
+    assert archived.status_code == 200, archived.text
+
+    response = client.post(
+        f"/api/v1/inventory/documents/{consumption['id']}/reverse",
+        json={"reason": "Corrección posterior"},
+    )
+
+    assert response.status_code == 409, response.text
+    assert response.json()["error"]["code"] == "INVENTORY_WAREHOUSE_ARCHIVED"
+    session.expire_all()
+    assert session.get(
+        InventoryDocument, UUID(consumption["id"])
+    ).status == "posted"
+    assert session.scalar(
+        select(func.count())
+        .select_from(InventoryDocument)
+        .where(InventoryDocument.document_type == "reversal")
+    ) == 0
 
 
 def test_receipt_transfer_consumption_and_return_reconcile(client, inventory_seed):
@@ -728,6 +1077,80 @@ def test_post_rejects_resource_changed_to_non_stock_after_draft_line(
 
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "INVENTORY_RESOURCE_NON_STOCK"
+    assert client.get("/api/v1/inventory/balances").json() == []
+
+
+def test_resource_with_published_stock_cannot_be_archived(client, inventory_seed):
+    create_and_post(
+        client,
+        "receipt",
+        [
+            {
+                "warehouse_id": inventory_seed.central_id,
+                "resource_id": inventory_seed.material_id,
+                "quantity_delta": "5.000000",
+            }
+        ],
+    )
+
+    response = client.post(f"/api/v1/resources/{inventory_seed.material_id}/archive")
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "RESOURCE_HAS_STOCK"
+    assert client.get(f"/api/v1/resources/{inventory_seed.material_id}").status_code == 200
+
+
+def test_resource_can_be_archived_after_published_stock_is_reversed(
+    client, session, inventory_seed
+):
+    posted = create_and_post(
+        client,
+        "receipt",
+        [
+            {
+                "warehouse_id": inventory_seed.central_id,
+                "resource_id": inventory_seed.material_id,
+                "quantity_delta": "5.000000",
+            }
+        ],
+    )
+    reversed_response = client.post(
+        f"/api/v1/inventory/documents/{posted['id']}/reverse",
+        json={"reason": "La entrada se registró por error"},
+    )
+    assert reversed_response.status_code == 200, reversed_response.text
+
+    response = client.post(f"/api/v1/resources/{inventory_seed.material_id}/archive")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["archived_at"] is not None
+
+    reversal = reversed_response.json()
+    session.delete(session.get(InventoryDocument, UUID(reversal["id"])))
+    session.flush()
+    session.delete(session.get(InventoryDocument, UUID(posted["id"])))
+    session.commit()
+
+
+def test_post_rejects_resource_archived_after_draft_line(client, inventory_seed):
+    receipt = create_document(
+        client,
+        "receipt",
+        [
+            {
+                "warehouse_id": inventory_seed.central_id,
+                "resource_id": inventory_seed.material_id,
+                "quantity_delta": "1.000000",
+            }
+        ],
+    )
+    archived = client.post(f"/api/v1/resources/{inventory_seed.material_id}/archive")
+    assert archived.status_code == 200, archived.text
+
+    response = client.post(f"/api/v1/inventory/documents/{receipt['id']}/post")
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "INVENTORY_RESOURCE_ARCHIVED"
     assert client.get("/api/v1/inventory/balances").json() == []
 
 

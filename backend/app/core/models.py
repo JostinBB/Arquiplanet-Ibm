@@ -112,3 +112,4 @@ from app.budgets import models as budget_models  # noqa: E402,F401
 from app.projects import models as project_models  # noqa: E402,F401
 from app.resources import models as resource_models  # noqa: E402,F401
 from app.inventory import models as inventory_models  # noqa: E402,F401
+from app.schedules import models as schedule_models  # noqa: E402,F401

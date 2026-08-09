@@ -13,6 +13,7 @@ from pydantic import (
     model_validator,
 )
 
+from app.costs.money import MAX_SAFE_CENTS
 from app.inventory.calculator import movement_total_cents, normalize_quantity
 
 
@@ -145,7 +146,7 @@ class InventoryMovementCreate(StrictSchema):
     budget_item_id: UUID | None = None
     quantity_delta: Decimal = Field(max_digits=18, decimal_places=6)
     unit_cost_cents: StrictInt | None = Field(
-        default=None, ge=0, le=9_223_372_036_854_775_807
+        default=None, ge=0, le=MAX_SAFE_CENTS
     )
     notes: str | None = None
     sort_order: StrictInt = Field(default=0, ge=0)
@@ -163,14 +164,15 @@ class InventoryMovementCreate(StrictSchema):
             ) from exc
 
     @model_validator(mode="after")
-    def total_cost_must_fit_bigint(self):
-        if (
-            self.unit_cost_cents is not None
-            and movement_total_cents(self.unit_cost_cents, self.quantity_delta)
-            > 9_223_372_036_854_775_807
-        ):
-            raise ValueError("El costo total supera el lÃ­mite permitido.")
+    def total_cost_must_be_safe(self):
+        if self.unit_cost_cents is not None:
+            movement_total_cents(self.unit_cost_cents, self.quantity_delta)
         return self
+
+
+class InventoryDocumentWithMovementsCreate(StrictSchema):
+    document: InventoryDocumentCreate
+    movements: list[InventoryMovementCreate] = Field(min_length=1)
 
 
 class InventoryMovementRead(StrictSchema):

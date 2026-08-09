@@ -159,4 +159,21 @@ describe("resumen del presupuesto", () => {
     expect(onChanged).toHaveBeenCalledWith(expect.objectContaining({ id: "budget-2" }));
     vi.restoreAllMocks();
   });
+
+  it("rechaza centavos fijos fuera del rango seguro antes de llamar a la API", async () => {
+    const user = userEvent.setup();
+    const post = vi.spyOn(api, "post");
+    renderEditor(budget, [], []);
+
+    await user.click(screen.getByRole("button", { name: /ajuste/i }));
+    await user.selectOptions(screen.getByLabelText(/^tipo$/i), "fixed");
+    await user.type(screen.getByLabelText(/^nombre$/i), "Imprevistos");
+    const cents = screen.getByLabelText(/centavos fijos/i);
+    await user.clear(cents);
+    await user.type(cents, "9007199254740992");
+    await user.click(screen.getByRole("button", { name: /guardar ajuste/i }));
+
+    expect(await screen.findByText(/demasiado grande/i)).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+  });
 });

@@ -6,10 +6,20 @@ from sqlalchemy.orm import Session
 from app.projects.models import Project, Unit
 
 
-def get_project(session: Session, project_id: UUID, *, include_archived: bool = False) -> Project | None:
+def get_project(
+    session: Session,
+    project_id: UUID,
+    *,
+    include_archived: bool = False,
+    for_update: bool = False,
+) -> Project | None:
     statement = select(Project).where(Project.id == project_id)
     if not include_archived:
         statement = statement.where(Project.archived_at.is_(None))
+    if for_update:
+        statement = statement.with_for_update(of=Project).execution_options(
+            populate_existing=True
+        )
     return session.scalar(statement)
 
 

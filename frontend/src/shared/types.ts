@@ -130,6 +130,30 @@ export interface Budget {
   row_version: number; archived_at: string | null; sections: BudgetSection[]; adjustments: BudgetAdjustment[];
 }
 
+export type ScheduleDependencyType = "FS" | "SS" | "FF" | "SF";
+export interface WorkCalendarWeekday { weekday: number; is_working: boolean; }
+export interface WorkCalendarException { id: string; exception_date: string; is_working: boolean; description: string; }
+export interface WorkCalendar {
+  id: string; project_id: string; name: string; hours_per_day: string; timezone: string;
+  is_default: boolean; row_version: number; archived_at: string | null;
+  weekdays: WorkCalendarWeekday[]; exceptions: WorkCalendarException[];
+}
+export interface ScheduleActivity {
+  id: string; schedule_id: string; parent_id: string | null; name: string; activity_type: string;
+  planned_start: string | null; planned_finish: string | null; duration_days: number | null;
+  planned_quantity: string | null; daily_productivity: string | null; crews: number; duration_source: string;
+  early_start: string | null; early_finish: string | null; late_start: string | null; late_finish: string | null;
+  total_float_days: number | null; is_critical: boolean; status: string; sort_order: number; row_version: number;
+}
+export interface ScheduleDependency { id: string; predecessor_id: string; successor_id: string; dependency_type: ScheduleDependencyType; lag_days: number; }
+export interface ScheduleBaseline { id: string; schedule_id: string; number: number; name: string; reason: string; created_at: string; activities: Array<{ activity_id: string; activity_name: string; planned_start: string | null; planned_finish: string | null; duration_days: number | null; planned_quantity: string | null }>; }
+export interface ScheduleProgress { id: string; activity_id: string; entry_date: string; cumulative_quantity: string; cumulative_percent: string; observation: string | null; supersedes_entry_id: string | null; created_at: string; }
+export interface ScheduleConstraint { id: string; activity_id: string; constraint_type: string; description: string; responsible: string; required_by: string; status: "open" | "released"; released_on: string | null; }
+export interface ScheduleCommitment { id: string; weekly_plan_id: string; activity_id: string; committed_quantity: string | null; status: "planned" | "completed" | "not_completed" | "withdrawn"; failure_reason: string | null; notes: string | null; }
+export interface ScheduleWeeklyPlan { id: string; schedule_id: string; week_start: string; window_end: string; status: "draft" | "locked"; notes: string | null; locked_at: string | null; commitments: ScheduleCommitment[]; }
+export interface SchedulePpc { weekly_plan_id: string; week_start: string; completed: number; not_completed: number; ppc_percent: string | null; }
+export interface Schedule { id: string; budget_id: string; project_id: string; work_calendar_id: string; name: string; start_date: string; status: string; row_version: number; archived_at: string | null; activities: ScheduleActivity[]; activity_budget_items: Array<{ activity_id: string; budget_item_id: string; allocated_quantity: string }>; dependencies: ScheduleDependency[]; baselines: ScheduleBaseline[]; progress_entries: ScheduleProgress[]; constraints: ScheduleConstraint[]; weekly_plans: ScheduleWeeklyPlan[]; }
+
 export interface Canton {
   id: string; province_id: string; name: string;
 }

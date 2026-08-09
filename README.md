@@ -1,19 +1,103 @@
 # Arquiplanet Costos
 
-Primera demo local para proyectos de arquitectura y construcción en Cuenca, Ecuador. Permite registrar bancos de recursos y precios, crear APUs versionados, elaborar presupuestos auditables y exportarlos a Excel.
+Aplicación local para proyectos de arquitectura y construcción en Cuenca y Azuay. Permite mantener bancos de recursos y precios, crear APUs versionados, elaborar presupuestos auditables, controlar existencias por obra y preparar el cronograma de ejecución.
+
+> **Alcance de seguridad:** esta entrega está pensada para una sola computadora. Docker publica la interfaz y la API únicamente en `127.0.0.1`; no debe exponerse en Internet ni cambiarse a una interfaz de red sin añadir autenticación, autorización por proyecto y endurecimiento específico de despliegue.
+
+## Inicio rápido
+
+1. Inicia Docker Desktop.
+2. Ejecuta `INICIAR-DEMO.bat` desde esta carpeta.
+3. Espera a que aparezca `Demo lista` y abre <http://localhost:5173>.
+
+El iniciador crea `.env` desde el ejemplo cuando hace falta, construye los contenedores, aplica las migraciones y abre la interfaz. Los datos se conservan en el volumen de PostgreSQL al detener la demo.
+
+## Flujo del arquitecto
+
+```text
+Proyecto → Recursos y precios → APU → Presupuesto publicado
+         → Bodega y movimientos → Cronograma → Avance y plan semanal
+         → Excel
+```
+
+1. **Proyecto:** define la obra y su ubicación; Cuenca es el valor inicial y se recuerda el último cantón utilizado.
+2. **Recursos y precios:** registra materiales, mano de obra, equipo y transporte. Si la unidad es kg, escribe directamente el precio por kilogramo. Esta versión no convierte automáticamente el precio de sacos de 20 kg o 50 kg.
+3. **APU:** selecciona componentes, cantidades, rendimiento y desperdicio; el sistema congela el precio usado y calcula el precio unitario.
+4. **Presupuesto:** organiza partidas por capítulos, usa versiones publicadas de APU y muestra el resumen de costos.
+5. **Almacén:** consulta existencias generales, por obra o por bodega y registra entradas, transferencias, consumos y devoluciones.
+6. **Cronograma:** elige las partidas publicadas que conviene planificar, define rendimientos y dependencias, guarda una línea base y controla avance, restricciones y PPC.
+7. **Salida:** exporta los documentos oficiales disponibles sin depender del Excel de ejemplo.
+
+## Arquitectura modular y criterio de POO
+
+Arquiplanet usa un **monolito modular**: todos los módulos se despliegan juntos, pero cada uno conserva sus rutas, contratos, reglas, modelos y pruebas. Es la opción adecuada para esta etapa porque mantiene transacciones fuertes entre presupuesto, inventario y cronograma sin asumir la complejidad operativa de microservicios. Un módulo podrá separarse en el futuro si el uso real lo exige.
+
+La POO se usa de forma selectiva: las entidades SQLAlchemy representan identidad y ciclo de vida; los modelos Pydantic son contratos de entrada y salida; y las `dataclass` inmutables representan valores del cálculo CPM. Las transacciones viven en servicios funcionales y los cálculos exactos permanecen como funciones puras sobre `int`, `Decimal` y `date`. Así se evita una jerarquía de clases innecesaria y los resultados monetarios, de inventario, CPM y PPC son deterministas y fáciles de probar.
+
+Dentro de cada módulo, la dirección normal es `router → service → repository/models`; `schemas` valida el borde HTTP y los calculadores no importan ORM. Esta estructura permite ampliar un dominio sin convertir el proyecto en un único archivo ni obligar a desplegar microservicios antes de necesitarlos.
+
+| Módulo | Es dueño de | Regla principal |
+|---|---|---|
+| `projects` | obras, unidades y ubicación elegida | una obra activa gobierna el alcance |
+| `resources` | recursos e historial de precios | el precio conserva fuente y vigencia |
+| `apus` | APU, versiones y componentes congelados | publicar vuelve inmutable la versión |
+| `budgets` | capítulos, partidas, ajustes y revisiones | cada partida usa una versión publicada |
+| `inventory` | bodegas, documentos y movimientos | saldo derivado de un libro publicado |
+| `schedules` | calendario, CPM, línea base, avance y Last Planner | línea base inmutable, avance append-only y compromisos auditados |
+| `costs` | fórmulas de dinero exacto | funciones puras, sin acceso a base |
+| `locations` | países, provincias, cantones y parroquias | catálogo territorial compartido, Cuenca/Azuay primero |
+| `imports` | adaptadores para fuentes de referencia | traduce datos externos sin contaminar el dominio |
+| `core` | base, errores, auditoría y códigos internos | infraestructura compartida mínima |
+
+```mermaid
+flowchart LR
+    U["Arquitecto"] --> NGINX["Nginx<br/>sirve la SPA y enruta /api"]
+    NGINX --> WEB["React / Vite<br/>interfaz por módulos"]
+    NGINX --> API["FastAPI<br/>monolito modular"]
+    subgraph MOD["Módulos de dominio"]
+        PRJ["projects"]
+        LOC["locations"]
+        RES["resources"]
+        APU["apus"]
+        BUD["budgets"]
+        INV["inventory"]
+        SCH["schedules"]
+        COST["costs<br/>funciones puras"]
+        IMP["imports<br/>adaptadores"]
+    end
+    API --> PRJ & LOC & RES & APU & BUD & INV & SCH
+    APU --> COST
+    BUD --> COST
+    IMP --> RES & APU & BUD
+    INV -. "partidas consumidas" .-> BUD
+    SCH -. "partidas seleccionadas" .-> BUD
+    PRJ & LOC & RES & APU & BUD & INV & SCH --> DB[("PostgreSQL<br/>FK, catálogos normalizados<br/>y snapshots auditables")]
+    XLSX_REF["XLSX de referencia"] --> IMP
+    BUD --> XLSX["XLSX"]
+    APU --> XLSX
+```
+
+Cada módulo mantiene `models`, `schemas`, `repository`, `service` y `router` cuando los necesita; el frontend repite la separación bajo `src/modules`. `core` contiene infraestructura compartida y `costs` solo reglas matemáticas reutilizables. Los casos de uso que atraviesan varios dominios se coordinan en la capa de servicios y son el punto natural para extraer una fachada de aplicación si el sistema crece; no se duplican proyectos, partidas ni recursos para “simplificar”.
+
+Los listados de cronogramas se consultan por lotes, con `limit=50` por defecto, máximo 100 y `offset`; cargar más cronogramas no multiplica las consultas por cada historial. Esta es una frontera HTTP paginable sin dividir prematuramente el despliegue.
 
 ## Principios de cálculo
 
-- Todo dinero se almacena como entero `BIGINT` en centavos USD.
+- Todo dinero se almacena como entero `BIGINT` en centavos USD. El contrato oficial limita cada valor a `0..9 007 199 254 740 991` centavos para conservar exactamente cada centavo también en clientes JavaScript.
 - Cantidades, coeficientes, desperdicios, rendimientos y tasas usan `NUMERIC(18,6)`.
 - Nunca se usa `float` para valores oficiales.
 - Cada línea se redondea con `ROUND_HALF_UP` y los totales suman líneas ya redondeadas.
 - Los APUs y presupuestos publicados son inmutables; los cambios crean una nueva versión o revisión.
+- El inventario se obtiene sumando movimientos firmados publicados; no existe una columna de saldo que pueda desincronizarse.
+- Un recurso o una bodega con saldo publicado distinto de cero no se puede archivar; primero debe consumirse, transferirse o revertirse su movimiento.
+- Las transferencias siempre tienen una salida y una entrada iguales dentro del mismo documento atómico.
+- El cronograma usa `DATE`, días laborables enteros y cantidades `Decimal`; si falta rendimiento muestra **Falta duración** y no inventa días desde el costo.
+- Las líneas base, los avances y los planes semanales bloqueados conservan su historial.
 - Las mutaciones, publicaciones, recálculos y exportaciones quedan en el historial con `local-admin`.
 
 ## Cómo funciona
 
-Arquiplanet Costos parte de un proyecto, sus unidades y un banco de recursos con historial de precios. Un APU conserva sus componentes y versiones; una partida de presupuesto siempre congela una versión publicada del APU. Los presupuestos y APUs publicados son inmutables: una revisión o copia crea otro registro que conserva el enlace con su origen.
+Arquiplanet Costos parte de un proyecto, sus unidades y un banco de recursos con historial de precios. Un APU conserva sus componentes y versiones; una partida de presupuesto siempre congela una versión publicada del APU. El almacén registra el movimiento físico sin convertir el precio en saldo, y el cronograma se genera únicamente desde partidas publicadas que el usuario elige. Los documentos oficiales, líneas base y registros publicados son inmutables: una revisión, reversión o corrección crea otro registro que conserva el enlace con su origen.
 
 La interfaz no pide códigos técnicos. El usuario escribe nombres y selecciona ubicaciones; la aplicación genera identificadores internos y muestra rótulos sencillos como `Proyecto 01`, `Recurso 03`, `APU 07` y `Presupuesto 02`. Cuenca es la ciudad inicial y el navegador recuerda el último cantón elegido. El Excel es un adaptador de entrada/salida: sus códigos se conservan en `external_references` para trazabilidad, pero no gobiernan el modelo ni aparecen en el trabajo diario.
 
@@ -32,6 +116,20 @@ $$PU=C_{directo}+\operatorname{round}(C_{directo}\times i)+C_{otros}$$
 $$PT=\operatorname{round}(Q_{partida}\times PU)$$
 
 Aquí `Q` es la cantidad de entrada, `R` el rendimiento, `D` la tasa de desperdicio y `T_cents`/`P_cents` el precio del recurso congelado en centavos. `quantize_6` aplica `ROUND_HALF_UP` a seis decimales antes de calcular el componente; todo `round` monetario también usa `ROUND_HALF_UP`. `i` es la tasa indirecta. El calculador redondea cada componente y cada partida antes de sumar. Una partida solo puede referenciar una versión de APU `published`, y las revisiones/copias preservan sus enlaces de origen (`source_apu_id` y `previous_budget_id`).
+
+La existencia de un recurso se deriva del libro publicado:
+
+$$S_{bodega,recurso}=\sum_{m\in publicados} \Delta Q_m$$
+
+Una transferencia exige, dentro del mismo documento, $\sum \Delta Q_m=0$. Un consumo no puede dejar $S_{bodega,recurso}<0$ y nunca modifica el precio histórico del banco.
+
+La duración propuesta de una actividad es:
+
+$$D_{días}=\left\lceil\frac{Q_{planificada}}{R_{diario}\times N_{cuadrillas}}\right\rceil$$
+
+Si $R_{diario}$ no existe, `duration_days` queda en `NULL` y la interfaz muestra **Falta duración**. El Porcentaje de Plan Cumplido usa exclusivamente compromisos válidos de planes bloqueados:
+
+$$PPC=\operatorname{round}_{2}\left(100\times\frac{C_{completados}}{C_{completados}+C_{no\ completados}}\right)$$
 
 ## Esquema de base de datos
 
@@ -85,6 +183,7 @@ erDiagram
         uuid unit_id FK
         string name
         string category
+        string inventory_policy
     }
     resource_prices {
         uuid id PK
@@ -212,7 +311,7 @@ erDiagram
     resources ||--o{ resource_prices : "resource_id"
     units ||--o{ apus : "output_unit_id"
     projects o|--o{ apus : "project_id"
-    work_classifications ||--o{ apus : "work_classification_id"
+    work_classifications o|--o{ apus : "work_classification_id"
     apus o|--o{ apus : "source_apu_id"
     apus ||--o{ apu_versions : "apu_id"
     apu_versions ||--o{ apu_components : "apu_version_id"
@@ -221,7 +320,7 @@ erDiagram
     projects ||--o{ budgets : "project_id"
     budgets o|--o{ budgets : "previous_budget_id"
     budgets ||--o{ budget_sections : "budget_id"
-    work_classifications ||--o{ budget_sections : "work_classification_id"
+    work_classifications o|--o{ budget_sections : "work_classification_id"
     budget_sections o|--o{ budget_sections : "parent_id"
     budget_sections ||--o{ budget_items : "section_id"
     units ||--o{ budget_items : "unit_id"
@@ -231,9 +330,229 @@ erDiagram
     units ||--o{ quantity_measurements : "unit_id"
 ```
 
-Las tablas operativas están normalizadas hasta 3FN: país, provincia, cantón, parroquia y clasificación se guardan una vez en catálogos y se referencian por clave foránea. En un precio se exige exactamente un nivel de ubicación (`country_id`, `province_id`, `canton_id` o `parish_id`), evitando textos repetidos o ubicaciones contradictorias. Las claves `code` que aún existen en el almacenamiento son identificadores internos o referencias de interoperabilidad y la API pública resuelve las clasificaciones mediante el catálogo normalizado.
+### Bodega e inventario
 
-Al eliminar un proyecto, PostgreSQL borra en cascada sus presupuestos, rubros, partidas, ajustes, APUs propios, versiones, componentes y mediciones. No borra unidades, recursos, precios ni APUs generales porque son bancos compartidos. Si una copia apuntaba a un APU de origen o una revisión anterior, ese enlace se pone en `NULL` cuando corresponde para no dejar claves foráneas rotas. El evento de auditoría de la eliminación se conserva.
+```mermaid
+erDiagram
+    projects {
+        uuid id PK
+        string name
+    }
+    cantons {
+        uuid id PK
+        string name
+    }
+    parishes {
+        uuid id PK
+        uuid canton_id FK
+        string name
+    }
+    resources {
+        uuid id PK
+        string name
+        string inventory_policy
+    }
+    budget_items {
+        uuid id PK
+        uuid section_id FK
+        decimal quantity
+    }
+    warehouses {
+        uuid id PK
+        int display_number
+        uuid canton_id FK
+        uuid parish_id FK
+        string name
+        datetime archived_at
+    }
+    warehouse_projects {
+        uuid warehouse_id PK
+        uuid project_id PK
+        boolean is_default
+    }
+    inventory_documents {
+        uuid id PK
+        int display_number
+        uuid project_id FK
+        uuid reverses_document_id FK
+        string document_type
+        string status
+        date occurred_on
+        datetime posted_at
+    }
+    inventory_movements {
+        uuid id PK
+        uuid document_id FK
+        uuid warehouse_id FK
+        uuid resource_id FK
+        uuid budget_item_id FK
+        decimal quantity_delta
+        bigint unit_cost_cents
+        bigint total_cost_cents
+    }
+
+    cantons ||--o{ warehouses : "canton_id"
+    parishes o|--o{ warehouses : "parish_id"
+    warehouses ||--o{ warehouse_projects : "warehouse_id"
+    projects ||--o{ warehouse_projects : "project_id"
+    projects o|--o{ inventory_documents : "project_id"
+    inventory_documents o|--o{ inventory_documents : "reverses_document_id"
+    inventory_documents ||--o{ inventory_movements : "document_id"
+    warehouses ||--o{ inventory_movements : "warehouse_id"
+    resources ||--o{ inventory_movements : "resource_id"
+    budget_items o|--o{ inventory_movements : "budget_item_id"
+```
+
+El precio del banco (`resource_prices`) y la existencia física son conceptos distintos. Una entrada puede registrar el costo observado, pero el saldo se calcula exclusivamente como $\sum quantity\_delta$ de documentos publicados. `stockable` permite almacenar y consumir, `returnable` representa elementos que deben volver a una bodega y `non_stock` queda fuera del inventario.
+
+### Cronograma, línea base y Last Planner
+
+```mermaid
+erDiagram
+    projects {
+        uuid id PK
+        string name
+    }
+    budgets {
+        uuid id PK
+        uuid project_id FK
+        string status
+    }
+    budget_items {
+        uuid id PK
+        uuid section_id FK
+        decimal quantity
+    }
+    work_calendars {
+        uuid id PK
+        uuid project_id FK
+        string name
+        decimal hours_per_day
+        string timezone
+        boolean is_default
+    }
+    work_calendar_weekdays {
+        uuid calendar_id PK
+        int weekday PK
+        boolean is_working
+    }
+    work_calendar_exceptions {
+        uuid id PK
+        uuid calendar_id FK
+        date exception_date
+        boolean is_working
+    }
+    schedules {
+        uuid id PK
+        uuid budget_id FK
+        uuid work_calendar_id FK
+        string name
+        date start_date
+        string status
+    }
+    schedule_activities {
+        uuid id PK
+        uuid schedule_id FK
+        uuid parent_id FK
+        string wbs_code
+        int duration_days
+        decimal planned_quantity
+        decimal daily_productivity
+        int crews
+        date planned_start
+        date planned_finish
+        int total_float_days
+        boolean is_critical
+    }
+    schedule_activity_budget_items {
+        uuid activity_id PK
+        uuid budget_item_id PK
+        decimal allocated_quantity
+    }
+    schedule_dependencies {
+        uuid id PK
+        uuid predecessor_id FK
+        uuid successor_id FK
+        string dependency_type
+        int lag_days
+    }
+    schedule_baselines {
+        uuid id PK
+        uuid schedule_id FK
+        int number
+        string name
+    }
+    schedule_baseline_activities {
+        uuid baseline_id PK
+        uuid activity_id PK "identidad copiada, sin FK viva"
+        date planned_start
+        date planned_finish
+        int duration_days
+        decimal planned_quantity
+    }
+    schedule_progress_entries {
+        uuid id PK
+        uuid activity_id FK
+        uuid supersedes_entry_id FK
+        date entry_date
+        decimal cumulative_quantity
+        decimal cumulative_percent
+    }
+    schedule_constraints {
+        uuid id PK
+        uuid activity_id FK
+        string constraint_type
+        date required_by
+        string status
+        date released_on
+    }
+    weekly_plans {
+        uuid id PK
+        uuid schedule_id FK
+        date week_start
+        string status
+        datetime locked_at
+    }
+    weekly_commitments {
+        uuid id PK
+        uuid weekly_plan_id FK
+        uuid activity_id FK
+        decimal committed_quantity
+        string status
+        string failure_reason
+    }
+
+    projects ||--o{ work_calendars : "project_id"
+    projects ||--o{ budgets : "project_id"
+    work_calendars ||--o{ work_calendar_weekdays : "calendar_id"
+    work_calendars ||--o{ work_calendar_exceptions : "calendar_id"
+    budgets ||--o| schedules : "budget_id único"
+    work_calendars ||--o{ schedules : "work_calendar_id"
+    schedules ||--o{ schedule_activities : "schedule_id"
+    schedule_activities o|--o{ schedule_activities : "parent_id"
+    schedule_activities ||--o{ schedule_activity_budget_items : "activity_id"
+    budget_items ||--o{ schedule_activity_budget_items : "budget_item_id"
+    schedule_activities ||--o{ schedule_dependencies : "predecessor_id"
+    schedule_activities ||--o{ schedule_dependencies : "successor_id"
+    schedules ||--o{ schedule_baselines : "schedule_id"
+    schedule_baselines ||--o{ schedule_baseline_activities : "baseline_id"
+    schedule_activities ||--o{ schedule_progress_entries : "activity_id"
+    schedule_progress_entries o|--o| schedule_progress_entries : "supersedes_entry_id"
+    schedule_activities ||--o{ schedule_constraints : "activity_id"
+    schedules ||--o{ weekly_plans : "schedule_id"
+    weekly_plans ||--o{ weekly_commitments : "weekly_plan_id"
+    schedule_activities ||--o{ weekly_commitments : "activity_id"
+```
+
+El presupuesto sigue siendo dueño de sus partidas y el cronograma solo guarda la asignación normalizada. `schedules.budget_id` es único y el proyecto se obtiene a través del presupuesto; no se repite `project_id`. Las dependencias son filas FK, no listas JSON. Una línea base copia valores planificados inmutables; su `activity_id` es identidad de origen dentro del snapshot y deliberadamente no conserva una FK viva que pudiera borrar la historia. Una corrección de avance añade otro registro mediante `supersedes_entry_id`.
+
+Los catálogos y las relaciones operativas están normalizados: país, provincia, cantón, parroquia y clasificación se guardan una vez y se referencian por clave foránea. En un precio se exige exactamente un nivel de ubicación (`country_id`, `province_id`, `canton_id` o `parish_id`), evitando textos repetidos o ubicaciones contradictorias. Las claves `code` que aún existen son identificadores internos o referencias de interoperabilidad.
+
+No se afirma una 3FN estricta para cada columna. Existen desnormalizaciones deliberadas y comprobables: totales monetarios materializados para reproducibilidad, precios congelados de componentes y partidas, copias de línea base, referencias polimórficas `entity_type + entity_id`, detalles externos JSON y algunos campos heredados de clasificación/ubicación conservados durante la transición al catálogo. Estas excepciones priorizan inmutabilidad, auditoría e interoperabilidad y están protegidas por reglas de dominio y pruebas.
+
+Al eliminar un proyecto sin planificación oficial, se borran en cascada sus cronogramas borrador, calendarios, presupuestos, rubros, partidas, ajustes, APUs propios, versiones, componentes y mediciones. También se eliminan documentos de inventario que seguían como borrador y asociaciones `warehouse_projects`. Los documentos de inventario ya publicados o revertidos se conservan como libro histórico y su `project_id` pasa a `NULL`. No se borran unidades, recursos, precios, bodegas ni APUs generales porque son bancos compartidos. Si una copia apuntaba a un APU de origen o una revisión anterior, ese enlace se pone en `NULL` cuando corresponde para no dejar claves foráneas rotas. El evento de auditoría de la eliminación se conserva.
+
+Si el cronograma ya tiene una línea base, un avance o un plan semanal bloqueado, eliminar responde `409 PROJECT_HAS_OFFICIAL_SCHEDULE`: esos registros no se destruyen y se debe **archivar** la obra. Archivar mantiene la trazabilidad y archiva también su cronograma.
 
 `audit_events`, `external_references` y `classification_references` son polimórficas mediante `entity_type + entity_id`; por diseño no tienen una clave foránea de base de datos hacia una sola tabla de dominio. `quantity_measurements` usa ese mismo par polimórfico además de sus FK de proyecto y unidad.
 
@@ -260,12 +579,110 @@ classDiagram
         +display_number
         +name
         +category
+        +inventory_policy
         +unit_id
     }
     class ResourcePrice {
         +amount_cents
         +valid_from
         +valid_to
+    }
+    class Warehouse {
+        +display_number
+        +name
+        +canton_id
+        +parish_id
+        +archived_at
+    }
+    class WarehouseProject {
+        +warehouse_id
+        +project_id
+        +is_default
+    }
+    class InventoryDocument {
+        +document_type
+        +status
+        +occurred_on
+    }
+    class InventoryMovement {
+        +quantity_delta
+        +unit_cost_cents
+        +total_cost_cents
+    }
+    class WorkCalendar {
+        +project_id
+        +hours_per_day
+        +timezone
+        +is_default
+    }
+    class WorkCalendarWeekday {
+        +weekday
+        +is_working
+    }
+    class WorkCalendarException {
+        +exception_date
+        +is_working
+    }
+    class Schedule {
+        +budget_id
+        +work_calendar_id
+        +start_date
+        +status
+    }
+    class ScheduleActivity {
+        +wbs_code
+        +duration_days
+        +planned_quantity
+        +daily_productivity
+        +crews
+        +total_float_days
+        +is_critical
+    }
+    class CpmActivityResult {
+        <<dataclass inmutable>>
+        +early_start
+        +early_finish
+        +late_start
+        +late_finish
+        +total_float_days
+        +is_critical
+    }
+    class ScheduleActivityBudgetItem {
+        +allocated_quantity
+    }
+    class ScheduleDependency {
+        +dependency_type
+        +lag_days
+    }
+    class ScheduleBaseline {
+        +number
+        +name
+        +reason
+    }
+    class ScheduleBaselineActivity {
+        +planned_start
+        +planned_finish
+        +duration_days
+    }
+    class ScheduleProgressEntry {
+        +entry_date
+        +cumulative_quantity
+        +cumulative_percent
+    }
+    class ScheduleConstraint {
+        +constraint_type
+        +required_by
+        +status
+    }
+    class WeeklyPlan {
+        +week_start
+        +status
+        +locked_at
+    }
+    class WeeklyCommitment {
+        +committed_quantity
+        +status
+        +failure_reason
     }
     class Apu {
         +display_number
@@ -346,17 +763,72 @@ classDiagram
         <<module>>
         +write_audit_event()
     }
+    class inventory_service["inventory.service"] {
+        <<module>>
+        +create_document_with_movements()
+        +post_document()
+        +reverse_document()
+        +archive_warehouse()
+    }
+    class schedules_calculator["schedules.calculator"] {
+        <<module>>
+        +duration_days()
+        +add_working_days()
+        +validate_acyclic()
+        +calculate_cpm()
+        +calculate_ppc()
+    }
+    class schedules_service["schedules.service"] {
+        <<module>>
+        +generate_from_budget()
+        +create_baseline()
+        +record_progress()
+        +lock_weekly_plan()
+    }
 
     Project "0..1" <-- "0..*" Apu : project_id
     Canton "1" <-- "0..*" Project
     Parish "0..1" <-- "0..*" Project
-    WorkClassification "1" <-- "0..*" Apu
-    WorkClassification "1" <-- "0..*" BudgetSection
+    WorkClassification "0..1" <-- "0..*" Apu
+    WorkClassification "0..1" <-- "0..*" BudgetSection
     Project "1" o-- "0..*" Budget
     Unit "1" <-- "0..*" Resource
     Unit "1" <-- "0..*" Apu : output
     Unit "1" <-- "0..*" BudgetItem
     Resource "1" *-- "0..*" ResourcePrice
+    Warehouse "1" *-- "0..*" WarehouseProject
+    Project "1" -- "0..*" WarehouseProject
+    Project "0..1" <-- "0..*" InventoryDocument
+    InventoryDocument "1" *-- "0..*" InventoryMovement
+    InventoryDocument "0..1" <-- "0..*" InventoryDocument : reverses
+    Warehouse "1" <-- "0..*" InventoryMovement
+    Resource "1" <-- "0..*" InventoryMovement
+    BudgetItem "0..1" <-- "0..*" InventoryMovement : consumption
+    inventory_service ..> Warehouse : validates
+    inventory_service ..> InventoryDocument : transacts
+    inventory_service ..> InventoryMovement : writes
+    Project "1" o-- "0..*" WorkCalendar
+    WorkCalendar "1" *-- "7" WorkCalendarWeekday
+    WorkCalendar "1" *-- "0..*" WorkCalendarException
+    Budget "1" <-- "0..1" Schedule
+    WorkCalendar "1" <-- "0..*" Schedule
+    Schedule "1" *-- "0..*" ScheduleActivity
+    ScheduleActivity "0..1" <-- "0..*" ScheduleActivity : parent
+    ScheduleActivity "1" *-- "0..*" ScheduleActivityBudgetItem
+    BudgetItem "1" <-- "0..*" ScheduleActivityBudgetItem
+    ScheduleDependency "0..*" --> "1" ScheduleActivity : predecessor
+    ScheduleDependency "0..*" --> "1" ScheduleActivity : successor
+    Schedule "1" *-- "0..*" ScheduleBaseline
+    ScheduleBaseline "1" *-- "1..*" ScheduleBaselineActivity
+    ScheduleActivity "1" o-- "0..*" ScheduleProgressEntry
+    ScheduleProgressEntry "0..1" <-- "0..1" ScheduleProgressEntry : supersedes
+    ScheduleActivity "1" o-- "0..*" ScheduleConstraint
+    Schedule "1" *-- "0..*" WeeklyPlan
+    WeeklyPlan "1" *-- "0..*" WeeklyCommitment
+    ScheduleActivity "1" <-- "0..*" WeeklyCommitment
+    schedules_service ..> Schedule : transacts
+    schedules_service ..> ScheduleBaseline : copies
+    schedules_calculator ..> CpmActivityResult : returns values
     Apu "1" *-- "1..*" ApuVersion
     Apu "0..1" <-- "0..*" Apu : source
     ApuVersion "1" *-- "0..*" ApuComponent
@@ -374,7 +846,11 @@ classDiagram
     core_audit ..> AuditEvent : creates
 ```
 
-Los estereotipos `<<module>>` representan módulos Python reales, no clases de servicio: `costs.calculator` expone funciones puras sobre `int` y `Decimal` (`effective_coefficient()`, `component_total()`, `percentage_total()` e `item_total()`) y no importa ni modifica modelos. `apus.service` invoca esas funciones y después actualiza `ApuVersion`/sus componentes; `budgets.service` las invoca y después actualiza `Budget`/sus partidas y ajustes. `imports.reference_budget` expone `parse_reference_budget()` e `import_reference_budget()`; `apus.export` construye libros con `build_selected_apu_workbook()`; `budgets.export` usa `build_budget_workbook()`; y `core.audit.write_audit_event()` crea entidades `AuditEvent`.
+Los estereotipos `<<module>>` representan módulos Python reales, no clases inventadas para el diagrama. Las cardinalidades expresan restricciones físicas de la base; algunas invariantes adicionales viven en el servicio. Por ejemplo, un borrador de inventario puede existir momentáneamente sin líneas, pero solo se publica con la forma válida, y el servicio permite una sola reversión efectiva aunque la FK histórica no sea `UNIQUE`.
+
+`costs.calculator` expone funciones puras sobre `int` y `Decimal` (`effective_coefficient()`, `component_total()`, `percentage_total()` e `item_total()`) y no importa ni modifica modelos. `inventory.service` concentra la transacción y la inmutabilidad del libro de movimientos; `schedules.calculator` recibe datos simples y devuelve duraciones, fechas, holguras, camino crítico y PPC sin escribir en la base. Los servicios funcionales de cada módulo validan pertenencia y estados, invocan esos cálculos y luego persisten dentro de una transacción.
+
+`imports.reference_budget` expone `parse_reference_budget()` e `import_reference_budget()`; `apus.export` construye libros con `build_selected_apu_workbook()`; `budgets.export` usa `build_budget_workbook()`; y `core.audit.write_audit_event()` crea entidades `AuditEvent`.
 
 ## Casos de uso
 
@@ -401,14 +877,41 @@ flowchart LR
         exportapu[Exportar APUs seleccionados a Excel]
         exportbudget[Exportar presupuesto a Excel]
     end
+    subgraph warehouse[Almacén]
+        balance[Consultar existencias globales, por obra o bodega]
+        receipt[Registrar entrada]
+        transfer[Transferir entre bodegas]
+        consumption[Consumir contra una partida]
+        return[Registrar devolución]
+        reverse[Revertir documento publicado]
+    end
+    subgraph schedule[Cronograma y Last Planner]
+        generate[Generar desde partidas elegidas]
+        dependency[Definir dependencias y calcular CPM]
+        baseline[Guardar línea base]
+        progress[Registrar avance]
+        constraints[Gestionar restricciones]
+        commitments[Planificar seis semanas y compromisos]
+        ppc[Consultar PPC]
+    end
     actor --> project & units & resources & prices
     actor --> apu & copy & deleteproject & classification & audit
     actor --> createbudget & summary & import & exportapu & exportbudget
+    actor --> balance & receipt & transfer & consumption & return & reverse
+    actor --> generate & dependency & baseline & progress & constraints & commitments & ppc
     resources --> prices
     prices --> apu
     apu --> createbudget
     classification --> createbudget
     import --> createbudget
+    createbudget --> consumption
+    createbudget --> generate
+    receipt --> balance
+    transfer --> balance
+    consumption --> balance
+    return --> balance
+    generate --> dependency --> baseline --> progress
+    constraints --> commitments --> ppc
 ```
 
 ## Diagramas de secuencia
@@ -447,6 +950,96 @@ sequenceDiagram
     API-->>React: archivo Excel
 ```
 
+### Entrada, transferencia, consumo y reversión de inventario
+
+```mermaid
+sequenceDiagram
+    actor Usuario as Responsable de bodega
+    participant React
+    participant API as inventory.router
+    participant Service as inventory.service
+    participant DB as PostgreSQL
+    Usuario->>React: elige entrada, transferencia, consumo o devolución
+    React->>API: POST /api/v1/inventory/documents/with-movements
+    API->>Service: documento + movimientos firmados
+    Service->>DB: BEGIN y valida proyecto, recurso, política y bodegas
+    alt dato o pareja inválida
+        Service->>DB: ROLLBACK completo
+        API-->>React: 409/422 sin borrador parcial
+    else borrador válido
+        Service->>DB: INSERT documento y todos los movimientos
+        Service->>DB: COMMIT único
+        API-->>React: borrador completo
+    end
+    Usuario->>React: Publicar
+    React->>API: POST /api/v1/inventory/documents/{id}/post
+    API->>Service: post_document(id)
+    Service->>DB: bloquea documento, bodegas y recursos en orden estable
+    Service->>DB: suma movimientos publicados + borrador
+    alt produciría existencia negativa
+        Service->>DB: ROLLBACK
+        API-->>React: 409 Existencia insuficiente
+    else saldo válido
+        Service->>DB: estado posted + AuditEvent
+        Service->>DB: COMMIT
+        API-->>React: documento publicado e inmutable
+    end
+    opt corrección posterior
+        React->>API: POST /api/v1/inventory/documents/{id}/reverse
+        Service->>DB: crea y publica movimientos opuestos
+        Service->>DB: marca original reversed sin editarlo
+    end
+```
+
+### Presupuesto a cronograma, línea base, avance y PPC
+
+```mermaid
+sequenceDiagram
+    actor Usuario as Arquitecto / planificador
+    participant React
+    participant API as schedules.router
+    participant Service as schedules.service
+    participant Calc as schedules.calculator
+    participant DB as PostgreSQL
+    Usuario->>React: elige presupuesto publicado y partidas
+    React->>API: POST /api/v1/schedules/from-budget
+    API->>Service: budget_id + budget_item_ids únicos + fecha
+    Service->>DB: valida presupuesto publicado, pertenencia y calendario
+    loop solo partidas elegidas
+        Service->>DB: actividad sin duración + asignación FK a BudgetItem
+    end
+    Usuario->>React: elige duración manual o rendimiento y cuadrillas
+    React->>API: PATCH actividad
+    API->>Service: cantidad + rendimiento + cuadrillas como decimales exactos
+    Service->>Calc: duration_days(cantidad, rendimiento, cuadrillas)
+    Calc-->>Service: días laborables enteros
+    Service->>DB: guarda la fuente de duración elegida
+    Usuario->>React: define FS/SS/FF/SF y desfases
+    React->>API: POST dependencia y POST /recalculate
+    Service->>Calc: validate_acyclic() + calculate_cpm()
+    alt existe ciclo
+        Calc-->>Service: ScheduleCycleError
+        Service->>DB: ROLLBACK
+        API-->>React: 409 Dependencia cíclica
+    else red válida
+        Service->>DB: fechas, holguras y camino crítico
+        API-->>React: Gantt recalculado
+    end
+    Usuario->>React: guarda línea base
+    React->>API: POST /api/v1/schedules/{id}/baselines
+    Service->>DB: copia inmutable de cada actividad
+    Usuario->>React: registra avance acumulado
+    React->>API: POST /api/v1/schedules/{id}/progress
+    Service->>DB: INSERT append-only; corrección enlaza supersedes_entry_id
+    Usuario->>React: libera restricciones y bloquea plan semanal
+    React->>API: POST /api/v1/schedules/{id}/weekly-plans/{plan_id}/lock
+    Usuario->>React: marca compromisos completos o no completos
+    React->>API: PATCH /api/v1/schedules/{id}/commitments/{commitment_id}
+    React->>API: GET /api/v1/schedules/{id}/ppc
+    Service->>Calc: calculate_ppc(completos, no_completos)
+    Calc-->>React: porcentaje Decimal con dos decimales
+```
+
 ### Eliminación segura de un proyecto
 
 ```mermaid
@@ -459,12 +1052,18 @@ sequenceDiagram
     React-->>Usuario: confirma presupuestos y APUs propios afectados
     Usuario->>React: confirma eliminación
     React->>API: DELETE /api/v1/projects/{project_id}
-    API->>DB: registra AuditEvent de eliminación
-    API->>DB: DELETE Project
-    DB->>DB: CASCADE a budgets, sections, items, adjustments y APUs propios
-    DB->>DB: conserva resources, resource_prices y APUs generales
-    API-->>React: 204 No Content
-    React-->>Usuario: proyecto retirado de la lista
+    API->>DB: consulta línea base, avance y planes bloqueados
+    alt existe planificación oficial
+        API-->>React: 409 PROJECT_HAS_OFFICIAL_SCHEDULE
+        React-->>Usuario: archivar para conservar la historia
+    else solo datos borrador
+        API->>DB: registra AuditEvent de eliminación
+        API->>DB: DELETE Project
+        DB->>DB: CASCADE a cronograma borrador, presupuestos y APUs propios
+        DB->>DB: conserva libro publicado, recursos, precios, bodegas y APUs generales
+        API-->>React: 204 No Content
+        React-->>Usuario: proyecto retirado de la lista
+    end
 ```
 
 ### Importación del Excel de referencia
@@ -600,4 +1199,16 @@ Get-Content arquiplanet-backup.sql | docker compose exec -T db psql -U arquiplan
 
 ## Alcance de esta primera versión
 
-Incluye proyectos, unidades, recursos, historial de precios, APUs, versiones, componentes, presupuestos, rubros, partidas, ajustes, resumen de costos, auditoría y Excel de cinco hojas. El modelo está preparado para referencias BIM, clasificaciones y mediciones, pero la importación directa IFC/Revit, usuarios remotos, cotizaciones automáticas y trabajo multiempresa quedan fuera de esta demo.
+Incluye proyectos, unidades, recursos, historial de precios, APUs, versiones, componentes, presupuestos, rubros, partidas, ajustes, resumen de costos, auditoría, almacén con kardex publicado, cronograma CPM, líneas base, avance y Last Planner con restricciones, compromisos y PPC.
+
+| Salida | Disponible | Formato |
+|---|---:|---|
+| Presupuesto oficial | Sí | XLSX de cinco hojas |
+| APUs elegidos | Sí | XLSX de cuatro hojas |
+| Inventario / kardex | No en esta versión | — |
+| Cronograma | No en esta versión | — |
+| CSV o PDF | No en esta versión | — |
+
+El modelo está preparado para referencias BIM, clasificaciones y mediciones, pero la importación directa IFC/Revit, usuarios remotos, cotizaciones automáticas, exportación de inventario/cronograma y trabajo multiempresa quedan fuera de esta demo.
+
+OpenConstructionERP se estudió como referencia funcional, sin copiar su código en esta implementación. El commit auditado y sus condiciones publicadas se registran en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

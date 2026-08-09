@@ -27,6 +27,7 @@ export function ResourcesPage({ pricesOnly = false }: { pricesOnly?: boolean }) 
   const [unitId, setUnitId] = useState("");
   const [resourceCategory, setResourceCategory] = useState<ResourceCategory>("material");
   const [inventoryPolicy, setInventoryPolicy] = useState<InventoryPolicy>("stockable");
+  const [policyChosen, setPolicyChosen] = useState(false);
   const [createdName, setCreatedName] = useState<string | null>(null);
   const resources = useQuery({ queryKey: ["resources"], queryFn: () => api.get<Resource[]>("/resources") });
   const units = useQuery({ queryKey: ["units"], queryFn: () => api.get<Unit[]>("/units") });
@@ -36,7 +37,7 @@ export function ResourcesPage({ pricesOnly = false }: { pricesOnly?: boolean }) 
     onSuccess: async (resource) => {
       setCreatedName(resource.name);
       setOpen(false);
-      setUnitId("");
+      resetResourceForm();
       await queryClient.invalidateQueries({ queryKey: ["resources"] });
     },
   });
@@ -49,7 +50,25 @@ export function ResourcesPage({ pricesOnly = false }: { pricesOnly?: boolean }) 
 
   function chooseCategory(nextCategory: ResourceCategory) {
     setResourceCategory(nextCategory);
-    setInventoryPolicy(nextCategory === "material" ? "stockable" : nextCategory === "labor" || nextCategory === "transport" ? "non_stock" : "non_stock");
+    if (!policyChosen) setInventoryPolicy(nextCategory === "material" ? "stockable" : "non_stock");
+  }
+
+  function resetResourceForm() {
+    setResourceCategory("material");
+    setInventoryPolicy("stockable");
+    setPolicyChosen(false);
+    setUnitId("");
+  }
+
+  function toggleResourceForm() {
+    if (open) {
+      create.reset();
+      setOpen(false);
+      return;
+    }
+    create.reset();
+    resetResourceForm();
+    setOpen(true);
   }
 
   const unitMap = new Map(units.data?.map((unit) => [unit.id, unit]));
@@ -68,16 +87,16 @@ export function ResourcesPage({ pricesOnly = false }: { pricesOnly?: boolean }) 
   }, [prices.data]);
 
   return <section className="page-stack">
-    <PageHeader index={pricesOnly ? "03" : "02"} title={pricesOnly ? "Precios" : "Recursos"} description={pricesOnly ? "Cada precio conserva fuente, proveedor, ubicación y vigencia." : "Banco reutilizable de materiales, mano de obra, equipos y transporte."} actions={!pricesOnly ? <button className="button primary" onClick={() => setOpen((value) => !value)}>Nuevo recurso</button> : undefined} />
+    <PageHeader index={pricesOnly ? "03" : "02"} title={pricesOnly ? "Precios" : "Recursos"} description={pricesOnly ? "Cada precio conserva fuente, proveedor, ubicación y vigencia." : "Banco reutilizable de materiales, mano de obra, equipos y transporte."} actions={!pricesOnly ? <button className="button primary" onClick={toggleResourceForm}>Nuevo recurso</button> : undefined} />
     {createdName ? <p className="success-note" role="status"><strong>{createdName}</strong> se creó correctamente.</p> : null}
     {open ? <form className="editor-panel form-grid" onSubmit={submit}>
       <div className="panel-title"><span>Nuevo registro</span><h2>Registrar recurso</h2></div>
       <label>Nombre<input name="name" required placeholder="Cemento Portland" /></label>
       <label>Categoría<select name="category" value={resourceCategory} onChange={(event) => chooseCategory(event.target.value as ResourceCategory)}>{categories.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}</select></label>
-      <label htmlFor="inventory-policy">Uso en almacén<select id="inventory-policy" value={inventoryPolicy} onChange={(event) => setInventoryPolicy(event.target.value as InventoryPolicy)}><option value="stockable">Almacenable</option><option value="returnable">Retornable</option><option value="non_stock">No almacenable</option></select><small className="field-helper">Se propone por categoría; puedes elegirlo antes de guardar.</small></label>
+      <label htmlFor="inventory-policy">Uso en almacén<select id="inventory-policy" value={inventoryPolicy} onChange={(event) => { setPolicyChosen(true); setInventoryPolicy(event.target.value as InventoryPolicy); }}><option value="stockable">Almacenable</option><option value="returnable">Retornable</option><option value="non_stock">No almacenable</option></select><small className="field-helper">Se propone por categoría; puedes elegirlo antes de guardar.</small></label>
       <label>Unidad<select name="unit_id" required value={unitId} onChange={(event) => setUnitId(event.target.value)}><option value="" disabled>Selecciona una unidad</option>{units.data?.map((unit) => <option key={unit.id} value={unit.id}>{unit.symbol} — {unit.name}</option>)}</select>{selectedUnit ? <small className="field-helper">El precio corresponde a 1 {selectedUnit.symbol}.</small> : null}</label>
       <label className="span-2">Descripción<textarea name="description" rows={2} /></label><Feedback error={create.error} />
-      <div className="form-actions span-2"><button type="button" className="button ghost" onClick={() => setOpen(false)}>Cancelar</button><button className="button primary">Guardar recurso</button></div>
+      <div className="form-actions span-2"><button type="button" className="button ghost" onClick={() => { create.reset(); resetResourceForm(); setOpen(false); }}>Cancelar</button><button className="button primary">Guardar recurso</button></div>
     </form> : null}
     <div className="split-workspace">
       <div className="table-panel">

@@ -18,7 +18,7 @@ const actions: Record<string, string> = {
 export function AuditPage() {
   const events = useQuery({ queryKey: ["audit"], queryFn: () => api.get<AuditEvent[]>("/audit?limit=200") });
   return <section className="page-stack">
-    <PageHeader index="06" title="Historial" description="Consulta los cambios realizados en tus proyectos y costos." />
+    <PageHeader index="08" title="Historial" description="Consulta los cambios realizados en tus proyectos y costos." />
     <div className="table-panel">
       <div className="table-title"><div><span>Actividad</span><h2>Movimientos recientes</h2></div><strong>{events.data?.length ?? 0}</strong></div>
       {events.isLoading ? <LoadingBlock /> : events.data?.length ? <div className="table-scroll"><table>

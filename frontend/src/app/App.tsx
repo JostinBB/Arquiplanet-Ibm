@@ -9,6 +9,7 @@ import { ApusPage } from "../modules/apus/ApusPage";
 import { BudgetsPage } from "../modules/budgets/BudgetsPage";
 import { AuditPage } from "../modules/audit/AuditPage";
 import { InventoryPage } from "../modules/inventory/InventoryPage";
+import { SchedulesPage } from "../modules/schedules/SchedulesPage";
 
 export function App() {
   return (
@@ -22,6 +23,7 @@ export function App() {
             <Route path="prices" element={<ResourcesPage pricesOnly />} />
             <Route path="apus" element={<ApusPage />} />
             <Route path="budgets" element={<BudgetsPage />} />
+            <Route path="schedules" element={<SchedulesPage />} />
             <Route path="inventory" element={<InventoryPage />} />
             <Route path="audit" element={<AuditPage />} />
           </Route>

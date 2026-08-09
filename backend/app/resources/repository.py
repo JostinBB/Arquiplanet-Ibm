@@ -18,7 +18,9 @@ def get_resource(
     if not include_archived:
         statement = statement.where(Resource.archived_at.is_(None))
     if for_update:
-        statement = statement.with_for_update().execution_options(populate_existing=True)
+        statement = statement.with_for_update(of=Resource).execution_options(
+            populate_existing=True
+        )
     return session.scalar(statement)
 
 

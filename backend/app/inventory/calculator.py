@@ -1,4 +1,6 @@
-from decimal import Decimal, ROUND_HALF_UP, localcontext
+from decimal import Decimal, localcontext
+
+from app.costs.money import require_safe_cents, round_cents
 
 
 SIX_PLACES = Decimal("0.000001")
@@ -19,10 +21,8 @@ def normalize_quantity(value: Decimal) -> Decimal:
 
 
 def movement_total_cents(unit_cost_cents: int, quantity_delta: Decimal) -> int:
+    require_safe_cents(costo_unitario=unit_cost_cents)
     with localcontext() as context:
         context.prec = 60
-        return int(
-            (Decimal(unit_cost_cents) * abs(quantity_delta)).quantize(
-                Decimal("1"), rounding=ROUND_HALF_UP
-            )
-        )
+        total = Decimal(unit_cost_cents) * abs(quantity_delta)
+    return round_cents(total)

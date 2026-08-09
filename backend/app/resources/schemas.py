@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.costs.money import MAX_SAFE_CENTS
+
 
 RESOURCE_CATEGORIES = Literal["material", "labor", "equipment", "transport", "auxiliary"]
 INVENTORY_POLICIES = Literal["stockable", "returnable", "non_stock"]
@@ -67,7 +69,7 @@ class ResourceRead(OrmSchema):
 
 
 class ResourcePriceCreate(BaseModel):
-    amount_cents: int = Field(ge=0)
+    amount_cents: int = Field(ge=0, le=MAX_SAFE_CENTS)
     source: str = Field(min_length=1, max_length=255)
     supplier: str | None = None
     country_id: UUID | None = None

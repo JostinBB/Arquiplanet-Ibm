@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from sqlalchemy import delete, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.core.audit import write_audit_event
@@ -12,6 +12,16 @@ from app.projects.schemas import ProjectCreate, ProjectRead, ProjectUpdate, Unit
 from app.locations.repository import validate_location
 from app.core.codes import internal_code, next_number, reconcile_code
 from app.inventory.models import InventoryDocument, WarehouseProject
+from app.budgets.models import Budget
+from app.schedules import repository as schedule_repository
+from app.schedules.models import (
+    Schedule,
+    ScheduleActivity,
+    ScheduleBaseline,
+    ScheduleProgressEntry,
+    WeeklyPlan,
+    WorkCalendar,
+)
 
 
 def _project_snapshot(project: Project) -> dict:
@@ -48,8 +58,19 @@ def create_project(session: Session, data: ProjectCreate, correlation_id: UUID) 
     return project
 
 
-def require_project(session: Session, project_id: UUID, *, include_archived: bool = False) -> Project:
-    project = repository.get_project(session, project_id, include_archived=include_archived)
+def require_project(
+    session: Session,
+    project_id: UUID,
+    *,
+    include_archived: bool = False,
+    for_update: bool = False,
+) -> Project:
+    project = repository.get_project(
+        session,
+        project_id,
+        include_archived=include_archived,
+        for_update=for_update,
+    )
     if not project:
         raise DomainError("PROJECT_NOT_FOUND", "Proyecto no encontrado.", status_code=404)
     return project
@@ -93,9 +114,24 @@ def update_project(
 
 
 def archive_project(session: Session, project_id: UUID, correlation_id: UUID) -> Project:
-    project = require_project(session, project_id)
+    project = require_project(session, project_id, for_update=True)
     before = _project_snapshot(project)
-    project.archived_at = datetime.now(timezone.utc)
+    archived_at = datetime.now(timezone.utc)
+    project.archived_at = archived_at
+    session.execute(
+        update(Schedule)
+        .where(
+            Schedule.budget_id.in_(
+                select(Budget.id).where(Budget.project_id == project_id)
+            )
+        )
+        .values(status="archived", archived_at=archived_at)
+    )
+    session.execute(
+        update(WorkCalendar)
+        .where(WorkCalendar.project_id == project_id)
+        .values(archived_at=archived_at)
+    )
     session.flush()
     write_audit_event(
         session,
@@ -111,8 +147,49 @@ def archive_project(session: Session, project_id: UUID, correlation_id: UUID) ->
 
 
 def delete_project(session: Session, project_id: UUID, correlation_id: UUID) -> None:
-    project = require_project(session, project_id, include_archived=True)
+    project = require_project(
+        session,
+        project_id,
+        include_archived=True,
+        for_update=True,
+    )
     before = _project_snapshot(project)
+    locked_schedules = schedule_repository.list_schedules(
+        session,
+        project_id=project_id,
+        include_archived=True,
+        for_update=True,
+    )
+    schedule_ids = [schedule.id for schedule in locked_schedules]
+    if schedule_ids:
+        official_baseline = session.scalar(
+            select(ScheduleBaseline.id)
+            .where(ScheduleBaseline.schedule_id.in_(schedule_ids))
+            .limit(1)
+        )
+        official_progress = session.scalar(
+            select(ScheduleProgressEntry.id)
+            .join(
+                ScheduleActivity,
+                ScheduleActivity.id == ScheduleProgressEntry.activity_id,
+            )
+            .where(ScheduleActivity.schedule_id.in_(schedule_ids))
+            .limit(1)
+        )
+        locked_plan = session.scalar(
+            select(WeeklyPlan.id)
+            .where(
+                WeeklyPlan.schedule_id.in_(schedule_ids),
+                WeeklyPlan.status == "locked",
+            )
+            .limit(1)
+        )
+        if official_baseline or official_progress or locked_plan:
+            raise DomainError(
+                "PROJECT_HAS_OFFICIAL_SCHEDULE",
+                "El proyecto tiene planificación oficial; archívelo en lugar de eliminarlo.",
+                status_code=409,
+            )
     session.execute(
         delete(InventoryDocument).where(
             InventoryDocument.project_id == project_id,

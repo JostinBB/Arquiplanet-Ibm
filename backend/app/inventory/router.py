@@ -11,6 +11,7 @@ from app.inventory.schemas import (
     InventoryDocumentCreate,
     InventoryDocumentRead,
     InventoryDocumentUpdate,
+    InventoryDocumentWithMovementsCreate,
     InventoryMovementCreate,
     InventoryMovementRead,
     InventoryReverse,
@@ -54,6 +55,16 @@ def update_warehouse(
     return service.warehouse_snapshot(session, warehouse)
 
 
+@warehouse_router.post("/{warehouse_id}/archive", response_model=WarehouseRead)
+def archive_warehouse(
+    warehouse_id: UUID, request: Request, session: SessionDependency
+):
+    warehouse = service.archive_warehouse(
+        session, warehouse_id, request.state.correlation_id
+    )
+    return service.warehouse_snapshot(session, warehouse)
+
+
 @router.get("/balances", response_model=list[InventoryBalanceRead])
 def list_balances(
     session: SessionDependency,
@@ -78,6 +89,22 @@ def create_document(
     data: InventoryDocumentCreate, request: Request, session: SessionDependency
 ):
     document = service.create_document(session, data, request.state.correlation_id)
+    return service.document_snapshot(session, document)
+
+
+@router.post(
+    "/documents/with-movements",
+    response_model=InventoryDocumentRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_document_with_movements(
+    data: InventoryDocumentWithMovementsCreate,
+    request: Request,
+    session: SessionDependency,
+):
+    document = service.create_document_with_movements(
+        session, data, request.state.correlation_id
+    )
     return service.document_snapshot(session, document)
 
 

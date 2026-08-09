@@ -17,8 +17,18 @@ from app.resources.models import Resource
 PUBLISHED_STATUSES = ("posted", "reversed")
 
 
-def get_warehouse(session: Session, warehouse_id: UUID) -> Warehouse | None:
-    return session.scalar(select(Warehouse).where(Warehouse.id == warehouse_id))
+def get_warehouse(
+    session: Session,
+    warehouse_id: UUID,
+    *,
+    for_update: bool = False,
+) -> Warehouse | None:
+    statement = select(Warehouse).where(Warehouse.id == warehouse_id)
+    if for_update:
+        statement = statement.with_for_update(of=Warehouse).execution_options(
+            populate_existing=True
+        )
+    return session.scalar(statement)
 
 
 def get_warehouse_by_location_name(
@@ -59,6 +69,68 @@ def warehouse_projects(session: Session, warehouse_id: UUID) -> list[WarehousePr
     )
 
 
+def warehouse_has_nonzero_published_balance(
+    session: Session, warehouse_id: UUID
+) -> bool:
+    resource_id = session.scalar(
+        select(InventoryMovement.resource_id)
+        .join(InventoryDocument, InventoryDocument.id == InventoryMovement.document_id)
+        .where(
+            InventoryDocument.status.in_(PUBLISHED_STATUSES),
+            InventoryMovement.warehouse_id == warehouse_id,
+        )
+        .group_by(InventoryMovement.resource_id)
+        .having(func.sum(InventoryMovement.quantity_delta) != 0)
+        .limit(1)
+    )
+    return resource_id is not None
+
+
+def resource_has_nonzero_published_balance(
+    session: Session, resource_id: UUID
+) -> bool:
+    warehouse_id = session.scalar(
+        select(InventoryMovement.warehouse_id)
+        .join(InventoryDocument, InventoryDocument.id == InventoryMovement.document_id)
+        .where(
+            InventoryDocument.status.in_(PUBLISHED_STATUSES),
+            InventoryMovement.resource_id == resource_id,
+        )
+        .group_by(InventoryMovement.warehouse_id)
+        .having(func.sum(InventoryMovement.quantity_delta) != 0)
+        .limit(1)
+    )
+    return warehouse_id is not None
+
+
+def resource_has_published_movements(session: Session, resource_id: UUID) -> bool:
+    movement_id = session.scalar(
+        select(InventoryMovement.id)
+        .join(InventoryDocument, InventoryDocument.id == InventoryMovement.document_id)
+        .where(
+            InventoryDocument.status.in_(PUBLISHED_STATUSES),
+            InventoryMovement.resource_id == resource_id,
+        )
+        .limit(1)
+    )
+    return movement_id is not None
+
+
+def warehouse_has_draft_document_references(
+    session: Session, warehouse_id: UUID
+) -> bool:
+    movement_id = session.scalar(
+        select(InventoryMovement.id)
+        .join(InventoryDocument, InventoryDocument.id == InventoryMovement.document_id)
+        .where(
+            InventoryDocument.status == "draft",
+            InventoryMovement.warehouse_id == warehouse_id,
+        )
+        .limit(1)
+    )
+    return movement_id is not None
+
+
 def get_document(
     session: Session,
     document_id: UUID,
@@ -67,7 +139,9 @@ def get_document(
 ) -> InventoryDocument | None:
     statement = select(InventoryDocument).where(InventoryDocument.id == document_id)
     if for_update:
-        statement = statement.with_for_update().execution_options(populate_existing=True)
+        statement = statement.with_for_update(of=InventoryDocument).execution_options(
+            populate_existing=True
+        )
     return session.scalar(statement)
 
 
@@ -103,16 +177,19 @@ def get_movement(
     )
 
 
-def lock_warehouses(session: Session, warehouse_ids: set[UUID]) -> None:
+def lock_warehouses(session: Session, warehouse_ids: set[UUID]) -> list[Warehouse]:
     ordered_ids = sorted(warehouse_ids, key=str)
     if not ordered_ids:
-        return
-    session.scalars(
-        select(Warehouse)
-        .where(Warehouse.id.in_(ordered_ids))
-        .order_by(Warehouse.id)
-        .with_for_update()
-    ).all()
+        return []
+    return list(
+        session.scalars(
+            select(Warehouse)
+            .where(Warehouse.id.in_(ordered_ids))
+            .order_by(Warehouse.id)
+            .with_for_update(of=Warehouse)
+            .execution_options(populate_existing=True)
+        ).all()
+    )
 
 
 def lock_resources(session: Session, resource_ids: set[UUID]) -> list[Resource]:
@@ -124,7 +201,7 @@ def lock_resources(session: Session, resource_ids: set[UUID]) -> list[Resource]:
             select(Resource)
             .where(Resource.id.in_(ordered_ids))
             .order_by(Resource.id)
-            .with_for_update()
+            .with_for_update(of=Resource)
             .execution_options(populate_existing=True)
         ).all()
     )

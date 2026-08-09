@@ -25,6 +25,7 @@ from app.core.codes import next_number
 from app.core.database import SessionLocal
 from app.core.models import ExternalReference
 from app.costs.calculator import item_total, percentage_total
+from app.costs.money import require_safe_cents, round_cents
 from app.projects.models import Project, Unit
 from app.resources.models import Resource, ResourcePrice
 from app.locations import repository as location_repository
@@ -160,7 +161,7 @@ def _decimal_value(value: object, cell: str, diagnostics: list[ImportDiagnostic]
 
 
 def _cents(value: Decimal) -> int:
-    return int((value * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    return round_cents(value * 100)
 
 
 def _formula_reference(formula: object) -> int | None:
@@ -1013,6 +1014,7 @@ def import_reference_budget(
             ))
     normalized_adjustment_cents = percentage_total(normalized_direct_cents, parsed.adjustment.rate)
     normalized_total_cents = normalized_direct_cents + normalized_adjustment_cents
+    require_safe_cents(total_presupuesto=normalized_total_cents)
     budget.direct_total_cents = normalized_direct_cents
     budget.adjustment_total_cents = normalized_adjustment_cents
     budget.total_cents = normalized_total_cents

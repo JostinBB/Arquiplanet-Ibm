@@ -62,6 +62,48 @@ describe("precios exactos", () => {
     vi.restoreAllMocks();
   });
 
+  it("conserva el uso de almacén elegido al cambiar la categoría", async () => {
+    const user = userEvent.setup();
+    renderResourcesPage();
+
+    await user.click(screen.getByRole("button", { name: /nuevo recurso/i }));
+    await user.selectOptions(screen.getByRole("combobox", { name: /uso en almac/i }), "returnable");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Categoría" }), "labor");
+
+    expect(screen.getByRole("combobox", { name: /uso en almac/i })).toHaveValue("returnable");
+  });
+
+  it("reinicia la propuesta de almacén al abrir un recurso nuevo", async () => {
+    const user = userEvent.setup();
+    renderResourcesPage();
+
+    await user.click(screen.getByRole("button", { name: /nuevo recurso/i }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Categoría" }), "labor");
+    await user.selectOptions(screen.getByRole("combobox", { name: /uso en almac/i }), "returnable");
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await user.click(screen.getByRole("button", { name: /nuevo recurso/i }));
+
+    expect(screen.getByRole("combobox", { name: "Categoría" })).toHaveValue("material");
+    expect(screen.getByRole("combobox", { name: /uso en almac/i })).toHaveValue("stockable");
+  });
+
+  it("limpia el error anterior al volver a abrir el formulario", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, "post").mockRejectedValue(new Error("No se pudo guardar el recurso."));
+    renderResourcesPage();
+
+    await user.click(screen.getByRole("button", { name: /nuevo recurso/i }));
+    await user.type(screen.getByRole("textbox", { name: "Nombre" }), "Arena lavada");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Unidad" }), kilogram.id);
+    await user.click(screen.getByRole("button", { name: "Guardar recurso" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo guardar");
+
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await user.click(screen.getByRole("button", { name: /nuevo recurso/i }));
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("filtra los recursos por categoría de precio", async () => {
     const user = userEvent.setup();
     renderResourcesPage();

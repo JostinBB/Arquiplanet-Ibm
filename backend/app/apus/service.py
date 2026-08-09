@@ -21,6 +21,7 @@ from app.core.catalogs import WORK_CLASSIFICATIONS, work_classification
 from app.core.codes import next_code, next_number, reconcile_code
 from app.core.errors import DomainError
 from app.costs.calculator import component_total, effective_coefficient, percentage_total
+from app.costs.money import require_safe_cents
 from app.projects import repository as project_repository
 from app.resources import repository as resource_repository
 
@@ -86,10 +87,13 @@ def recalculate_version(version: ApuVersion) -> int:
             component.waste_rate,
         )
     version.direct_cost_cents = sum(item.subtotal_cents for item in version.components)
+    require_safe_cents(costo_directo=version.direct_cost_cents)
     indirect_cost_cents = percentage_total(version.direct_cost_cents, version.indirect_rate)
+    require_safe_cents(otros_indirectos=version.other_indirect_cents)
     version.unit_price_cents = (
         version.direct_cost_cents + indirect_cost_cents + version.other_indirect_cents
     )
+    require_safe_cents(precio_unitario=version.unit_price_cents)
     return version.unit_price_cents
 
 

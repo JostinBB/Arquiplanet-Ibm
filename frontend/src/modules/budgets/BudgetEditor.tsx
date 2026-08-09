@@ -6,6 +6,7 @@ import {
   formatDecimal,
   formatUsd,
   normalizeDecimal,
+  parseIntegerCents,
 } from "../../shared/format";
 import type { Apu, Budget, Unit } from "../../shared/types";
 import { workClassifications as classificationCatalog } from "../../shared/catalogs";
@@ -111,7 +112,10 @@ export function BudgetEditor({
         cost_type: data.get("cost_type"),
         kind,
         rate,
-        fixed_cents: kind === "fixed" ? Number(data.get("fixed_cents")) : null,
+        fixed_cents:
+          kind === "fixed"
+            ? parseIntegerCents(String(data.get("fixed_cents")))
+            : null,
         base: data.get("base"),
         sort_order: budget.adjustments.length + 1,
         row_version: budget.row_version,
