@@ -182,6 +182,9 @@ class ScheduleActivity(Base, TimestampMixin, VersionMixin):
     schedule_id: Mapped[UUID] = mapped_column(
         ForeignKey("schedules.id", ondelete="CASCADE"), index=True
     )
+    work_calendar_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("work_calendars.id", ondelete="RESTRICT"), index=True
+    )
     parent_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("schedule_activities.id", ondelete="CASCADE"), index=True
     )

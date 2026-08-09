@@ -179,7 +179,7 @@ def test_upgrade_repairs_only_known_demo_graph_and_adds_apu_scope_indexes(tmp_pa
     engine.dispose()
 
 
-def test_head_is_schedule_revision_0007(tmp_path):
+def test_head_is_execution_revision_0008(tmp_path):
     database_path = tmp_path / "normalized-head.db"
     config = _alembic_config(database_path)
 
@@ -207,12 +207,15 @@ def test_head_is_schedule_revision_0007(tmp_path):
         "schedule_constraints",
         "weekly_plans",
         "weekly_commitments",
+        "daily_reports",
+        "daily_activity_entries",
+        "execution_cost_entries",
     } <= set(inspector.get_table_names())
     assert "uq_warehouses_canton_name_without_parish" in {
         index["name"] for index in inspector.get_indexes("warehouses")
     }
     with engine.connect() as connection:
-        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0007"
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0008"
     project_columns = {column["name"] for column in inspector.get_columns("projects")}
     assert {"canton_id", "parish_id", "display_number"} <= project_columns
     assert not ({"country", "province", "canton", "parish"} & project_columns)
@@ -283,6 +286,43 @@ def test_schedule_migration_upgrades_and_downgrades_from_0006(tmp_path):
     assert "ix_schedule_activity_budget_items_budget_item_id" in {
         item["name"]
         for item in inspector.get_indexes("schedule_activity_budget_items")
+    }
+    engine.dispose()
+
+
+def test_execution_migration_upgrades_and_downgrades_from_0007(tmp_path):
+    database_path = tmp_path / "execution.db"
+    config = _alembic_config(database_path)
+    command.upgrade(config, "0007")
+
+    command.upgrade(config, "0008")
+
+    engine = create_engine(f"sqlite:///{database_path.as_posix()}")
+    inspector = inspect(engine)
+    assert {
+        "daily_reports",
+        "daily_activity_entries",
+        "execution_cost_entries",
+    } <= set(inspector.get_table_names())
+    activity_columns = {
+        column["name"] for column in inspector.get_columns("schedule_activities")
+    }
+    assert "work_calendar_id" in activity_columns
+    with engine.connect() as connection:
+        assert connection.execute(
+            text("SELECT version_num FROM alembic_version")
+        ).scalar_one() == "0008"
+    engine.dispose()
+
+    command.downgrade(config, "0007")
+    engine = create_engine(f"sqlite:///{database_path.as_posix()}")
+    inspector = inspect(engine)
+    assert not (
+        {"daily_reports", "daily_activity_entries", "execution_cost_entries"}
+        & set(inspector.get_table_names())
+    )
+    assert "work_calendar_id" not in {
+        column["name"] for column in inspector.get_columns("schedule_activities")
     }
     engine.dispose()
 

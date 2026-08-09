@@ -198,6 +198,7 @@ class ScheduleFromBudget(ScheduleCreate):
 class ActivityCreate(StrictSchema):
     name: str = Field(min_length=1, max_length=255)
     parent_id: UUID | None = None
+    work_calendar_id: UUID | None = None
     activity_type: ActivityType = "activity"
     planned_quantity: Decimal | None = None
     daily_productivity: Decimal | None = None
@@ -239,6 +240,7 @@ class ActivityUpdate(StrictSchema):
     row_version: StrictInt = Field(ge=1)
     name: str | None = Field(default=None, min_length=1, max_length=255)
     parent_id: UUID | None = None
+    work_calendar_id: UUID | None = None
     activity_type: ActivityType | None = None
     planned_quantity: Decimal | None = None
     daily_productivity: Decimal | None = None
@@ -410,6 +412,7 @@ class ActivityRead(StrictSchema):
     id: UUID
     schedule_id: UUID
     parent_id: UUID | None
+    work_calendar_id: UUID | None
     name: str
     activity_type: str
     planned_start: date | None

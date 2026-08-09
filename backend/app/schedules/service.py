@@ -96,6 +96,7 @@ def _activity_snapshot(activity: ScheduleActivity) -> dict:
         "id": activity.id,
         "schedule_id": activity.schedule_id,
         "parent_id": activity.parent_id,
+        "work_calendar_id": activity.work_calendar_id,
         "name": activity.name,
         "activity_type": activity.activity_type,
         "planned_start": activity.planned_start,
@@ -754,6 +755,7 @@ def add_activity(
         id=uuid4(),
         schedule_id=schedule.id,
         parent_id=data.parent_id,
+        work_calendar_id=data.work_calendar_id,
         wbs_code=f"ACT-{sequence:04d}",
         name=data.name,
         activity_type=data.activity_type,
@@ -884,7 +886,15 @@ def update_activity(
             field="duration_days",
         )
     before = _activity_snapshot(activity)
-    for field in ("name", "parent_id", "activity_type", "planned_quantity", "crews", "sort_order"):
+    for field in (
+        "name",
+        "parent_id",
+        "work_calendar_id",
+        "activity_type",
+        "planned_quantity",
+        "crews",
+        "sort_order",
+    ):
         if field in data.model_fields_set:
             setattr(activity, field, getattr(data, field))
     if activity.activity_type == "milestone":
