@@ -9,8 +9,9 @@ import { GanttPanel } from "./GanttPanel";
 import { ProgressPanel } from "./ProgressPanel";
 import { LastPlannerPanel } from "./LastPlannerPanel";
 import { CreateWorkCalendarForm, WorkCalendarPanel } from "./WorkCalendarPanel";
+import { ScheduleCalendar } from "./ScheduleCalendar";
 
-type View = "gantt" | "progress" | "weekly";
+type View = "calendar" | "gantt" | "progress" | "weekly";
 
 export function SchedulesPage() {
   const queryClient = useQueryClient();
@@ -89,7 +90,7 @@ export function SchedulesPage() {
 
     <div className="schedule-context"><label>Cronograma activo<select value={selectedSchedule?.id ?? ""} onChange={(event) => setChosenScheduleId(event.target.value)} disabled={!schedules.data?.length}><option value="">Sin cronogramas</option>{schedules.data?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>{selectedSchedule ? <span>Inicio contractual: {selectedSchedule.start_date}</span> : null}</div>
     {schedules.error ? <div className="inventory-query-error" role="alert"><span>No se pudieron cargar los cronogramas. Reintenta para continuar la planificación.</span><button type="button" className="button ghost" onClick={() => void schedules.refetch()} disabled={schedules.isFetching}>Reintentar cronogramas</button></div> : null}
-    <div className="inventory-tabs" role="group" aria-label="Vistas de cronograma">{([['gantt','Gantt'], ['progress','Avance'], ['weekly','Plan de 6 semanas']] as const).map(([id, label]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}</div>
-    {schedules.isLoading ? <LoadingBlock /> : selectedSchedule ? view === "gantt" ? <GanttPanel key={selectedSchedule.id} schedule={selectedSchedule} /> : view === "progress" ? <ProgressPanel key={selectedSchedule.id} schedule={selectedSchedule} /> : <LastPlannerPanel key={selectedSchedule.id} schedule={selectedSchedule} /> : !schedules.error ? <div className="empty-rows">No hay cronogramas. Selecciona un presupuesto publicado y sus partidas para generar el primero.</div> : null}
+    <div className="inventory-tabs" role="group" aria-label="Vistas de cronograma">{([['calendar','Calendario'], ['gantt','Gantt'], ['progress','Avance'], ['weekly','Plan de 6 semanas']] as const).map(([id, label]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}</div>
+    {schedules.isLoading ? <LoadingBlock /> : selectedSchedule ? view === "calendar" ? <ScheduleCalendar key={selectedSchedule.id} schedule={selectedSchedule} /> : view === "gantt" ? <GanttPanel key={selectedSchedule.id} schedule={selectedSchedule} /> : view === "progress" ? <ProgressPanel key={selectedSchedule.id} schedule={selectedSchedule} /> : <LastPlannerPanel key={selectedSchedule.id} schedule={selectedSchedule} /> : !schedules.error ? <div className="empty-rows">No hay cronogramas. Selecciona un presupuesto publicado y sus partidas para generar el primero.</div> : null}
   </section>;
 }

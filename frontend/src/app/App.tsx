@@ -11,6 +11,7 @@ import { AuditPage } from "../modules/audit/AuditPage";
 import { InventoryPage } from "../modules/inventory/InventoryPage";
 import { SchedulesPage } from "../modules/schedules/SchedulesPage";
 import { ExecutionPage } from "../modules/execution/ExecutionPage";
+import { AnalyticsPage } from "../modules/analytics/AnalyticsPage";
 
 export function App() {
   return (
@@ -27,6 +28,7 @@ export function App() {
             <Route path="schedules" element={<SchedulesPage />} />
             <Route path="execution" element={<ExecutionPage />} />
             <Route path="inventory" element={<InventoryPage />} />
+            <Route path="analytics" element={<AnalyticsPage />} />
             <Route path="audit" element={<AuditPage />} />
           </Route>
         </Routes>
