@@ -46,6 +46,7 @@ class ProjectFolder(Base, TimestampMixin, VersionMixin):
             ["project_folders.id", "project_folders.project_id", "project_folders.category_id"],
             name="fk_project_folders_parent_scope",
             ondelete="RESTRICT",
+            use_alter=True,
         ),
         CheckConstraint(
             "(deleted_at IS NULL AND purge_after IS NULL) OR "

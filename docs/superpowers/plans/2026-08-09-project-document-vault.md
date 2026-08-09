@@ -263,12 +263,11 @@ git commit -m "feat: add normalized project document schema"
 - Create: `backend/app/documents/schemas.py`
 - Create: `backend/app/documents/repository.py`
 - Create: `backend/app/documents/service.py`
-- Create: `backend/app/documents/dependencies.py`
 - Create: `backend/app/documents/router.py`
 - Modify: `backend/app/main.py`
 - Create: `backend/tests/test_documents_api.py`
 
-- [ ] **Step 1: Escribir contratos API rojos**
+- [x] **Step 1: Escribir contratos API rojos**
 
 Crear fixtures para dos proyectos y probar:
 
@@ -280,21 +279,21 @@ POST   /api/v1/projects/{project_id}/documents/folders
 PATCH  /api/v1/projects/{project_id}/documents/folders/{folder_id}
 ```
 
-`GET items` acepta `folder_id`, `category`, `query`, `kind=all|folder|document`, `include_trashed=false`, `page=1`, `page_size=50`; devuelve:
+`GET items` acepta `category_id`, `folder_id`, `q`, `type=all|folder|document`, `sort=name_asc|name_desc|updated_desc`, `include_deleted=false`, `limit=50`, `offset=0`; devuelve:
 
 ```json
 {
   "items": [],
-  "page": 1,
-  "page_size": 50,
+  "limit": 50,
+  "offset": 0,
   "total": 0,
-  "storage": {"used_bytes": 0, "document_count": 0, "trashed_count": 0}
+  "storage": {"used_bytes": 0, "document_count": 0, "deleted_count": 0}
 }
 ```
 
 Probar que un ID de carpeta perteneciente al proyecto B enviado por una ruta del proyecto A responde 404, no filtra datos y no revela el nombre de B. Probar colisiones normalizadas, ciclo de carpetas, mover una carpeta dentro de sí misma, proyecto archivado y `row_version` obsoleto.
 
-- [ ] **Step 2: Ejecutar y confirmar RED**
+- [x] **Step 2: Ejecutar y confirmar RED**
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/test_documents_api.py -q
@@ -302,7 +301,7 @@ Probar que un ID de carpeta perteneciente al proyecto B enviado por una ruta del
 
 Expected: rutas 404 porque el router aún no está registrado.
 
-- [ ] **Step 3: Implementar schemas y repositorio**
+- [x] **Step 3: Implementar schemas y repositorio**
 
 Definir schemas:
 
@@ -323,18 +322,18 @@ Todas las respuestas documentales deben omitir `storage_key` y `normalized_name`
 Definir funciones de repositorio con alcance obligatorio:
 
 ```python
-list_categories(session)
-get_folder(session, project_id, folder_id, *, for_update=False, include_trashed=False)
-list_folders(session, project_id, *, include_trashed=False)
-get_document(session, project_id, document_id, *, for_update=False, include_trashed=False)
-list_items(session, project_id, filters) -> tuple[list[DocumentItem], int]
-project_storage_summary(session, project_id) -> ProjectStorageSummary
-folder_has_descendant(session, project_id, folder_id, candidate_parent_id) -> bool
+list_category_counts(session, project_id)
+get_folder(session, project_id, folder_id, *, for_update=False, include_deleted=False)
+list_folders(session, project_id, category_id, parent_id, *, include_deleted=False)
+list_item_references(session, *, project_id, category_id, folder_id, query,
+                     item_type, sort, include_deleted, limit, offset)
+project_storage_values(session, project_id)
+folder_contains(session, project_id, folder_id, candidate_parent_id) -> bool
 ```
 
 Las consultas de lectura deben precargar categoría, tags y revisión vigente en un número constante de consultas por página.
 
-- [ ] **Step 4: Implementar reglas y router**
+- [x] **Step 4: Implementar reglas y router**
 
 Crear `require_document_project(session, project_id, mutation: bool, for_update=False)`; incluir archivados para lectura y rechazar mutación con:
 
@@ -346,14 +345,14 @@ Usar errores:
 
 ```text
 DOCUMENT_FOLDER_NOT_FOUND (404)
-DOCUMENT_NAME_EXISTS (409, field=name)
+DOCUMENT_FOLDER_NAME_EXISTS (409, field=name)
 DOCUMENT_FOLDER_CYCLE (409, field=parent_id)
 DOCUMENT_VERSION_CONFLICT (409, field=row_version)
 ```
 
-Incrementar `row_version` mediante UPDATE condicional; auditar create/update/move con snapshots humanos. Registrar `project_documents_router` en `main.py`; categorías y demás recursos documentales viven bajo el proyecto de la URL.
+Bloquear y refrescar proyecto/carpeta antes de comparar e incrementar `row_version`; auditar create/update/move con snapshots humanos. Registrar `project_documents_router` en `main.py`; categorías y demás recursos documentales viven bajo el proyecto de la URL.
 
-- [ ] **Step 5: Ejecutar focales y regresión de proyectos**
+- [x] **Step 5: Ejecutar focales y regresión de proyectos**
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/test_documents_api.py tests/test_projects.py -q
@@ -361,7 +360,7 @@ Incrementar `row_version` mediante UPDATE condicional; auditar create/update/mov
 
 Expected: todas pasan, incluidas las pruebas de aislamiento entre obras.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```powershell
 git add backend/app/documents backend/app/main.py backend/tests/test_documents_api.py

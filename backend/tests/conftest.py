@@ -32,7 +32,9 @@ def session() -> Iterator[Session]:
         seed_minimal_catalogs(database_session)
         seed_document_categories(database_session)
         yield database_session
-    Base.metadata.drop_all(engine)
+    with engine.connect() as connection:
+        connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        Base.metadata.drop_all(connection)
     engine.dispose()
 
 
