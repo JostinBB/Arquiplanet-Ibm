@@ -24,6 +24,47 @@ export interface Project {
   province: string; canton: string; parish: string | null; address: string | null;
   currency: string; base_date: string; default_indirect_rate: string; default_tax_rate: string;
   status: string; archived_at: string | null;
+  client_id?: string | null; client?: ClientSummary | null; responsible_name?: string | null;
+  project_type_id?: string | null; project_type?: ProjectType | null; approx_area?: string | null;
+  floor_count?: number | null; tentative_start_date?: string | null; needs_profile_completion?: boolean;
+}
+
+export interface ClientSummary {
+  id: string; display_number: number; name: string; client_type: "person" | "company";
+}
+
+export interface Client extends ClientSummary {
+  identification: string | null; email: string | null; phone: string | null;
+  address: string | null; notes: string | null; archived_at: string | null;
+}
+
+export interface ClientCreate {
+  name: string; client_type: "person" | "company"; identification?: string | null;
+  email?: string | null; phone?: string | null; address?: string | null; notes?: string | null;
+}
+
+export interface ProjectType {
+  id: string; key: string; name: string; sort_order: number;
+}
+
+export interface ProjectTemplateSection {
+  id: string; work_classification_id: string; classification_key: WorkClassification;
+  name: string; sort_order: number;
+}
+
+export interface ProjectTemplate {
+  id: string; key: string; name: string; description: string; project_type_id: string;
+  is_system: boolean; sections: ProjectTemplateSection[];
+}
+
+export interface LocationSearchResult {
+  id: string; official_code: string; name: string; parish_type: string; canton_id: string;
+  canton: string; province: string; country: string; label: string; is_active: boolean;
+}
+
+export interface ProjectOnboardingResult {
+  project: Project; default_calendar_id: string; initial_budget_id: string | null;
+  applied_template_id: string | null;
 }
 
 export interface Unit {
