@@ -135,6 +135,13 @@ def create_document(client, document_type, movements, *, project_id=None, reason
 
 
 def create_and_post(client, document_type, movements, *, project_id=None, reason=None):
+    if document_type in ("receipt", "adjustment_in"):
+        movements = [
+            {"unit_cost_cents": 1, **movement}
+            if movement.get("unit_cost_cents") is None
+            else movement
+            for movement in movements
+        ]
     document = create_document(
         client,
         document_type,
@@ -156,6 +163,90 @@ def balance_of(rows, warehouse_id, resource_id=None):
     ]
     assert len(matches) == 1
     return matches[0]["quantity"]
+
+
+def test_consumption_freezes_weighted_average_cost(client, inventory_seed):
+    for unit_cost_cents in (100, 200):
+        create_and_post(
+            client,
+            "receipt",
+            [{
+                "warehouse_id": inventory_seed.site_id,
+                "resource_id": inventory_seed.material_id,
+                "quantity_delta": "10.000000",
+                "unit_cost_cents": unit_cost_cents,
+            }],
+        )
+
+    consumption = create_and_post(
+        client,
+        "consumption",
+        [{
+            "warehouse_id": inventory_seed.site_id,
+            "resource_id": inventory_seed.material_id,
+            "quantity_delta": "-4.000000",
+        }],
+        project_id=inventory_seed.project_id,
+    )
+
+    movement = consumption["movements"][0]
+    assert movement["unit_cost_cents"] == 150
+    assert movement["total_cost_cents"] == 600
+
+
+def test_receipt_without_cost_is_rejected(client, inventory_seed):
+    receipt = create_document(
+        client,
+        "receipt",
+        [{
+            "warehouse_id": inventory_seed.site_id,
+            "resource_id": inventory_seed.material_id,
+            "quantity_delta": "1.000000",
+        }],
+    )
+
+    response = client.post(f"/api/v1/inventory/documents/{receipt['id']}/post")
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "INVENTORY_COST_REQUIRED"
+
+
+def test_reversal_copies_frozen_weighted_average_cost(client, session, inventory_seed):
+    create_and_post(
+        client,
+        "receipt",
+        [{
+            "warehouse_id": inventory_seed.site_id,
+            "resource_id": inventory_seed.material_id,
+            "quantity_delta": "10.000000",
+            "unit_cost_cents": 150,
+        }],
+    )
+    original = create_and_post(
+        client,
+        "consumption",
+        [{
+            "warehouse_id": inventory_seed.site_id,
+            "resource_id": inventory_seed.material_id,
+            "quantity_delta": "-4.000000",
+        }],
+        project_id=inventory_seed.project_id,
+    )
+
+    reversal_response = client.post(
+        f"/api/v1/inventory/documents/{original['id']}/reverse",
+        json={"reason": "Corrección de costo"},
+    )
+
+    assert reversal_response.status_code == 200, reversal_response.text
+    reversal = reversal_response.json()
+    assert reversal["movements"][0]["unit_cost_cents"] == 150
+    assert reversal["movements"][0]["total_cost_cents"] == 600
+
+    session.delete(session.get(InventoryDocument, UUID(reversal["id"])))
+    session.flush()
+    session.delete(session.get(InventoryDocument, UUID(original["id"])))
+    session.commit()
 
 
 def test_create_document_with_movements_is_atomic(client, session, inventory_seed):

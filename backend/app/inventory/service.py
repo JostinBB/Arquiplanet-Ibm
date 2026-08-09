@@ -692,10 +692,64 @@ def _post_document(
         if resulting < 0:
             raise DomainError(
                 "INVENTORY_INSUFFICIENT_STOCK",
-                "La publicaciÃ³n dejarÃ­a existencias negativas.",
+                "La publicación dejaría existencias negativas.",
                 status_code=409,
                 field="movements",
             )
+
+    if document.document_type in ("receipt", "adjustment_in"):
+        if any(movement.unit_cost_cents is None for movement in movements):
+            raise DomainError(
+                "INVENTORY_COST_REQUIRED",
+                "Ingresa el costo unitario antes de publicar la entrada.",
+                status_code=409,
+                field="movements",
+            )
+    elif document.document_type in ("consumption", "adjustment_out"):
+        for movement in movements:
+            if movement.unit_cost_cents is None:
+                unit_cost = repository.weighted_average_unit_cost(
+                    session,
+                    movement.warehouse_id,
+                    movement.resource_id,
+                    exclude_document_id=document.id,
+                )
+                if unit_cost is None:
+                    raise DomainError(
+                        "INVENTORY_COST_UNAVAILABLE",
+                        "No existe un costo publicado para valorar esta salida.",
+                        status_code=409,
+                        field="movements",
+                    )
+                movement.unit_cost_cents = unit_cost
+            movement.total_cost_cents = movement_total_cents(
+                movement.unit_cost_cents, movement.quantity_delta
+            )
+    elif document.document_type in ("transfer", "return"):
+        by_resource: dict[UUID, list[InventoryMovement]] = defaultdict(list)
+        for movement in movements:
+            by_resource[movement.resource_id].append(movement)
+        for resource_movements in by_resource.values():
+            source = next(movement for movement in resource_movements if movement.quantity_delta < 0)
+            unit_cost = source.unit_cost_cents or repository.weighted_average_unit_cost(
+                session,
+                source.warehouse_id,
+                source.resource_id,
+                exclude_document_id=document.id,
+            )
+            if unit_cost is None:
+                raise DomainError(
+                    "INVENTORY_COST_UNAVAILABLE",
+                    "No existe un costo publicado para valorar el traslado.",
+                    status_code=409,
+                    field="movements",
+                )
+            for movement in resource_movements:
+                movement.unit_cost_cents = unit_cost
+                movement.total_cost_cents = movement_total_cents(
+                    unit_cost, movement.quantity_delta
+                )
+    session.flush()
 
     before = document_snapshot(session, document)
     document.status = "posted"

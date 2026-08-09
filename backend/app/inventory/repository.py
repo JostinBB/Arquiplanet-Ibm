@@ -12,6 +12,7 @@ from app.inventory.models import (
 )
 from app.projects.models import Unit
 from app.resources.models import Resource
+from app.inventory.calculator import weighted_average_cents
 
 
 PUBLISHED_STATUSES = ("posted", "reversed")
@@ -220,6 +221,33 @@ def published_balance(
         )
     )
     return Decimal(value)
+
+
+def weighted_average_unit_cost(
+    session: Session,
+    warehouse_id: UUID,
+    resource_id: UUID,
+    *,
+    exclude_document_id: UUID,
+) -> int | None:
+    rows = session.execute(
+        select(
+            InventoryMovement.quantity_delta,
+            InventoryMovement.unit_cost_cents,
+        )
+        .join(InventoryDocument, InventoryDocument.id == InventoryMovement.document_id)
+        .where(
+            InventoryDocument.status.in_(PUBLISHED_STATUSES),
+            InventoryMovement.warehouse_id == warehouse_id,
+            InventoryMovement.resource_id == resource_id,
+            InventoryMovement.document_id != exclude_document_id,
+            InventoryMovement.unit_cost_cents.is_not(None),
+        )
+        .order_by(InventoryDocument.posted_at, InventoryMovement.id)
+    ).all()
+    return weighted_average_cents(
+        (Decimal(row.quantity_delta), int(row.unit_cost_cents)) for row in rows
+    )
 
 
 def list_balances(
