@@ -11,6 +11,7 @@ node_modules/
 dist/
 playwright-report/
 test-results/
+output/playwright/
 *.db
 *.sqlite
 *.sqlite3
