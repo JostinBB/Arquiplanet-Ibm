@@ -706,7 +706,7 @@ git commit -m "feat: add document trash and project lifecycle"
 - Create: `scripts/restore-local.ps1`
 - Create: `backend/tests/test_document_deployment.py`
 
-- [ ] **Step 1: Escribir prueba roja de configuración desplegable**
+- [x] **Step 1: Escribir prueba roja de configuración desplegable**
 
 La prueba debe parsear Compose/Nginx/Dockerfile y exigir:
 
@@ -716,7 +716,7 @@ La prueba debe parsear Compose/Nginx/Dockerfile y exigir:
 - Nginx `client_max_body_size 2048m`, `proxy_request_buffering off`, timeouts de carga y descarga de al menos 3600 s;
 - scripts que respalden PostgreSQL y volumen en el mismo directorio fechado y escriban checksums.
 
-- [ ] **Step 2: Ejecutar y confirmar RED**
+- [x] **Step 2: Ejecutar y confirmar RED**
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/test_document_deployment.py -q
@@ -724,7 +724,7 @@ La prueba debe parsear Compose/Nginx/Dockerfile y exigir:
 
 Expected: falta volumen/configuración.
 
-- [ ] **Step 3: Implementar volumen y permisos**
+- [x] **Step 3: Implementar volumen y permisos**
 
 En Compose:
 
@@ -744,7 +744,7 @@ volumes:
 
 Crear `/data/project-files/{objects,staging,quarantine}` con propiedad del usuario no-root en la imagen.
 
-- [ ] **Step 4: Implementar backup y restore coherentes**
+- [x] **Step 4: Implementar backup y restore coherentes**
 
 `backup-local.ps1 -OutputDirectory <ruta>` debe:
 
@@ -769,7 +769,7 @@ docker compose exec backend python -c "from pathlib import Path; assert Path('/d
 
 Expected: servicios healthy y volumen sigue presente tras reiniciar backend.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```powershell
 git add docker-compose.yml backend/Dockerfile frontend/nginx.conf .env.example scripts backend/tests/test_document_deployment.py

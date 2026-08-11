@@ -23,6 +23,11 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-arquiplanet}:${POSTGRES_PASSWORD:-arquiplanet_local}@db:5432/${POSTGRES_DB:-arquiplanet}
       CORS_ORIGINS: http://localhost:${FRONTEND_PORT:-5173}
       SEED_DEMO: ${SEED_DEMO:-true}
+      DOCUMENT_STORAGE_ROOT: /data/project-files
+      DOCUMENT_MAX_FILE_BYTES: ${DOCUMENT_MAX_FILE_BYTES:-2147483648}
+      DOCUMENT_TRASH_RETENTION_DAYS: ${DOCUMENT_TRASH_RETENTION_DAYS:-30}
+    volumes:
+      - project_files_data:/data/project-files
     depends_on:
       db:
         condition: service_healthy
@@ -52,3 +57,4 @@ services:
 
 volumes:
   postgres_data:
+  project_files_data:
