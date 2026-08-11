@@ -26,6 +26,8 @@ from app.schedules import service as schedule_service
 from app.schedules.schemas import WorkCalendarCreate
 from app.templates import service as template_service
 from app.inventory.models import InventoryDocument, WarehouseProject
+from app.documents import lifecycle as document_lifecycle
+from app.documents.storage import DocumentStorage
 from app.execution.models import DailyReport
 from app.budgets.models import Budget
 from app.schedules import repository as schedule_repository
@@ -269,7 +271,7 @@ def archive_project(session: Session, project_id: UUID, correlation_id: UUID) ->
     return project
 
 
-def delete_project(session: Session, project_id: UUID, correlation_id: UUID) -> None:
+def _delete_project_data(session: Session, project_id: UUID, correlation_id: UUID) -> None:
     project = require_project(
         session,
         project_id,
@@ -350,6 +352,7 @@ def delete_project(session: Session, project_id: UUID, correlation_id: UUID) -> 
         )
         .values(project_id=None)
     )
+    document_lifecycle.delete_project_document_catalog(session, project_id)
     session.delete(project)
     session.flush()
     write_audit_event(
@@ -362,6 +365,32 @@ def delete_project(session: Session, project_id: UUID, correlation_id: UUID) -> 
         correlation_id=correlation_id,
     )
     session.commit()
+
+
+def delete_project(
+    session: Session,
+    storage: DocumentStorage,
+    project_id: UUID,
+    correlation_id: UUID,
+) -> None:
+    require_project(
+        session,
+        project_id,
+        include_archived=True,
+        for_update=True,
+    )
+    prepared = document_lifecycle.prepare_project_deletion(
+        session,
+        storage,
+        project_id,
+    )
+    try:
+        _delete_project_data(session, project_id, correlation_id)
+    except Exception:
+        session.rollback()
+        document_lifecycle.restore_project_deletion(storage, prepared)
+        raise
+    document_lifecycle.finalize_project_deletion(storage, prepared)
 
 
 def create_unit(session: Session, data: UnitCreate, correlation_id: UUID) -> Unit:

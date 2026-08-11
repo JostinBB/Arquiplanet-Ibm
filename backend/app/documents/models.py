@@ -47,6 +47,8 @@ class ProjectFolder(Base, TimestampMixin, VersionMixin):
             name="fk_project_folders_parent_scope",
             ondelete="RESTRICT",
             use_alter=True,
+            deferrable=True,
+            initially="DEFERRED",
         ),
         CheckConstraint(
             "(deleted_at IS NULL AND purge_after IS NULL) OR "
@@ -92,6 +94,8 @@ class ProjectDocument(Base, TimestampMixin, VersionMixin):
             ["project_folders.id", "project_folders.project_id", "project_folders.category_id"],
             name="fk_project_documents_folder_scope",
             ondelete="RESTRICT",
+            deferrable=True,
+            initially="DEFERRED",
         ),
         CheckConstraint(
             "(deleted_at IS NULL AND purge_after IS NULL) OR "
@@ -165,6 +169,7 @@ class DocumentTag(Base):
     __tablename__ = "document_tags"
     __table_args__ = (
         UniqueConstraint("project_id", "normalized_name", name="uq_document_tags_project_name"),
+        UniqueConstraint("id", "project_id", name="uq_document_tags_id_project"),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
@@ -178,10 +183,21 @@ class DocumentTag(Base):
 
 class ProjectDocumentTag(Base):
     __tablename__ = "project_document_tags"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["document_id", "project_id"],
+            ["project_documents.id", "project_documents.project_id"],
+            name="fk_project_document_tags_document_scope",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["tag_id", "project_id"],
+            ["document_tags.id", "document_tags.project_id"],
+            name="fk_project_document_tags_tag_scope",
+            ondelete="CASCADE",
+        ),
+    )
 
-    document_id: Mapped[UUID] = mapped_column(
-        ForeignKey("project_documents.id", ondelete="CASCADE"), primary_key=True
-    )
-    tag_id: Mapped[UUID] = mapped_column(
-        ForeignKey("document_tags.id", ondelete="CASCADE"), primary_key=True
-    )
+    document_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    tag_id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    project_id: Mapped[UUID] = mapped_column(Uuid, nullable=False)

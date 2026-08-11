@@ -77,6 +77,26 @@ def test_model_registry_contains_all_domain_tables():
     assert EXPECTED_TABLES <= set(Base.metadata.tables)
 
 
+def test_document_tag_bridge_enforces_same_project_on_both_parents():
+    bridge = Base.metadata.tables["project_document_tags"]
+    tags = Base.metadata.tables["document_tags"]
+
+    assert "project_id" in bridge.c
+    foreign_column_sets = {
+        tuple(column.name for column in constraint.columns)
+        for constraint in bridge.foreign_key_constraints
+    }
+    assert foreign_column_sets == {
+        ("document_id", "project_id"),
+        ("tag_id", "project_id"),
+    }
+    assert any(
+        constraint.name == "uq_document_tags_id_project"
+        and {column.name for column in constraint.columns} == {"id", "project_id"}
+        for constraint in tags.constraints
+    )
+
+
 def test_project_foundation_models_are_normalized_and_exact():
     tables = Base.metadata.tables
     projects = tables["projects"]
@@ -214,6 +234,18 @@ def test_library_migration_creates_and_drops_the_schema(tmp_path):
         if constraint["name"] == "ck_apus_scope_project"
     }
     assert scope_checks == {"ck_apus_scope_project": SCOPE_PROJECT_CHECK}
+    bridge_columns = {
+        column["name"] for column in inspector.get_columns("project_document_tags")
+    }
+    bridge_foreign_keys = {
+        tuple(foreign_key["constrained_columns"])
+        for foreign_key in inspector.get_foreign_keys("project_document_tags")
+    }
+    assert "project_id" in bridge_columns
+    assert bridge_foreign_keys == {
+        ("document_id", "project_id"),
+        ("tag_id", "project_id"),
+    }
 
     command.downgrade(config, "base")
     assert not (EXPECTED_TABLES & set(inspect(engine).get_table_names()))
@@ -243,7 +275,7 @@ def test_scope_project_constraint_is_applied_by_successor_migration(tmp_path):
     }
     assert after_head == {"ck_apus_scope_project": SCOPE_PROJECT_CHECK}
     with engine.connect() as connection:
-        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0010"
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0011"
 
     command.upgrade(config, "head")
     final_checks = {

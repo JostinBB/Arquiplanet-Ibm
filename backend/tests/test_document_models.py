@@ -73,7 +73,9 @@ def test_document_model_registry_contains_normalized_tables():
     assert set(tables["document_tags"].c.keys()) == {
         "id", "project_id", "name", "normalized_name", "created_at",
     }
-    assert set(tables["project_document_tags"].c.keys()) == {"document_id", "tag_id"}
+    assert set(tables["project_document_tags"].c.keys()) == {
+        "document_id", "tag_id", "project_id",
+    }
 
 
 def test_document_foreign_keys_have_deliberate_delete_actions():
@@ -267,7 +269,16 @@ def test_project_delete_cascades_document_graph_but_keeps_categories(session: Se
         size_bytes=8,
         sha256="b" * 64,
     )
-    session.add_all((revision, ProjectDocumentTag(document_id=document.id, tag_id=tag.id)))
+    session.add_all(
+        (
+            revision,
+            ProjectDocumentTag(
+                document_id=document.id,
+                tag_id=tag.id,
+                project_id=project.id,
+            ),
+        )
+    )
     session.commit()
     document_id = document.id
     revision_id = revision.id

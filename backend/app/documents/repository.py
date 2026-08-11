@@ -207,11 +207,22 @@ def list_item_references(
                 ProjectDocumentRevision.document_id == ProjectDocument.id,
                 func.lower(ProjectDocumentRevision.original_filename).like(search),
             ).exists()
+            tag_match = (
+                select(ProjectDocumentTag.document_id)
+                .join(DocumentTag, DocumentTag.id == ProjectDocumentTag.tag_id)
+                .where(
+                    ProjectDocumentTag.document_id == ProjectDocument.id,
+                    ProjectDocumentTag.project_id == project_id,
+                    DocumentTag.normalized_name.like(search),
+                )
+                .exists()
+            )
             documents = documents.where(
                 or_(
                     ProjectDocument.normalized_title.like(search),
                     func.lower(func.coalesce(ProjectDocument.description, "")).like(search),
                     revision_match,
+                    tag_match,
                 )
             )
         statements.append(documents)
@@ -449,3 +460,104 @@ def list_revisions_for_documents(
     for revision in revisions:
         result[revision.document_id].append(revision)
     return result
+
+
+def lock_folders(
+    session: Session,
+    project_id: UUID,
+    ids: set[UUID],
+    *,
+    include_deleted: bool,
+) -> list[ProjectFolder]:
+    if not ids:
+        return []
+    statement = select(ProjectFolder).where(
+        ProjectFolder.project_id == project_id,
+        ProjectFolder.id.in_(ids),
+    )
+    if not include_deleted:
+        statement = statement.where(ProjectFolder.deleted_at.is_(None))
+    return list(
+        session.scalars(
+            statement.order_by(ProjectFolder.id).with_for_update(of=ProjectFolder)
+        ).all()
+    )
+
+
+def lock_documents(
+    session: Session,
+    project_id: UUID,
+    ids: set[UUID],
+    *,
+    include_deleted: bool,
+) -> list[ProjectDocument]:
+    if not ids:
+        return []
+    statement = select(ProjectDocument).where(
+        ProjectDocument.project_id == project_id,
+        ProjectDocument.id.in_(ids),
+    )
+    if not include_deleted:
+        statement = statement.where(ProjectDocument.deleted_at.is_(None))
+    return list(
+        session.scalars(
+            statement.order_by(ProjectDocument.id).with_for_update(of=ProjectDocument)
+        ).all()
+    )
+
+
+def list_project_folders(
+    session: Session, project_id: UUID, *, include_deleted: bool
+) -> list[ProjectFolder]:
+    statement = select(ProjectFolder).where(ProjectFolder.project_id == project_id)
+    if not include_deleted:
+        statement = statement.where(ProjectFolder.deleted_at.is_(None))
+    return list(session.scalars(statement.order_by(ProjectFolder.id)).all())
+
+
+def list_project_documents(
+    session: Session, project_id: UUID, *, include_deleted: bool
+) -> list[ProjectDocument]:
+    statement = select(ProjectDocument).where(ProjectDocument.project_id == project_id)
+    if not include_deleted:
+        statement = statement.where(ProjectDocument.deleted_at.is_(None))
+    return list(session.scalars(statement.order_by(ProjectDocument.id)).all())
+
+
+def list_project_revisions(
+    session: Session, project_id: UUID
+) -> list[ProjectDocumentRevision]:
+    return list(
+        session.scalars(
+            select(ProjectDocumentRevision)
+            .join(ProjectDocument, ProjectDocument.id == ProjectDocumentRevision.document_id)
+            .where(ProjectDocument.project_id == project_id)
+            .order_by(ProjectDocumentRevision.id)
+        ).all()
+    )
+
+
+def tags_by_normalized_names(
+    session: Session, project_id: UUID, names: set[str]
+) -> dict[str, DocumentTag]:
+    if not names:
+        return {}
+    return {
+        tag.normalized_name: tag
+        for tag in session.scalars(
+            select(DocumentTag).where(
+                DocumentTag.project_id == project_id,
+                DocumentTag.normalized_name.in_(names),
+            )
+        ).all()
+    }
+
+
+def document_tag_links(session: Session, document_id: UUID) -> list[ProjectDocumentTag]:
+    return list(
+        session.scalars(
+            select(ProjectDocumentTag).where(
+                ProjectDocumentTag.document_id == document_id
+            )
+        ).all()
+    )

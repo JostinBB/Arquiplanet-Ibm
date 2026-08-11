@@ -603,7 +603,7 @@ git commit -m "feat: export selected project files as zip"
 - Create: `backend/tests/test_document_lifecycle.py`
 - Modify: `backend/tests/test_projects.py`
 
-- [ ] **Step 1: Escribir pruebas rojas de mutaciones y papelera**
+- [x] **Step 1: Escribir pruebas rojas de mutaciones y papelera**
 
 Fijar endpoints:
 
@@ -633,7 +633,7 @@ Probar:
 - un error al preparar almacenamiento impide borrar el proyecto;
 - escrituras concurrentes usan locks `Project → Folder → Document` sin orden inverso.
 
-- [ ] **Step 2: Ejecutar y confirmar RED**
+- [x] **Step 2: Ejecutar y confirmar RED**
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/test_document_lifecycle.py tests/test_projects.py -q
@@ -641,11 +641,11 @@ Probar:
 
 Expected: rutas y lifecycle ausentes.
 
-- [ ] **Step 3: Implementar tags y operaciones masivas**
+- [x] **Step 3: Implementar tags y operaciones masivas**
 
 Normalizar tags NFKC/casefold, máximo 20 por documento y 60 caracteres por tag. Bloquear las filas objetivo en orden UUID estable. Validar todo el lote antes de aplicar cambios. Escribir un evento audit por documento/folder afectado y un evento resumen con el mismo `correlation_id`.
 
-- [ ] **Step 4: Implementar papelera sin mover bytes**
+- [x] **Step 4: Implementar papelera sin mover bytes**
 
 Al enviar a papelera, actualizar `deleted_at` y `purge_after` en todo el subárbol sin cambiar `parent_id` ni `folder_id`; los bytes conservan claves opacas. La lista normal excluye cualquier elemento cuyo ancestro esté en papelera. La vista papelera presenta solo raíces de cada grupo para evitar doble selección accidental.
 
@@ -657,7 +657,7 @@ now >= purge_after
 
 No crear un job automático en esta entrega.
 
-- [ ] **Step 5: Integrar eliminación de proyecto con cuarentena compensable**
+- [x] **Step 5: Integrar eliminación de proyecto con cuarentena compensable**
 
 En `lifecycle.py` definir:
 
@@ -677,7 +677,7 @@ def finalize_project_deletion(storage, prepared) -> None:
 
 Completar `prepare_project_deletion` con cuerpo real en implementación; la firma del plan se fija sin simular su lógica. Modificar `projects.router.delete_project` para inyectar `storage: Annotated[DocumentStorage, Depends(get_document_storage)]` y pasarlo explícitamente a `projects.service.delete_project`. El servicio prepara cuarentena antes de `session.delete`, hace un único commit para datos, restaura cuarentena ante rollback y purga después del commit. Mantener intactas las protecciones existentes de ejecución oficial, cronograma oficial e inventario publicado.
 
-- [ ] **Step 6: Ejecutar focales y regresión de integridad**
+- [x] **Step 6: Ejecutar focales y regresión de integridad**
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/test_document_lifecycle.py tests/test_projects.py tests/test_schedules.py tests/test_inventory.py -q
@@ -685,7 +685,7 @@ Completar `prepare_project_deletion` con cuerpo real en implementación; la firm
 
 Expected: todas pasan y la prueba de borrado verifica DB y filesystem.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```powershell
 git add backend/app/documents backend/app/projects/router.py backend/app/projects/service.py backend/tests/test_document_lifecycle.py backend/tests/test_projects.py

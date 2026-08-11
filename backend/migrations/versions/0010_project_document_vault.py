@@ -85,6 +85,8 @@ def upgrade() -> None:
             ["project_folders.id", "project_folders.project_id", "project_folders.category_id"],
             name="fk_project_folders_parent_scope",
             ondelete="RESTRICT",
+            deferrable=True,
+            initially="DEFERRED",
         ),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint(
@@ -142,6 +144,8 @@ def upgrade() -> None:
             ["project_folders.id", "project_folders.project_id", "project_folders.category_id"],
             name="fk_project_documents_folder_scope",
             ondelete="RESTRICT",
+            deferrable=True,
+            initially="DEFERRED",
         ),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("id", "project_id", name="uq_project_documents_id_project"),

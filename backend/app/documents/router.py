@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile, status
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
@@ -16,10 +16,15 @@ from app.documents.storage import DocumentStorage
 from app.documents.schemas import (
     DocumentCategoryRead,
     DocumentArchiveSelection,
+    DocumentBulkMove,
+    DocumentBulkSelection,
     DocumentItemPage,
+    DocumentMutationRead,
     DocumentRevisionRead,
     DocumentUploadRead,
+    DocumentTrashPage,
     ProjectDocumentRead,
+    ProjectDocumentUpdate,
     ProjectFolderCreate,
     ProjectFolderRead,
     ProjectFolderUpdate,
@@ -37,7 +42,13 @@ def _chunks(storage: DocumentStorage, storage_key: str):
             yield chunk
 
 
-def _download_response(storage: DocumentStorage, revision, *, inline: bool = False):
+def _download_response(
+    storage: DocumentStorage,
+    revision,
+    *,
+    inline: bool = False,
+    media_type: str | None = None,
+):
     if not storage.exists(revision.storage_key):
         from app.core.errors import DomainError
 
@@ -48,7 +59,7 @@ def _download_response(storage: DocumentStorage, revision, *, inline: bool = Fal
         )
     return StreamingResponse(
         _chunks(storage, revision.storage_key),
-        media_type=revision.media_type,
+        media_type=media_type or revision.media_type,
         headers={
             "Content-Length": str(revision.size_bytes),
             "Content-Disposition": service.content_disposition(
@@ -234,6 +245,93 @@ def add_revision(
     )
 
 
+@router.post("/bulk/move", response_model=DocumentMutationRead)
+def bulk_move(
+    project_id: UUID,
+    data: DocumentBulkMove,
+    request: Request,
+    session: SessionDependency,
+):
+    return service.bulk_move(
+        session, project_id, data, request.state.correlation_id
+    )
+
+
+@router.post("/trash", response_model=DocumentMutationRead)
+def trash_selection(
+    project_id: UUID,
+    data: DocumentBulkSelection,
+    request: Request,
+    session: SessionDependency,
+):
+    return service.trash_selection(
+        session, project_id, data, request.state.correlation_id
+    )
+
+
+@router.post("/restore", response_model=DocumentMutationRead)
+def restore_selection(
+    project_id: UUID,
+    data: DocumentBulkSelection,
+    request: Request,
+    session: SessionDependency,
+):
+    return service.restore_selection(
+        session, project_id, data, request.state.correlation_id
+    )
+
+
+@router.get("/trash", response_model=DocumentTrashPage)
+def list_trash(
+    project_id: UUID,
+    session: SessionDependency,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    return service.list_trash(
+        session, project_id, limit=limit, offset=offset
+    )
+
+
+@router.delete(
+    "/trash/{kind}/{item_id}", status_code=status.HTTP_204_NO_CONTENT
+)
+def purge_trash_item(
+    project_id: UUID,
+    kind: Literal["folder", "document"],
+    item_id: UUID,
+    request: Request,
+    session: SessionDependency,
+    storage: StorageDependency,
+) -> Response:
+    service.purge_trash_item(
+        session,
+        storage,
+        project_id,
+        kind,
+        item_id,
+        request.state.correlation_id,
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.patch("/documents/{document_id}", response_model=ProjectDocumentRead)
+def update_document(
+    project_id: UUID,
+    document_id: UUID,
+    data: ProjectDocumentUpdate,
+    request: Request,
+    session: SessionDependency,
+):
+    return service.update_document(
+        session,
+        project_id,
+        document_id,
+        data,
+        request.state.correlation_id,
+    )
+
+
 @router.get("/documents/{document_id}", response_model=ProjectDocumentRead)
 def get_document(project_id: UUID, document_id: UUID, session: SessionDependency):
     return service.get_document_detail(session, project_id, document_id)
@@ -302,4 +400,9 @@ def preview_revision(
             "Este formato se puede descargar, pero no previsualizar.",
             status_code=415,
         )
-    return _download_response(storage, revision, inline=True)
+    return _download_response(
+        storage,
+        revision,
+        inline=True,
+        media_type=service.canonical_preview_media_type(revision, preview_kind),
+    )

@@ -17,8 +17,10 @@ from app.projects.models import Project
 
 
 @pytest.fixture
-def vault_client(client: TestClient, tmp_path: Path):
-    storage = LocalDocumentStorage(tmp_path / "vault")
+def vault_client(client: TestClient, tmp_path: Path, request):
+    storage = LocalDocumentStorage(
+        tmp_path.parent / f"v{abs(hash(request.node.nodeid)) & 0xFFFF:x}"
+    )
     client.app.dependency_overrides[get_document_storage] = lambda: storage
     yield client, storage
     client.app.dependency_overrides.pop(get_document_storage, None)
@@ -151,6 +153,56 @@ def test_safe_preview_and_technical_download_policy(vault_client, session: Sessi
     assert preview.headers["x-content-type-options"] == "nosniff"
     assert blocked.status_code == 415
     assert blocked.json()["error"]["code"] == "DOCUMENT_PREVIEW_UNAVAILABLE"
+
+
+def test_preview_uses_server_verified_media_type_not_multipart_header(vault_client, session: Session):
+    client, _storage = vault_client
+    project = _project(session, "UP-8")
+    category = _category(session)
+    uploaded = _upload(
+        client,
+        project.id,
+        category.id,
+        "Seguro.pdf",
+        b"%PDF-1.7\nverified",
+        "text/html",
+    ).json()
+
+    preview = client.get(
+        f"/api/v1/projects/{project.id}/documents/documents/{uploaded['document']['id']}"
+        f"/revisions/{uploaded['revision']['id']}/preview"
+    )
+
+    assert preview.status_code == 200
+    assert preview.headers["content-type"].startswith("application/pdf")
+
+
+def test_response_build_failure_before_commit_does_not_leave_database_or_object(
+    vault_client, session: Session, monkeypatch
+):
+    from app.documents import service
+
+    client, storage = vault_client
+    project = _project(session, "UP-9")
+    category = _category(session)
+    monkeypatch.setattr(
+        service,
+        "document_read",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("serialize")),
+    )
+
+    with pytest.raises(RuntimeError, match="serialize"):
+        _upload(
+            client,
+            project.id,
+            category.id,
+            "Fallido.pdf",
+            b"%PDF-1.7\nrollback",
+        )
+
+    session.expire_all()
+    assert session.scalar(select(func.count(ProjectDocument.id))) == 0
+    assert [path for path in (storage.root / "objects").rglob("*") if path.is_file()] == []
 
 
 def test_upload_rejects_blocked_empty_and_cross_project_revision(vault_client, session: Session):

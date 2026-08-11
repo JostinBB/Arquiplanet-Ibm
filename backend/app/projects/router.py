@@ -6,6 +6,8 @@ from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_session
+from app.documents.dependencies import get_document_storage
+from app.documents.storage import DocumentStorage
 from app.projects import repository, service
 from app.projects import dashboard as dashboard_service
 from app.projects.schemas import (
@@ -23,6 +25,7 @@ from app.projects.schemas import (
 project_router = APIRouter(prefix="/projects", tags=["projects"])
 unit_router = APIRouter(prefix="/units", tags=["units"])
 SessionDependency = Annotated[Session, Depends(get_session)]
+StorageDependency = Annotated[DocumentStorage, Depends(get_document_storage)]
 
 
 @project_router.post("", response_model=ProjectRead, status_code=status.HTTP_201_CREATED)
@@ -80,8 +83,18 @@ def archive_project(project_id: UUID, request: Request, session: SessionDependen
 
 
 @project_router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_project(project_id: UUID, request: Request, session: SessionDependency) -> Response:
-    service.delete_project(session, project_id, request.state.correlation_id)
+def delete_project(
+    project_id: UUID,
+    request: Request,
+    session: SessionDependency,
+    storage: StorageDependency,
+) -> Response:
+    service.delete_project(
+        session,
+        storage,
+        project_id,
+        request.state.correlation_id,
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
