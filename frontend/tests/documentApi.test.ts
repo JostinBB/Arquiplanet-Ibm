@@ -2,8 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   downloadAllProjectDocuments,
+  bulkMoveProjectDocuments,
   downloadProjectDocument,
   downloadProjectDocumentSelection,
+  getProjectDocumentTrash,
+  purgeProjectDocumentTrashItem,
+  restoreProjectDocuments,
+  trashProjectDocuments,
+  updateProjectDocument,
   uploadProjectDocument,
 } from "../src/modules/documents/documentApi";
 import { triggerDocumentDownload } from "../src/modules/documents/documentDownload";
@@ -185,5 +191,42 @@ describe("cliente de archivos por proyecto", () => {
     expect(selectionInit.body).toBe(JSON.stringify({ document_ids: ["documento-1"], folder_ids: [], include_history: false }));
     expect(new Headers(selectionInit.headers).get("Content-Type")).toBe("application/json");
     expect(fetchMock.mock.calls[1][0]).toBe("/api/v1/projects/obra-1/documents/download-all.zip?include_history=true");
+  });
+
+  it("envía edición, movimientos y papelera con las versiones leídas y la obra explícita", async () => {
+    const fetchMock = vi.fn().mockImplementation((_url: string, init: RequestInit) => {
+      if (init.method === "DELETE") return Promise.resolve(new Response(null, { status: 204 }));
+      return Promise.resolve(new Response(JSON.stringify({
+        document_count: 1, folder_count: 1, items: [], total: 0, limit: 25, offset: 10,
+      }), { status: 200 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const selection = {
+      document_ids: ["documento-1"],
+      folder_ids: ["carpeta-1"],
+      row_versions: { "documento-1": 4, "carpeta-1": 2 },
+    };
+
+    await updateProjectDocument("obra-1", "documento-1", {
+      name: "Plano revisado", description: null, category_id: "categoria-2", tag_names: ["BIM"], row_version: 4,
+    });
+    await bulkMoveProjectDocuments("obra-1", { ...selection, category_id: "categoria-2", folder_id: "destino-1" });
+    await trashProjectDocuments("obra-1", selection);
+    await restoreProjectDocuments("obra-1", selection);
+    await getProjectDocumentTrash("obra-1", { limit: 25, offset: 10 });
+    await purgeProjectDocumentTrashItem("obra-1", "document", "documento-1");
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "/api/v1/projects/obra-1/documents/documents/documento-1",
+      "/api/v1/projects/obra-1/documents/bulk/move",
+      "/api/v1/projects/obra-1/documents/trash",
+      "/api/v1/projects/obra-1/documents/restore",
+      "/api/v1/projects/obra-1/documents/trash?limit=25&offset=10",
+      "/api/v1/projects/obra-1/documents/trash/document/documento-1",
+    ]);
+    const [, moveInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+    const [, trashInit] = fetchMock.mock.calls[2] as [string, RequestInit];
+    expect(moveInit.body).toBe(JSON.stringify({ ...selection, category_id: "categoria-2", folder_id: "destino-1" }));
+    expect(trashInit.body).toBe(JSON.stringify(selection));
   });
 });

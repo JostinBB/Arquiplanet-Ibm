@@ -386,3 +386,32 @@ export interface DocumentArchiveSelection {
   folder_ids: string[];
   include_history: boolean;
 }
+
+export interface DocumentBulkSelection {
+  document_ids: string[];
+  folder_ids: string[];
+  row_versions: Record<string, number>;
+}
+
+export interface DocumentBulkMove extends DocumentBulkSelection {
+  category_id: string;
+  folder_id?: string | null;
+}
+
+export interface DocumentMutationResult {
+  document_count: number;
+  folder_count: number;
+}
+
+export interface DocumentTrashItem {
+  kind: "folder" | "document";
+  folder: ProjectFolder | null;
+  document: ProjectDocument | null;
+}
+
+export interface DocumentTrashPage {
+  items: DocumentTrashItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}

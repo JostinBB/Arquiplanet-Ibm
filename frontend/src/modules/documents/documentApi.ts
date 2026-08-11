@@ -8,9 +8,13 @@ import {
 } from "../../shared/api";
 import type {
   DocumentArchiveSelection,
+  DocumentBulkMove,
+  DocumentBulkSelection,
   DocumentCategory,
   DocumentItemPage,
+  DocumentMutationResult,
   DocumentRevision,
+  DocumentTrashPage,
   DocumentUploadResult,
   ProjectDocument,
   ProjectFolder,
@@ -49,6 +53,15 @@ export interface ProjectDocumentRevisionUploadInput {
 }
 
 export type ProjectDocumentUploadOutcome = DocumentUploadResult | { canceled: true };
+
+export interface ProjectDocumentUpdateInput {
+  name?: string;
+  description?: string | null;
+  folder_id?: string | null;
+  category_id?: string | null;
+  tag_names?: string[];
+  row_version: number;
+}
 
 function queryString(values: Record<string, string | number | boolean | null | undefined>): string {
   const query = new URLSearchParams();
@@ -173,6 +186,14 @@ export function getProjectDocumentRevisions(projectId: string, documentId: strin
   return api.get(`/projects/${projectId}/documents/documents/${documentId}/revisions`);
 }
 
+export function updateProjectDocument(
+  projectId: string,
+  documentId: string,
+  input: ProjectDocumentUpdateInput,
+): Promise<ProjectDocument> {
+  return api.patch(`/projects/${projectId}/documents/documents/${documentId}`, input);
+}
+
 export function uploadProjectDocument(input: ProjectDocumentUploadInput): Promise<ProjectDocumentUploadOutcome> {
   const form = new FormData();
   form.set("file", input.file);
@@ -231,4 +252,40 @@ export function downloadAllProjectDocuments(projectId: string, includeHistory = 
   return requestBlobWithName(
     `/projects/${projectId}/documents/download-all.zip${queryString({ include_history: includeHistory })}`,
   );
+}
+
+export function bulkMoveProjectDocuments(
+  projectId: string,
+  input: DocumentBulkMove,
+): Promise<DocumentMutationResult> {
+  return api.post(`/projects/${projectId}/documents/bulk/move`, input);
+}
+
+export function trashProjectDocuments(
+  projectId: string,
+  selection: DocumentBulkSelection,
+): Promise<DocumentMutationResult> {
+  return api.post(`/projects/${projectId}/documents/trash`, selection);
+}
+
+export function restoreProjectDocuments(
+  projectId: string,
+  selection: DocumentBulkSelection,
+): Promise<DocumentMutationResult> {
+  return api.post(`/projects/${projectId}/documents/restore`, selection);
+}
+
+export function getProjectDocumentTrash(
+  projectId: string,
+  pagination: { limit?: number; offset?: number } = {},
+): Promise<DocumentTrashPage> {
+  return api.get(`/projects/${projectId}/documents/trash${queryString(pagination)}`);
+}
+
+export function purgeProjectDocumentTrashItem(
+  projectId: string,
+  kind: "folder" | "document",
+  itemId: string,
+): Promise<void> {
+  return api.delete(`/projects/${projectId}/documents/trash/${kind}/${itemId}`);
 }
