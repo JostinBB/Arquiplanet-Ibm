@@ -1017,7 +1017,7 @@ git commit -m "feat: complete document vault workflows"
 - Modify: `frontend/playwright.config.ts`
 - Create: `backend/tests/test_documents_e2e_support.py`
 
-- [ ] **Step 1: Escribir el E2E rojo de una obra real**
+- [x] **Step 1: Escribir el E2E rojo de una obra real**
 
 El test debe:
 
@@ -1034,7 +1034,7 @@ El test debe:
 11. mover a papelera, restaurar y confirmar visibilidad;
 12. recargar la página y comprobar persistencia.
 
-- [ ] **Step 2: Ejecutar y confirmar RED funcional**
+- [x] **Step 2: Ejecutar y confirmar RED funcional**
 
 ```powershell
 docker compose up -d --build
@@ -1044,7 +1044,7 @@ docker compose run --rm frontend npm run e2e -- frontend/e2e/documents.spec.ts
 
 Expected: inicialmente falla en el primer comportamiento todavía no reconciliado; el fallo debe señalar producto/UI, no ausencia del browser.
 
-- [ ] **Step 3: Corregir exclusivamente defectos descubiertos por E2E**
+- [x] **Step 3: Corregir exclusivamente defectos descubiertos por E2E**
 
 Aplicar ciclo TDD en el test unitario/backend correspondiente antes de cada fix. No ampliar el alcance. Verificar en DevTools/Playwright que:
 
@@ -1054,7 +1054,7 @@ Aplicar ciclo TDD en el test unitario/backend correspondiente antes de cada fix.
 - no se filtran rutas físicas en red/DOM;
 - la UI sigue operable a 390×844 y 1440×900.
 
-- [ ] **Step 4: Ejecutar E2E y captura visual**
+- [x] **Step 4: Ejecutar E2E y captura visual**
 
 ```powershell
 docker compose run --rm frontend npm run e2e -- frontend/e2e/documents.spec.ts
@@ -1062,7 +1062,7 @@ docker compose run --rm frontend npm run e2e -- frontend/e2e/documents.spec.ts
 
 Expected: Playwright verde en Chromium. Guardar screenshots/traces solo en directorios ignorados de salida, no en el commit.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git add frontend/e2e/documents.spec.ts frontend/e2e/fixtures frontend/playwright.config.ts backend/tests/test_documents_e2e_support.py
@@ -1103,7 +1103,7 @@ DocumentCategory 1 ── * ProjectDocument
 
 Añadir secuencias de carga atómica, revisión automática y eliminación con cuarentena. No afirmar que bytes viven en PostgreSQL.
 
-- [ ] **Step 2: Ajustar scripts de demo**
+- [x] **Step 2: Ajustar scripts de demo**
 
 `INICIAR-DEMO.bat` debe crear/arrancar servicios, migrar a `0010`, sembrar catálogos, esperar healthchecks y abrir la app. `DETENER-DEMO.bat` debe usar `docker compose stop`, no `down -v`, para conservar base y archivos.
 
