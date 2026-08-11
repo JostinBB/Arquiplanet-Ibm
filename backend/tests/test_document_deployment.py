@@ -1,4 +1,8 @@
 from pathlib import Path
+import shutil
+import subprocess
+
+import pytest
 
 
 def _root() -> Path:
@@ -35,14 +39,16 @@ def test_local_backup_and_restore_scripts_keep_database_and_volume_together() ->
     backup = (scripts / "backup-local.ps1").read_text(encoding="utf-8")
     restore = (scripts / "restore-local.ps1").read_text(encoding="utf-8")
 
-    assert "[System.IO.Path]::IsPathFullyQualified" in backup
+    assert "[System.IO.Path]::IsPathFullyQualified" not in backup
+    assert "[System.UriKind]::Absolute" in backup
     assert "pg_dump" in backup
     assert "project_files_data" in backup
     assert "--volumes-from" in backup
     assert "manifest.json" in backup
     assert "Get-FileHash" in backup
 
-    assert "[System.IO.Path]::IsPathFullyQualified" in restore
+    assert "[System.IO.Path]::IsPathFullyQualified" not in restore
+    assert "[System.UriKind]::Absolute" in restore
     assert "manifest.json" in restore
     assert "Get-FileHash" in restore
     assert "ShouldProcess" in restore
@@ -51,3 +57,41 @@ def test_local_backup_and_restore_scripts_keep_database_and_volume_together() ->
     assert "project_files_data" in restore
     assert "alembic upgrade head" in restore
     assert "docker compose up -d backend frontend" in restore
+
+
+@pytest.mark.parametrize("script_name, parameter_name", [
+    ("backup-local.ps1", "OutputDirectory"),
+    ("restore-local.ps1", "BackupDirectory"),
+])
+def test_local_storage_scripts_reject_relative_paths_on_windows_powershell(
+    script_name: str,
+    parameter_name: str,
+) -> None:
+    powershell = shutil.which("powershell")
+    if powershell is None:
+        pytest.skip("Windows PowerShell no está disponible en este entorno.")
+
+    script = _root() / "scripts" / script_name
+    completed = subprocess.run(
+        [
+            powershell,
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(script),
+            f"-{parameter_name}",
+            "ruta-relativa",
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+
+    output = completed.stdout + completed.stderr
+    assert completed.returncode != 0
+    assert "debe ser una ruta absoluta" in output
+    assert "IsPathFullyQualified" not in output

@@ -6,8 +6,18 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+function Test-FullyQualifiedFilePath([string]$PathValue) {
+    try {
+        $absoluteUri = [System.Uri]::new($PathValue, [System.UriKind]::Absolute)
+        return $absoluteUri.IsFile -and [System.IO.Path]::IsPathRooted($PathValue)
+    }
+    catch {
+        return $false
+    }
+}
+
 function Get-AbsoluteDirectory([string]$PathValue, [string]$ParameterName) {
-    if (-not [System.IO.Path]::IsPathFullyQualified($PathValue)) {
+    if (-not (Test-FullyQualifiedFilePath $PathValue)) {
         throw "$ParameterName debe ser una ruta absoluta."
     }
 
