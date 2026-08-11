@@ -59,6 +59,31 @@ def test_local_backup_and_restore_scripts_keep_database_and_volume_together() ->
     assert "docker compose up -d backend frontend" in restore
 
 
+def test_demo_scripts_start_health_migration_and_stop_without_erasing_data() -> None:
+    root = _root()
+    start = (root / "INICIAR-DEMO.bat").read_text(encoding="utf-8")
+    stop = (root / "DETENER-DEMO.bat").read_text(encoding="utf-8")
+
+    assert "compose up -d --build" in start
+    assert ":wait_for_health" in start
+    assert "MAX_HEALTH_ATTEMPTS=60" in start
+    assert "compose ps -q %%S" in start
+    assert "inspect --format={{.State.Health.Status}}" in start
+    assert 'inspect -f "{{.State.Health.Status}}"' not in start
+    assert "{{if .State.Health}}" not in start
+    assert '"healthy"' in start
+    assert "compose logs --tail=80" in start
+    assert "alembic current" in start
+    assert "0011 (head)" in start
+    assert "alembic upgrade head" in start
+    assert "python -m app.core.seed" in start
+    assert 'start "" "http://localhost:5173"' in start
+
+    assert "compose stop" in stop
+    assert "down" not in stop.lower()
+    assert "-v" not in stop.lower()
+
+
 @pytest.mark.parametrize("script_name, parameter_name", [
     ("backup-local.ps1", "OutputDirectory"),
     ("restore-local.ps1", "BackupDirectory"),
