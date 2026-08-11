@@ -756,7 +756,7 @@ Crear `/data/project-files/{objects,staging,quarantine}` con propiedad del usuar
 
 `restore-local.ps1 -BackupDirectory <ruta>` debe validar manifiesto/checksums, exigir confirmación salvo `-Force`, detener backend/frontend, restaurar DB y volumen, correr Alembic y reiniciar. Nunca usar rutas amplias ni borrados recursivos calculados sin validación.
 
-- [ ] **Step 5: Reconstruir y probar persistencia real**
+- [x] **Step 5: Reconstruir y probar persistencia real**
 
 ```powershell
 docker compose build backend frontend
