@@ -284,3 +284,105 @@ export interface AuditEvent {
   before: Record<string, unknown> | null; after: Record<string, unknown> | null;
   reason: string | null; correlation_id: string; created_at: string;
 }
+
+export type DocumentPreviewKind = "pdf" | "image" | "text";
+
+export interface DocumentCategory {
+  id: string;
+  key: string;
+  name: string;
+  description: string;
+  sort_order: number;
+  folder_count: number;
+  document_count: number;
+}
+
+export interface ProjectFolder {
+  id: string;
+  project_id: string;
+  category_id: string;
+  parent_id: string | null;
+  name: string;
+  deleted_at: string | null;
+  purge_after: string | null;
+  row_version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DocumentTag {
+  id: string;
+  name: string;
+}
+
+export interface DocumentRevision {
+  id: string;
+  revision_number: number;
+  original_filename: string;
+  safe_extension: string;
+  media_type: string;
+  size_bytes: number;
+  sha256: string;
+  note: string | null;
+  uploaded_by: string;
+  created_at: string;
+  preview_kind: DocumentPreviewKind | null;
+}
+
+export interface ProjectDocument {
+  id: string;
+  project_id: string;
+  category_id: string;
+  folder_id: string | null;
+  title: string;
+  description: string | null;
+  deleted_at: string | null;
+  purge_after: string | null;
+  row_version: number;
+  created_at: string;
+  updated_at: string;
+  category: DocumentCategory;
+  current_revision: DocumentRevision;
+  revision_count: number;
+  tags: DocumentTag[];
+}
+
+export interface DocumentItem {
+  kind: "folder" | "document";
+  folder: ProjectFolder | null;
+  document: ProjectDocument | null;
+}
+
+export interface ProjectStorageSummary {
+  used_bytes: number;
+  document_count: number;
+  deleted_count: number;
+}
+
+export interface DocumentItemPage {
+  items: DocumentItem[];
+  total: number;
+  limit: number;
+  offset: number;
+  storage: ProjectStorageSummary;
+}
+
+export interface DocumentUploadResult {
+  document: ProjectDocument;
+  revision: DocumentRevision;
+  is_new_document: boolean;
+  created_revision: boolean;
+  storage: ProjectStorageSummary;
+}
+
+export interface UploadProgress {
+  loaded: number;
+  total: number | null;
+  percent: number | null;
+}
+
+export interface DocumentArchiveSelection {
+  document_ids: string[];
+  folder_ids: string[];
+  include_history: boolean;
+}

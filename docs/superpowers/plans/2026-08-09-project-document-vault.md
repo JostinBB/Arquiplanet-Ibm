@@ -788,7 +788,7 @@ git commit -m "feat: persist and back up project files"
 - Create: `frontend/src/modules/documents/documentDownload.ts`
 - Create: `frontend/tests/documentApi.test.ts`
 
-- [ ] **Step 1: Escribir pruebas rojas del cliente**
+- [x] **Step 1: Escribir pruebas rojas del cliente**
 
 Probar:
 
@@ -799,7 +799,7 @@ Probar:
 - selección ZIP se envía como JSON y un error JSON no se descarga como archivo;
 - todas las rutas incluyen `projectId` explícito.
 
-- [ ] **Step 2: Ejecutar y confirmar RED**
+- [x] **Step 2: Ejecutar y confirmar RED**
 
 ```powershell
 docker compose run --rm frontend npm test -- --run tests/documentApi.test.ts
@@ -807,7 +807,7 @@ docker compose run --rm frontend npm test -- --run tests/documentApi.test.ts
 
 Expected: imports/funciones ausentes o cabecera multipart incorrecta.
 
-- [ ] **Step 3: Añadir tipos estrictos**
+- [x] **Step 3: Añadir tipos estrictos**
 
 Definir en `shared/types.ts`:
 
@@ -823,11 +823,11 @@ interface UploadProgress { loaded: number; total: number | null; percent: number
 
 No usar `any` ni replicar `storage_key`.
 
-- [ ] **Step 4: Implementar helpers HTTP**
+- [x] **Step 4: Implementar helpers HTTP**
 
 Modificar `request` para añadir JSON solo cuando body no sea `FormData`. Exponer `requestBlobWithName`. En `documentApi.ts`, mantener una función por endpoint y construir query strings con `URLSearchParams`. La carga XHR recibe `AbortSignal` y callback `onProgress`.
 
-- [ ] **Step 5: Ejecutar pruebas y lint focal**
+- [x] **Step 5: Ejecutar pruebas y lint focal**
 
 ```powershell
 docker compose run --rm frontend npm test -- --run tests/documentApi.test.ts
@@ -836,7 +836,7 @@ docker compose run --rm frontend npm run lint -- --quiet
 
 Expected: pruebas y lint pasan.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```powershell
 git add frontend/src/shared/types.ts frontend/src/shared/api.ts frontend/src/modules/documents/documentApi.ts frontend/src/modules/documents/documentDownload.ts frontend/tests/documentApi.test.ts
