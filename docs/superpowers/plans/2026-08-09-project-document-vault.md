@@ -857,10 +857,10 @@ git commit -m "feat: add typed project document client"
 - Create: `frontend/src/modules/documents/DocumentsEmptyState.tsx`
 - Modify: `frontend/src/app/App.tsx`
 - Modify: `frontend/src/modules/projects/ProjectDashboard.tsx`
-- Modify: `frontend/src/styles.css`
+- Modify: `frontend/src/styles/global.css`
 - Create: `frontend/tests/documents.test.tsx`
 
-- [ ] **Step 1: Escribir pruebas rojas del flujo principal**
+- [x] **Step 1: Escribir pruebas rojas del flujo principal**
 
 Con Testing Library probar:
 
@@ -876,7 +876,7 @@ Con Testing Library probar:
 - archivos técnicos muestran “Descargar”; PDF/imagen/texto muestran “Vista previa”;
 - todos los controles tienen nombre accesible y funcionan por teclado.
 
-- [ ] **Step 2: Ejecutar y confirmar RED**
+- [x] **Step 2: Ejecutar y confirmar RED**
 
 ```powershell
 docker compose run --rm frontend npm test -- --run tests/documents.test.tsx
@@ -884,7 +884,7 @@ docker compose run --rm frontend npm test -- --run tests/documents.test.tsx
 
 Expected: componentes/ruta ausentes.
 
-- [ ] **Step 3: Implementar composición de página**
+- [x] **Step 3: Implementar composición de página**
 
 `ProjectFilesPage` mantiene solo estado de navegación y selección; TanStack Query conserva datos remotos. Estructura escritorio:
 
@@ -898,7 +898,7 @@ UploadQueue: cargas activas, progreso, cancelar, reintentar
 
 En móvil, sidebar y detalle se abren como paneles, el workspace ocupa todo el ancho y la selección usa una barra fija inferior. Usar `<button>` para acciones y `<a>`/`Link` solo para navegación.
 
-- [ ] **Step 4: Implementar carga directa y actualización de consultas**
+- [x] **Step 4: Implementar carga directa y actualización de consultas**
 
 El selector oculto acepta múltiples archivos; no usar un `accept` restrictivo que oculte DWG/RVT. Cada archivo conserva su propio `AbortController`. Al completar, invalidar `document-items`, `document-folders` y `document-detail` del proyecto; no invalidar consultas globales ajenas.
 
@@ -911,11 +911,11 @@ Los errores deben aparecer junto al archivo:
 “La obra está archivada y es de solo lectura.”
 ```
 
-- [ ] **Step 5: Aplicar diseño visual y responsive**
+- [x] **Step 5: Aplicar diseño visual y responsive**
 
 Reutilizar tokens existentes. Añadir estilos scoped `.documents-*` con tipografía legible, filas mínimas de 44 px, foco visible, contraste AA, truncado con `title`, skeletons estables y estados drag/error/success que no dependan solo del color. No añadir una librería de íconos; reutilizar símbolos/iconos existentes con `aria-hidden` y texto visible.
 
-- [ ] **Step 6: Ejecutar prueba, build y lint**
+- [x] **Step 6: Ejecutar prueba, build y lint**
 
 ```powershell
 docker compose run --rm frontend npm test -- --run tests/documents.test.tsx
@@ -925,10 +925,10 @@ docker compose run --rm frontend npm run lint -- --quiet
 
 Expected: pruebas, TypeScript, Vite y ESLint verdes.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```powershell
-git add frontend/src/modules/documents frontend/src/app/App.tsx frontend/src/modules/projects/ProjectDashboard.tsx frontend/src/styles.css frontend/tests/documents.test.tsx
+git add frontend/src/modules/documents frontend/src/app/App.tsx frontend/src/modules/projects/ProjectDashboard.tsx frontend/src/styles/global.css frontend/tests/documents.test.tsx
 git commit -m "feat: add project document vault interface"
 ```
 

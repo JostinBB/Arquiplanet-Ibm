@@ -2,6 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import { queryClient } from "./queryClient";
+import { ProjectFilesRoute } from "../modules/documents/ProjectFilesPage";
 import { AppShell } from "../shared/components/AppShell";
 import { ProjectsPage } from "../modules/projects/ProjectsPage";
 import { ProjectDashboardRoute } from "../modules/projects/ProjectDashboard";
@@ -22,6 +23,7 @@ export function App() {
           <Route element={<AppShell />}>
             <Route index element={<Navigate to="/projects" replace />} />
             <Route path="projects" element={<ProjectsPage />} />
+            <Route path="projects/:projectId/files" element={<ProjectFilesRoute />} />
             <Route path="projects/:projectId" element={<ProjectDashboardRoute />} />
             <Route path="resources" element={<ResourcesPage />} />
             <Route path="prices" element={<ResourcesPage pricesOnly />} />

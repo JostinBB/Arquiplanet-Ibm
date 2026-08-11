@@ -65,6 +65,7 @@ export function ProjectDashboard({ projectId }: { projectId: string }) {
       <a href="/schedules"><span>02</span>Cronograma</a>
       <a href="/inventory"><span>03</span>Bodega</a>
       <a href="/analytics"><span>04</span>Análisis</a>
+      <a href={`/projects/${projectId}/files`}><span>05</span>Archivos</a>
     </nav>
 
     <section className="project-metric-grid" aria-label="Resumen de la obra">
