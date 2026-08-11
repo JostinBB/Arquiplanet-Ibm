@@ -17,6 +17,12 @@ _OBJECT_KEY = re.compile(
 _STAGING_KEY = re.compile(
     r"^staging/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.part$"
 )
+_QUARANTINE_KEY = re.compile(
+    r"^quarantine/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/"
+    r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/"
+    r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/"
+    r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+)
 
 
 class StorageLimitExceeded(ValueError):
@@ -71,6 +77,9 @@ class DocumentStorage(Protocol):
         raise NotImplementedError
 
     def purge(self, batch: QuarantineBatch) -> None:
+        raise NotImplementedError
+
+    def list_quarantine_batches(self) -> list[QuarantineBatch]:
         raise NotImplementedError
 
 
@@ -210,6 +219,34 @@ class LocalDocumentStorage:
         for path in paths:
             path.unlink(missing_ok=True)
         self._remove_empty_quarantine(batch.token)
+
+    def list_quarantine_batches(self) -> list[QuarantineBatch]:
+        grouped: dict[UUID, list[QuarantinedObject]] = {}
+        quarantine_root = self.root / "quarantine"
+        for path in quarantine_root.rglob("*"):
+            if path.is_symlink() or not path.is_file():
+                continue
+            quarantine_key = path.relative_to(self.root).as_posix()
+            match = _QUARANTINE_KEY.fullmatch(quarantine_key)
+            if match is None:
+                continue
+            token_value, project_id, document_id, revision_id = match.groups()
+            token = UUID(token_value)
+            grouped.setdefault(token, []).append(
+                QuarantinedObject(
+                    original_key=f"objects/{project_id}/{document_id}/{revision_id}",
+                    quarantine_key=quarantine_key,
+                )
+            )
+        return [
+            QuarantineBatch(
+                token=token,
+                entries=tuple(
+                    sorted(grouped[token], key=lambda entry: entry.original_key)
+                ),
+            )
+            for token in sorted(grouped, key=str)
+        ]
 
     def _remove_empty_quarantine(self, token: UUID) -> None:
         token_root = self.root / "quarantine" / str(token)

@@ -537,6 +537,22 @@ def list_project_revisions(
     )
 
 
+def existing_revision_storage_keys(
+    session: Session, storage_keys: set[str]
+) -> set[str]:
+    existing: set[str] = set()
+    ordered = sorted(storage_keys)
+    for offset in range(0, len(ordered), 500):
+        existing.update(
+            session.scalars(
+                select(ProjectDocumentRevision.storage_key).where(
+                    ProjectDocumentRevision.storage_key.in_(ordered[offset : offset + 500])
+                )
+            ).all()
+        )
+    return existing
+
+
 def tags_by_normalized_names(
     session: Session, project_id: UUID, names: set[str]
 ) -> dict[str, DocumentTag]:

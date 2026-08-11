@@ -1,4 +1,7 @@
 from pathlib import Path
+import hashlib
+import json
+import os
 import shutil
 import subprocess
 
@@ -22,6 +25,10 @@ def test_document_vault_deployment_has_persistent_private_storage() -> None:
     assert "mkdir -p /data/project-files/objects /data/project-files/staging /data/project-files/quarantine" in dockerfile
     assert "chown -R arquiplanet:arquiplanet /data/project-files" in dockerfile
     assert dockerfile.index("chown -R arquiplanet:arquiplanet /data/project-files") < dockerfile.index("USER arquiplanet")
+    assert "python -m app.documents.reconcile" in dockerfile
+    assert dockerfile.index("alembic upgrade head") < dockerfile.index(
+        "python -m app.documents.reconcile"
+    ) < dockerfile.index("uvicorn app.main:app")
 
 
 def test_document_vault_proxy_accepts_large_streaming_uploads() -> None:
@@ -43,7 +50,7 @@ def test_local_backup_and_restore_scripts_keep_database_and_volume_together() ->
     assert "[System.UriKind]::Absolute" in backup
     assert "pg_dump" in backup
     assert "project_files_data" in backup
-    assert "--volumes-from" in backup
+    assert '${volumeName}:/data/project-files:ro' in backup
     assert "manifest.json" in backup
     assert "Get-FileHash" in backup
 
@@ -57,6 +64,94 @@ def test_local_backup_and_restore_scripts_keep_database_and_volume_together() ->
     assert "project_files_data" in restore
     assert "alembic upgrade head" in restore
     assert "docker compose up -d backend frontend" in restore
+
+
+def test_backup_quiesces_backend_for_database_and_file_snapshots_and_restarts_it() -> None:
+    backup = (_root() / "scripts" / "backup-local.ps1").read_text(encoding="utf-8")
+
+    stop = backup.index("docker compose stop backend")
+    database_snapshot = backup.index("pg_dump")
+    file_snapshot = backup.index("tar -czf")
+    finally_block = backup.index("finally")
+    restart = backup.index("docker compose up -d backend")
+
+    assert stop < database_snapshot < file_snapshot < finally_block < restart
+    assert "$backendStopped = $true" in backup
+    assert "if ($backendStopped)" in backup
+
+
+def test_restore_uses_current_compose_volume_and_fixed_archive_paths() -> None:
+    restore = (_root() / "scripts" / "restore-local.ps1").read_text(encoding="utf-8")
+
+    assert "function Get-ComposeVolumeName" in restore
+    assert "$volumeName = Get-ComposeVolumeName" in restore
+    assert "$volumeName = $manifest.project_files_volume" not in restore
+    assert '$databaseArchive = "postgres.dump"' in restore
+    assert '$filesArchive = "project-files.tar.gz"' in restore
+    assert "/tmp/postgres.dump" in restore
+    assert "/backup/project-files.tar.gz" in restore
+    assert 'sh -c `"rm -rf' not in restore
+
+
+def test_restore_what_if_never_requests_destructive_confirmation() -> None:
+    restore = (_root() / "scripts" / "restore-local.ps1").read_text(encoding="utf-8")
+
+    assert "if (-not $Force -and -not $WhatIfPreference)" in restore
+
+
+def test_restore_rejects_manifest_archive_names_with_shell_metacharacters(
+    tmp_path: Path,
+) -> None:
+    powershell = shutil.which("powershell")
+    if powershell is None:
+        pytest.skip("Windows PowerShell no está disponible en este entorno.")
+
+    database_name = "postgres.dump;echo-pwned"
+    files_name = "project-files.tar.gz"
+    database_payload = b"database"
+    files_payload = b"files"
+    (tmp_path / database_name).write_bytes(database_payload)
+    (tmp_path / files_name).write_bytes(files_payload)
+    manifest = {
+        "database_archive": database_name,
+        "files_archive": files_name,
+        "project_files_volume": "arquiplanet-costos_project_files_data",
+        "sha256": {
+            database_name: hashlib.sha256(database_payload).hexdigest().upper(),
+            files_name: hashlib.sha256(files_payload).hexdigest().upper(),
+        },
+    }
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    fake_bin = tmp_path / "fake-bin"
+    fake_bin.mkdir()
+    (fake_bin / "docker.cmd").write_text("@echo fake\r\n@exit /b 0\r\n", encoding="ascii")
+    environment = os.environ.copy()
+    environment["PATH"] = f"{fake_bin}{os.pathsep}{environment['PATH']}"
+
+    completed = subprocess.run(
+        [
+            powershell,
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            (
+                f"& '{_root() / 'scripts' / 'restore-local.ps1'}' "
+                f"-BackupDirectory '{tmp_path}' -Force -Confirm:$false"
+            ),
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+        env=environment,
+    )
+
+    output = completed.stdout + completed.stderr
+    assert completed.returncode != 0
+    assert "nombre de archivo invalido" in output
 
 
 def test_demo_scripts_start_health_migration_and_stop_without_erasing_data() -> None:

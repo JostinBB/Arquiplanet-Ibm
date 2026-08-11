@@ -8,6 +8,8 @@ export type DocumentView = "list" | "grid";
 export function DocumentWorkspace({
   items,
   isLoading,
+  hasMore,
+  isLoadingMore,
   canUpload,
   view,
   selectedItemId,
@@ -22,9 +24,12 @@ export function DocumentWorkspace({
   onTogglePage,
   onToggleSelection,
   onViewChange,
+  onLoadMore,
 }: {
   items: DocumentItem[];
   isLoading: boolean;
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
   canUpload: boolean;
   view: DocumentView;
   selectedItemId: string | null;
@@ -39,6 +44,7 @@ export function DocumentWorkspace({
   onTogglePage: () => void;
   onToggleSelection: (item: DocumentItem, index: number, extendRange: boolean) => void;
   onViewChange: (view: DocumentView) => void;
+  onLoadMore?: () => void;
 }) {
   const [isDragging, setIsDragging] = useState(false);
   const shiftPressedRef = useRef(false);
@@ -143,7 +149,7 @@ export function DocumentWorkspace({
                 <button
                   className="documents-item-open"
                   type="button"
-                  aria-label={`Seleccionar ${name}`}
+                  aria-label={`Abrir detalles de ${name}`}
                   aria-pressed={selectedItemId === id}
                   title={folder ? `Doble clic o Enter para abrir ${name}` : name}
                   onClick={() => onSelectItem(item)}
@@ -163,6 +169,16 @@ export function DocumentWorkspace({
             );
           })}
           </div>
+          {hasMore ? (
+            <button
+              className="button ghost documents-load-more"
+              type="button"
+              onClick={onLoadMore}
+              disabled={isLoadingMore}
+            >
+              {isLoadingMore ? "Leyendo\u2026" : "Cargar mas documentos"}
+            </button>
+          ) : null}
         </>
       ) : (
         <DocumentsEmptyState onUpload={onUpload} onCreateFolder={onCreateFolder} readOnly={!canUpload} />

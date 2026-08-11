@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+from io import BytesIO
 from pathlib import Path
 from uuid import UUID
 
@@ -18,7 +19,7 @@ from app.documents.models import (
     ProjectDocumentTag,
     ProjectFolder,
 )
-from app.documents.storage import LocalDocumentStorage
+from app.documents.storage import LocalDocumentStorage, object_storage_key
 from app.locations.models import Canton
 from app.projects.models import Project
 
@@ -326,6 +327,104 @@ def test_purge_restores_quarantine_when_database_commit_fails(vault_client, sess
     session.expire_all()
     assert session.get(ProjectDocument, document_id) is not None
     assert storage.exists(revision.storage_key)
+
+
+def test_purge_failure_after_commit_is_reconciled_later(
+    vault_client, session: Session, monkeypatch
+):
+    from app.documents import lifecycle
+
+    client, storage = vault_client
+    project = _project(session, "LIFE-11")
+    category = _category(session)
+    uploaded = _upload(client, project.id, category.id, "Pendiente.pdf", b"%PDF-1.7\npending")
+    document_id = UUID(uploaded["document"]["id"])
+    revision = session.get(ProjectDocumentRevision, UUID(uploaded["revision"]["id"]))
+    assert client.post(
+        f"/api/v1/projects/{project.id}/documents/trash",
+        json=_selection(documents=[uploaded["document"]]),
+    ).status_code == 200
+    row = session.get(ProjectDocument, document_id)
+    row.purge_after = datetime.now(timezone.utc) - timedelta(seconds=1)
+    session.commit()
+    real_purge = storage.purge
+    monkeypatch.setattr(
+        storage,
+        "purge",
+        lambda _batch: (_ for _ in ()).throw(OSError("disk busy")),
+    )
+
+    response = client.delete(
+        f"/api/v1/projects/{project.id}/documents/trash/document/{document_id}"
+    )
+
+    assert response.status_code == 204
+    assert session.get(ProjectDocument, document_id) is None
+    assert not storage.exists(revision.storage_key)
+    assert storage.list_quarantine_batches()
+
+    monkeypatch.setattr(storage, "purge", real_purge)
+    result = lifecycle.reconcile_document_storage(session, storage)
+
+    assert result.purged_objects == 1
+    assert result.restored_objects == 0
+    assert storage.list_quarantine_batches() == []
+
+
+def test_reconciliation_restores_quarantined_bytes_still_referenced_by_database(
+    vault_client, session: Session
+):
+    from app.documents import lifecycle
+
+    client, storage = vault_client
+    project = _project(session, "LIFE-12")
+    category = _category(session)
+    uploaded = _upload(client, project.id, category.id, "Vigente.pdf", b"%PDF-1.7\nkeep")
+    revision = session.get(ProjectDocumentRevision, UUID(uploaded["revision"]["id"]))
+    storage.quarantine([revision.storage_key], UUID(int=12))
+
+    result = lifecycle.reconcile_document_storage(session, storage)
+
+    assert result.restored_objects == 1
+    assert result.purged_objects == 0
+    assert storage.exists(revision.storage_key)
+    assert storage.list_quarantine_batches() == []
+
+
+def test_reconciliation_continues_after_one_isolated_storage_error(
+    vault_client, session: Session, monkeypatch
+):
+    from app.documents import lifecycle
+
+    _client, storage = vault_client
+    keys = [
+        object_storage_key(UUID(int=21), UUID(int=22), UUID(int=23)),
+        object_storage_key(UUID(int=31), UUID(int=32), UUID(int=33)),
+    ]
+    for key in keys:
+        storage.commit(storage.stage(BytesIO(b"orphan"), max_bytes=10), key)
+    storage.quarantine([keys[0]], UUID(int=21))
+    storage.quarantine([keys[1]], UUID(int=31))
+    real_purge = storage.purge
+
+    def purge_with_one_failure(batch):
+        if batch.entries[0].original_key == keys[0]:
+            raise OSError("locked")
+        real_purge(batch)
+
+    monkeypatch.setattr(storage, "purge", purge_with_one_failure)
+
+    result = lifecycle.reconcile_document_storage(session, storage)
+
+    assert result.purged_objects == 1
+    assert result.restored_objects == 0
+    assert result.failed_objects == 1
+    remaining = {
+        entry.original_key
+        for batch in storage.list_quarantine_batches()
+        for entry in batch.entries
+    }
+    assert remaining == {keys[0]}
 
 
 def test_archived_project_blocks_mutations_but_keeps_download(vault_client, session: Session):

@@ -52,11 +52,11 @@ async function createFolder(page: Page, name: string): Promise<void> {
   await dialog.getByRole("textbox", { name: "Nombre de la carpeta" }).fill(name);
   await dialog.getByRole("button", { name: "Guardar carpeta" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole("button", { name: `Seleccionar ${name}` })).toBeVisible();
+  await expect(page.getByRole("button", { name: `Abrir detalles de ${name}` })).toBeVisible();
 }
 
 async function openFolder(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: `Seleccionar ${name}` }).dblclick();
+  await page.getByRole("button", { name: `Abrir detalles de ${name}` }).dblclick();
   const breadcrumbs = page.getByRole("navigation", { name: "Ruta de carpetas" });
   await expect(breadcrumbs.getByRole("button", { name, exact: true })).toHaveAttribute(
     "aria-current",
@@ -154,6 +154,14 @@ test("gestiona archivos, revisiones y papelera de una obra real", async ({ page,
     await expect(page).toHaveURL(new RegExp(`/projects/${project.id}/files$`));
     await expect(page.getByRole("heading", { name: "Archivos de la obra" })).toBeVisible();
 
+    const createFolderTrigger = page.getByRole("button", { name: "Crear carpeta" }).first();
+    await createFolderTrigger.click();
+    const destinationDialog = page.getByRole("dialog", { name: "Nueva carpeta" });
+    await expect(destinationDialog.getByRole("combobox", { name: /Categor.*de la carpeta/ })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(destinationDialog).toHaveCount(0);
+    await expect(createFolderTrigger).toBeFocused();
+
     await page.getByRole("button", { name: /^Planos CAD/ }).click();
     await createFolder(page, "Diseño");
     await openFolder(page, "Diseño");
@@ -166,19 +174,42 @@ test("gestiona archivos, revisiones y papelera de una obra real", async ({ page,
     ]);
     await expectUploadComplete(page, "plano-demo.pdf");
     await expectUploadComplete(page, "modelo-demo.ifc");
-    await expect(page.getByRole("button", { name: "Seleccionar plano-demo.pdf" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Seleccionar modelo-demo.ifc" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Abrir detalles de plano-demo.pdf" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Abrir detalles de modelo-demo.ifc" })).toBeVisible();
+
+    await page.getByRole("checkbox", { name: "Seleccionar plano-demo.pdf" }).check();
+    await page.getByRole("button", { name: /Mover selecci/ }).click();
+    const moveDialog = page.getByRole("dialog", { name: /Mover selecci/ });
+    await expect(moveDialog.getByRole("option", { name: /Dise.*Entregables/ })).toBeAttached();
+    await page.keyboard.press("Escape");
+    await expect(moveDialog).toHaveCount(0);
+    await page.getByRole("checkbox", { name: "Seleccionar plano-demo.pdf" }).uncheck();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("checkbox", { name: "Seleccionar plano-demo.pdf" }).check();
+    const queueBox = await page.getByLabel("Cola de cargas").boundingBox();
+    const selectionBox = await page.getByLabel(/Acciones de la selecci/).boundingBox();
+    expect(queueBox).toBeTruthy();
+    expect(selectionBox).toBeTruthy();
+    expect(queueBox!.y + queueBox!.height).toBeLessThanOrEqual(selectionBox!.y);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Archivos de la obra" })).toBeVisible();
+    await openFolder(page, "Diseño");
+    await openFolder(page, "Entregables");
 
     const details = page.getByRole("complementary", { name: "Detalles del elemento" });
-    await page.getByRole("button", { name: "Seleccionar plano-demo.pdf" }).click();
-    await details.getByRole("button", { name: "Vista previa de plano-demo.pdf" }).click();
+    await page.getByRole("button", { name: "Abrir detalles de plano-demo.pdf" }).click();
+    const previewTrigger = details.getByRole("button", { name: "Vista previa de plano-demo.pdf" });
+    await previewTrigger.click();
     const preview = page.getByRole("dialog", { name: "Vista previa de plano-demo.pdf" });
     await expect(preview).toBeVisible();
     await expect(preview.getByTitle("Vista previa de plano-demo.pdf")).toHaveAttribute("src", /^blob:/);
-    await preview.getByRole("button", { name: "Cerrar vista previa" }).click();
+    await page.keyboard.press("Escape");
     await expect(preview).toHaveCount(0);
+    await expect(previewTrigger).toBeFocused();
 
-    await page.getByRole("button", { name: "Seleccionar modelo-demo.ifc" }).click();
+    await page.getByRole("button", { name: "Abrir detalles de modelo-demo.ifc" }).click();
     await expect(details.getByRole("button", { name: "Vista previa de modelo-demo.ifc" })).toHaveCount(0);
     const ifcDownload = await downloadedBytes(page, async () => {
       await details.getByRole("button", { name: "Descargar modelo-demo.ifc" }).click();
@@ -186,7 +217,7 @@ test("gestiona archivos, revisiones y papelera de una obra real", async ({ page,
     expect(ifcDownload.filename).toBe("modelo-demo.ifc");
     expect(ifcDownload.bytes.equals(ifcBytes)).toBeTruthy();
 
-    await page.getByRole("button", { name: "Seleccionar plano-demo.pdf" }).click();
+    await page.getByRole("button", { name: "Abrir detalles de plano-demo.pdf" }).click();
     const revisionUpload = page.waitForResponse((response) => (
       response.request().method() === "POST"
       && response.url().includes(`/projects/${project.id}/documents/documents/`)
@@ -221,8 +252,8 @@ test("gestiona archivos, revisiones y papelera de una obra real", async ({ page,
     ));
     await selectionActions.getByRole("button", { name: "Enviar a papelera" }).click();
     expect((await trashResponse).status()).toBe(200);
-    await expect(page.getByRole("button", { name: "Seleccionar plano-demo.pdf" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Seleccionar modelo-demo.ifc" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Abrir detalles de plano-demo.pdf" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Abrir detalles de modelo-demo.ifc" })).toHaveCount(0);
 
     await page.getByRole("button", { name: "Papelera" }).click();
     await expect(page.getByRole("heading", { name: "Papelera documental" })).toBeVisible();
@@ -236,24 +267,24 @@ test("gestiona archivos, revisiones y papelera de una obra real", async ({ page,
     }
     await expect(page.getByRole("heading", { name: "La papelera está vacía" })).toBeVisible();
     await page.getByRole("button", { name: "Volver a archivos" }).click();
-    await expect(page.getByRole("button", { name: "Seleccionar plano-demo.pdf" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Seleccionar modelo-demo.ifc" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Abrir detalles de plano-demo.pdf" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Abrir detalles de modelo-demo.ifc" })).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
     await page.reload();
     await expect(page.getByRole("heading", { name: "Archivos de la obra" })).toBeVisible();
     await openFolder(page, "Diseño");
     await openFolder(page, "Entregables");
-    await expect(page.getByRole("button", { name: "Seleccionar plano-demo.pdf" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Seleccionar modelo-demo.ifc" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Abrir detalles de plano-demo.pdf" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Abrir detalles de modelo-demo.ifc" })).toBeVisible();
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await expect(page.getByRole("heading", { name: "Archivos de la obra" })).toBeVisible();
     await openFolder(page, "Diseño");
     await openFolder(page, "Entregables");
-    await expect(page.getByRole("button", { name: "Seleccionar plano-demo.pdf" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Seleccionar modelo-demo.ifc" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Abrir detalles de plano-demo.pdf" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Abrir detalles de modelo-demo.ifc" })).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
     expect(consoleErrors, `Errores de consola: ${consoleErrors.join("\n")}`).toEqual([]);

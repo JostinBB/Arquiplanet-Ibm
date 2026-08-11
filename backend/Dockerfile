@@ -18,4 +18,4 @@ RUN mkdir -p /data/project-files/objects /data/project-files/staging /data/proje
 USER arquiplanet
 EXPOSE 8000
 
-CMD ["sh", "-c", "alembic upgrade head && python -m app.core.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "alembic upgrade head && python -m app.documents.reconcile && python -m app.core.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000"]

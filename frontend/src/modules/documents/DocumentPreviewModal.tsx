@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { DocumentPreviewKind } from "../../shared/types";
+import { AccessibleDialog } from "./AccessibleDialog";
 import { previewProjectDocumentRevision } from "./documentApi";
 
 export interface DocumentPreviewTarget {
@@ -22,8 +23,6 @@ export function DocumentPreviewModal({
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
   const [textPreview, setTextPreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
-
   useEffect(() => {
     let active = true;
     let nextUrl: string | null = null;
@@ -41,24 +40,22 @@ export function DocumentPreviewModal({
       .catch((reason: unknown) => {
         if (active) setError(reason instanceof Error ? reason.message : "No se pudo abrir la vista previa.");
       });
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    closeButtonRef.current?.focus();
     return () => {
       active = false;
-      document.removeEventListener("keydown", handleKeyDown);
       if (nextUrl) URL.revokeObjectURL(nextUrl);
     };
   }, [onClose, projectId, target.documentId, target.kind, target.revisionId]);
 
   return (
-    <div className="documents-preview-backdrop" role="presentation">
-      <section className="documents-preview" role="dialog" aria-modal="true" aria-labelledby="document-preview-title">
+    <AccessibleDialog
+      labelledBy="document-preview-title"
+      onClose={onClose}
+      className="documents-preview"
+      backdropClassName="documents-preview-backdrop"
+    >
         <header>
           <div><p className="eyebrow">Vista protegida</p><h2 id="document-preview-title">Vista previa de {target.title}</h2></div>
-          <button ref={closeButtonRef} className="button ghost" type="button" onClick={onClose} aria-label="Cerrar vista previa">Cerrar</button>
+          <button className="button ghost" type="button" onClick={onClose} aria-label="Cerrar vista previa">Cerrar</button>
         </header>
         <div className="documents-preview-body">
           {error ? <p role="alert">{error}</p> : null}
@@ -67,7 +64,6 @@ export function DocumentPreviewModal({
           {target.kind === "image" && objectUrl ? <img src={objectUrl} alt={`Vista previa de ${target.title}`} /> : null}
           {target.kind === "text" && textPreview !== null ? <pre>{textPreview}</pre> : null}
         </div>
-      </section>
-    </div>
+    </AccessibleDialog>
   );
 }

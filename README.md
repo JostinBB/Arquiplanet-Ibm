@@ -1,6 +1,6 @@
 # Arquiplanet Costos
 
-Aplicación local para proyectos de arquitectura y construcción en Cuenca y Azuay. Permite mantener bancos de recursos y precios, crear APUs versionados, elaborar presupuestos auditables, controlar existencias, planificar con calendarios, registrar la ejecución real y analizar costo, plazo y productividad.
+Aplicación local para proyectos de arquitectura y construcción en Cuenca y Azuay. Permite mantener bancos de recursos y precios, crear APUs versionados, elaborar presupuestos auditables, controlar existencias, planificar con calendarios, registrar la ejecución real, resguardar archivos de cada obra y analizar costo, plazo y productividad.
 
 > **Alcance de seguridad:** esta entrega está pensada para una sola computadora. Docker publica la interfaz y la API únicamente en `127.0.0.1`; no debe exponerse en Internet ni cambiarse a una interfaz de red sin añadir autenticación, autorización por proyecto y endurecimiento específico de despliegue.
 
@@ -10,12 +10,13 @@ Aplicación local para proyectos de arquitectura y construcción en Cuenca y Azu
 2. Ejecuta `INICIAR-DEMO.bat` desde esta carpeta.
 3. Espera a que aparezca `Demo lista` y abre <http://localhost:5173>.
 
-El iniciador crea `.env` desde el ejemplo cuando hace falta, construye los contenedores, aplica las migraciones y abre la interfaz. Los datos se conservan en el volumen de PostgreSQL al detener la demo.
+El iniciador crea `.env` desde el ejemplo cuando hace falta, construye los contenedores, aplica las migraciones, espera los healthchecks y abre la interfaz. Al detener la demo se conservan tanto el volumen de PostgreSQL como el volumen privado de archivos de los proyectos.
 
 ## Flujo del arquitecto
 
 ```text
 Proyecto → Recursos y precios → APU → Presupuesto publicado
+         → Archivos del proyecto → planos, BIM, reportes y entregables
          → Bodega → Cronograma y línea base → Parte diario
          → Calendario real/pronóstico → Analítica y curva S → Excel
 ```
@@ -28,7 +29,8 @@ Proyecto → Recursos y precios → APU → Presupuesto publicado
 6. **Cronograma:** elige las partidas publicadas que conviene planificar, define rendimientos y dependencias, guarda una línea base y controla avance, restricciones y PPC.
 7. **Ejecución:** registra un parte diario guiado con cantidades, horas, cuadrilla, clima y costos no materiales. Los materiales llegan del kardex de Almacén.
 8. **Analítica:** compara plan, línea base y realidad mediante curva S, PV, EV, AC, SPI, CPI, EAC, PPC, rendimiento y alertas explicables.
-9. **Salida:** exporta los documentos oficiales disponibles sin depender del Excel de ejemplo.
+9. **Archivos:** dentro de una obra abre **Archivos** para guardar planos, modelos, PDFs, fotos y documentos de respaldo; elige una categoría, carpeta y archivo sin ver rutas internas ni códigos de almacenamiento.
+10. **Salida:** exporta los documentos oficiales disponibles sin depender del Excel de ejemplo.
 
 ## Arquitectura modular y criterio de POO
 
@@ -50,6 +52,7 @@ Dentro de cada módulo, la dirección normal es `router → service → reposito
 | `schedules` | calendario, CPM, línea base, avance y Last Planner | línea base inmutable, avance append-only y compromisos auditados |
 | `execution` | partes diarios, cantidades, horas y costos no materiales | borrador editable; publicación inmutable; corrección enlazada al original |
 | `analytics` | curva S, valor ganado, productividad, alertas y comparación | solo lectura; fórmulas puras; falta de datos nunca se convierte en cero |
+| `documents` | categorías, carpetas, archivos, revisiones, etiquetas y papelera | metadatos por obra en PostgreSQL; bytes opacos en volumen privado |
 | `costs` | fórmulas de dinero exacto | funciones puras, sin acceso a base |
 | `locations` | países, provincias, cantones y parroquias | catálogo territorial compartido, Cuenca/Azuay primero |
 | `imports` | adaptadores para fuentes de referencia | traduce datos externos sin contaminar el dominio |
@@ -72,10 +75,11 @@ flowchart LR
         SCH["schedules"]
         EXE["execution"]
         ANA["analytics<br/>solo lectura"]
+        DOC["documents<br/>bóveda por obra"]
         COST["costs<br/>funciones puras"]
         IMP["imports<br/>adaptadores"]
     end
-    API --> PRJ & CLI & TPL & LOC & RES & APU & BUD & INV & SCH & EXE & ANA
+    API --> PRJ & CLI & TPL & LOC & RES & APU & BUD & INV & SCH & EXE & ANA & DOC
     PRJ --> CLI & TPL & LOC
     TPL -. "rubros vacíos" .-> BUD
     APU --> COST
@@ -86,7 +90,8 @@ flowchart LR
     EXE --> SCH
     EXE -. "costos materiales publicados" .-> INV
     ANA -. "lee, no modifica" .-> BUD & INV & SCH & EXE
-    PRJ & CLI & TPL & LOC & RES & APU & BUD & INV & SCH & EXE --> DB[("PostgreSQL<br/>FK, catálogos normalizados<br/>y snapshots auditables")]
+    PRJ & CLI & TPL & LOC & RES & APU & BUD & INV & SCH & EXE & DOC --> DB[("PostgreSQL<br/>FK, catálogos normalizados<br/>y snapshots auditables")]
+    DOC --> FILES[("Volumen Docker privado<br/>bytes de archivos")]
     XLSX_REF["XLSX de referencia"] --> IMP
     BUD --> XLSX["XLSX"]
     APU --> XLSX
@@ -164,6 +169,35 @@ $$D_{días}=\left\lceil\frac{Q_{planificada}}{R_{diario}\times N_{cuadrillas}}\r
 Si $R_{diario}$ no existe, `duration_days` queda en `NULL` y la interfaz muestra **Falta duración**. El Porcentaje de Plan Cumplido usa exclusivamente compromisos válidos de planes bloqueados:
 
 $$PPC=\operatorname{round}_{2}\left(100\times\frac{C_{completados}}{C_{completados}+C_{no\ completados}}\right)$$
+
+## Archivos por proyecto
+
+Cada obra tiene su propia bóveda local: entra por **Proyecto → Archivos**. Allí se puede elegir una de las categorías iniciales —CAD, BIM, costos, informes, legal, levantamiento, multimedia, cronograma, entregables u otros—, crear carpetas y cargar planos, modelos, PDFs, fotos o archivos de apoyo. Las búsquedas y descargas siempre se delimitan por la obra abierta.
+
+Un archivo conserva una identidad lógica y un historial de revisiones inmutables. Si se carga el mismo nombre normalizado en la misma ubicación con contenido diferente, se agrega una revisión; si SHA-256 y tamaño coinciden con la revisión vigente, no se duplica. Las etiquetas, el cambio de categoría, el movimiento y el renombre usan versión de fila para evitar que una edición silenciosa reemplace el trabajo de otra operación local.
+
+La vista previa solo admite PDF, PNG/JPEG/WebP/GIF y texto UTF-8 validado. Los formatos técnicos como DWG o RVT se descargan, pero no se intentan renderizar en el navegador. También se puede descargar un archivo, una revisión anterior, una selección de archivos/carpetas o toda la obra como ZIP; el ZIP contiene un manifiesto con revisiones, tamaños y hashes. Para proteger el equipo local, un ZIP admite como máximo 2.000 elementos seleccionados, 5.000 revisiones y 8 GiB totales.
+
+La papelera conserva metadatos y bytes al menos durante 30 días configurables (`DOCUMENT_TRASH_RETENTION_DAYS`). Restaurar conserva el nombre cuando no hay conflicto; después de ese plazo se habilita la purga manual, pero no existe borrado automático. Una obra archivada permite consulta, preview y descarga, pero no cargar, mover, editar, restaurar ni enviar elementos a la papelera.
+
+### Dónde se guardan los datos
+
+PostgreSQL guarda exclusivamente el catálogo y la trazabilidad: categorías, carpetas, documentos, etiquetas, revisiones, SHA-256, tamaños, fechas y auditoría. Los bytes de DWG, RVT, PDF, imágenes y ZIP **no** se guardan en PostgreSQL: viven en el volumen Docker privado `project_files_data`, montado como `/data/project-files` dentro del backend. Las claves son UUID opacos generados por el servidor; nunca se devuelven rutas del host, del contenedor ni `storage_key` por la API.
+
+El límite predeterminado por archivo es 2 GiB (`DOCUMENT_MAX_FILE_BYTES=2147483648`) y se controla al leer el stream, no solo por encabezado HTTP. Se bloquean nombres de ruta, extensiones ejecutables o de script y formatos de vista previa activos. La verificación del contenido decide si se puede previsualizar; el MIME entregado por el navegador no es suficiente.
+
+### Respaldo y evolución del almacenamiento
+
+Un respaldo útil siempre incluye **la base PostgreSQL y `project_files_data`**. Copiar solo la base deja el catálogo de planos y modelos, pero no sus bytes, por lo que no permite restaurar la obra. Usa los scripts coordinados ya incluidos:
+
+```powershell
+.\scripts\backup-local.ps1 -OutputDirectory "C:\Respaldos\Arquiplanet"
+.\scripts\restore-local.ps1 -BackupDirectory "C:\Respaldos\Arquiplanet\arquiplanet-backup-20260811-165319"
+```
+
+Los scripts verifican el manifiesto y hashes, coordinan una restauración secuencial de PostgreSQL y el volumen, y vuelven a ejecutar `alembic upgrade head`. No es una transacción atómica entre ambos almacenes: conserva el respaldo hasta comprobar la restauración. Al iniciar, el backend reconcilia la cuarentena: restaura bytes todavía referenciados, purga huérfanos y deja cualquier fallo aislado para reintento sin bloquear la aplicación. Para una parada normal usa `DETENER-DEMO.bat` o `docker compose stop`; no borres volúmenes si quieres conservar las obras.
+
+`LocalDocumentStorage` implementa el puerto `DocumentStorage`. Una futura implementación `S3DocumentStorage` puede ocupar ese mismo puerto sin cambiar routers, servicios, modelos ni el dominio; solo cambiará el adaptador que guarda y abre bytes.
 
 ## Esquema de base de datos
 
@@ -655,6 +689,69 @@ Si el cronograma ya tiene una línea base, un avance o un plan semanal bloqueado
 
 Para cada partida importada, la columna JSON `external_references.details` preserva `source_unit_price` como cadena decimal exacta del libro —puede contener subcentavos— y guarda `source_line_total_cents`, `normalized_unit_price_cents`, `normalized_line_total_cents` y `variance_cents` como enteros JSON expresados en centavos. Esos nombres son claves dentro del documento JSON, no columnas SQL ni declaraciones `BIGINT`; el precio fuente subcentavo sirve de trazabilidad y el dinero oficial del dominio son exclusivamente los centavos enteros normalizados.
 
+### Bóveda documental por obra
+
+El siguiente fragmento muestra el alcance documental. Es una parte normalizada del esquema: las revisiones no duplican el documento y la relación de etiquetas usa una tabla puente. No pretende afirmar que todas las tablas de la aplicación completa tengan una única forma normal global; cada módulo conserva sus restricciones de dominio y sus FK.
+
+```mermaid
+erDiagram
+    PROJECT ||--o{ PROJECT_FOLDER : organiza
+    PROJECT ||--o{ PROJECT_DOCUMENT : contiene
+    DOCUMENT_CATEGORY ||--o{ PROJECT_FOLDER : clasifica
+    DOCUMENT_CATEGORY ||--o{ PROJECT_DOCUMENT : clasifica
+    PROJECT_FOLDER o|--o{ PROJECT_FOLDER : contiene
+    PROJECT_FOLDER o|--o{ PROJECT_DOCUMENT : ubica
+    PROJECT_DOCUMENT ||--o{ PROJECT_DOCUMENT_REVISION : versiona
+    PROJECT ||--o{ DOCUMENT_TAG : define
+    PROJECT_DOCUMENT ||--o{ PROJECT_DOCUMENT_TAG : etiqueta
+    DOCUMENT_TAG ||--o{ PROJECT_DOCUMENT_TAG : enlaza
+
+    PROJECT_FOLDER {
+        uuid id PK
+        uuid project_id FK
+        uuid category_id FK
+        uuid parent_id FK
+        string name
+        string normalized_name
+        datetime deleted_at
+        datetime purge_after
+        int row_version
+    }
+    PROJECT_DOCUMENT {
+        uuid id PK
+        uuid project_id FK
+        uuid category_id FK
+        uuid folder_id FK
+        string title
+        string normalized_title
+        datetime deleted_at
+        datetime purge_after
+        int row_version
+    }
+    PROJECT_DOCUMENT_REVISION {
+        uuid id PK
+        uuid document_id FK
+        int revision_number
+        string storage_key
+        string original_filename
+        bigint size_bytes
+        string sha256
+        datetime created_at
+    }
+    DOCUMENT_TAG {
+        uuid id PK
+        uuid project_id FK
+        string name
+        string normalized_name
+    }
+    PROJECT_DOCUMENT_TAG {
+        uuid document_id FK
+        uuid tag_id FK
+    }
+```
+
+`storage_key` solo existe en la revisión interna para enlazar el byte opaco con el adaptador de almacenamiento. No se serializa al frontend. La revisión vigente se obtiene por el número más alto de revisión, evitando una segunda referencia mutable dentro de `PROJECT_DOCUMENT`.
+
 ## Diagrama de clases
 
 ```mermaid
@@ -991,6 +1088,62 @@ Los estereotipos `<<module>>` representan módulos Python reales, no clases inve
 
 `imports.reference_budget` expone `parse_reference_budget()` e `import_reference_budget()`; `apus.export` construye libros con `build_selected_apu_workbook()`; `budgets.export` usa `build_budget_workbook()`; y `core.audit.write_audit_event()` crea entidades `AuditEvent`.
 
+### Clases y responsabilidades de la bóveda documental
+
+```mermaid
+classDiagram
+    class DocumentStorage {
+        <<interface>>
+        +stage(stream, max_bytes) StagedObject
+        +commit(staged, storage_key)
+        +open(storage_key)
+        +quarantine(storage_keys, token)
+        +restore(batch)
+        +purge(batch)
+    }
+    class LocalDocumentStorage {
+        +root Path
+        +stage()
+        +commit()
+        +open()
+    }
+    class documents_router {
+        +upload()
+        +download()
+        +preview()
+        +bulk_move()
+        +trash_selection()
+    }
+    class documents_service {
+        +upload_document()
+        +prepare_document_archive()
+        +update_document()
+        +trash_selection()
+        +purge_trash_item()
+    }
+    class documents_repository {
+        +get_document()
+        +list_item_references()
+        +list_revisions()
+    }
+    class ProjectDocument
+    class ProjectDocumentRevision
+    class ProjectFolder
+    class DocumentTag
+
+    DocumentStorage <|.. LocalDocumentStorage
+    documents_router --> documents_service
+    documents_router --> DocumentStorage
+    documents_service --> documents_repository
+    documents_service --> DocumentStorage
+    documents_repository --> ProjectDocument
+    ProjectDocument "1" *-- "1..*" ProjectDocumentRevision
+    ProjectFolder "0..1" --> "0..*" ProjectDocument
+    ProjectDocument "*" -- "*" DocumentTag
+```
+
+La POO se aplica solo donde agrega una frontera útil: `DocumentStorage` es un puerto y `LocalDocumentStorage` su adaptador local. El flujo de negocio queda en `documents.service`; el acceso SQL delimitado por `project_id` queda en `documents.repository`; el router traduce HTTP. Los modelos SQLAlchemy representan identidad y relaciones, mientras que validación de nombres, cálculo de hashes y empaquetado ZIP son funciones y valores simples, no jerarquías de clases artificiales.
+
 ## Casos de uso
 
 ```mermaid
@@ -1059,6 +1212,22 @@ flowchart LR
     return --> balance
     generate --> dependency --> baseline --> progress
     constraints --> commitments --> ppc
+```
+
+### Caso de uso: archivos de una obra
+
+```mermaid
+flowchart LR
+    U["Arquitecto / residente"] --> A["Abrir Proyecto → Archivos"]
+    A --> C["Elegir categoría y carpeta"]
+    C --> UP["Cargar archivo o nueva revisión"]
+    UP --> V["Consultar historial y vista previa segura"]
+    V --> D["Descargar archivo, revisión o ZIP"]
+    A --> E["Editar nombre, descripción, categoría y etiquetas"]
+    A --> M["Mover selección"]
+    A --> T["Enviar a papelera"]
+    T --> R["Restaurar antes del plazo"]
+    T --> P["Purgar al vencer 30 días"]
 ```
 
 ## Diagramas de secuencia
@@ -1219,6 +1388,93 @@ sequenceDiagram
     React->>API: GET /api/v1/schedules/{id}/ppc
     Service->>Calc: calculate_ppc(completos, no_completos)
     Calc-->>React: porcentaje Decimal con dos decimales
+```
+
+### Carga atómica de un archivo
+
+```mermaid
+sequenceDiagram
+    actor U as Arquitecto
+    participant UI as React Archivos
+    participant API as documents.router
+    participant SVC as documents.service
+    participant STORE as DocumentStorage
+    participant DB as PostgreSQL
+
+    U->>UI: arrastra archivo y elige categoría/carpeta
+    UI->>API: POST upload multipart
+    API->>SVC: validar nombre, tipo, obra y carpeta
+    SVC->>STORE: stage(stream, límite 2 GiB)
+    STORE-->>SVC: staging_key, SHA-256 y tamaño
+    SVC->>DB: BEGIN; bloquea obra y documento si existe
+    SVC->>DB: INSERT documento/revisión pendiente
+    SVC->>STORE: commit(staged, UUID opaco)
+    SVC->>DB: INSERT AuditEvent; COMMIT
+    alt falla la promoción o el commit de PostgreSQL
+        SVC->>DB: ROLLBACK de revisión/documento
+        SVC->>STORE: descarta staging u objeto promovido
+        API-->>UI: error sin archivo huérfano visible
+    else operación válida
+        API-->>UI: documento, revisión y resumen de almacenamiento
+    end
+```
+
+### Revisión automática y descarga segura
+
+```mermaid
+sequenceDiagram
+    actor U as Arquitecto
+    participant UI as React Archivos
+    participant SVC as documents.service
+    participant DB as PostgreSQL
+    participant STORE as DocumentStorage
+
+    U->>UI: carga archivo con el mismo nombre y ubicación
+    UI->>SVC: upload_document
+    SVC->>DB: busca documento activo por nombre normalizado
+    SVC->>STORE: calcula SHA-256 y tamaño durante staging
+    alt hash y tamaño iguales a la vigente
+        SVC-->>UI: revisión vigente; created_revision=false
+    else contenido distinto
+        SVC->>DB: bloquea documento y crea revisión N+1
+        SVC->>STORE: confirma bytes con clave opaca
+        SVC-->>UI: revisión N+1 inmutable
+    end
+    U->>UI: solicita revisión o preview
+    UI->>SVC: ruta delimitada por project_id
+    SVC->>DB: valida obra, documento y revisión
+    SVC->>STORE: abre stream
+    SVC-->>UI: descarga; preview solo PDF, imagen o texto validado
+```
+
+### Papelera, cuarentena y eliminación de una obra
+
+```mermaid
+sequenceDiagram
+    actor U as Arquitecto
+    participant API as documents/projects router
+    participant SVC as documents.service
+    participant LIFE as documents.lifecycle
+    participant STORE as DocumentStorage
+    participant DB as PostgreSQL
+
+    U->>API: enviar archivo/carpeta a papelera
+    API->>SVC: marca deleted_at y purge_after
+    SVC->>DB: actualiza árbol; bytes permanecen intactos
+    U->>API: purgar después de purge_after
+    API->>SVC: comprueba retención de 30 días
+    SVC->>STORE: quarantine(bytes)
+    SVC->>DB: elimina catálogo y COMMIT
+    SVC->>STORE: purge(cuarentena)
+    alt falla DB antes del commit
+        SVC->>STORE: restore(cuarentena)
+    end
+    U->>API: eliminar obra permitida
+    API->>LIFE: prepare_project_deletion
+    LIFE->>STORE: quarantine todas las revisiones
+    API->>DB: DELETE Project; cascadas de catálogo
+    DB-->>API: COMMIT
+    LIFE->>STORE: purge(cuarentena)
 ```
 
 ### Eliminación segura de un proyecto
@@ -1488,10 +1744,12 @@ python -m app.core.seed
 
 Los errores de fórmula o diferencias mayores a un centavo detienen la importación e indican la celda fuente. La fila del libro que no contiene cantidad se conserva con cantidad cero y deja un diagnóstico en la referencia externa del presupuesto.
 
-Para detener sin borrar datos:
+Para detener sin borrar datos ni archivos del proyecto:
 
 ```powershell
-docker compose down
+.\DETENER-DEMO.bat
+# o, desde una terminal:
+docker compose stop
 ```
 
 Para borrar también la base local (operación destructiva):
@@ -1550,17 +1808,19 @@ alembic revision --autogenerate -m "descripcion"
 alembic upgrade head
 ```
 
-Respaldar la base del volumen:
+Para un respaldo recuperable de una obra no basta con exportar PostgreSQL: los bytes de planos, modelos y PDFs están en `project_files_data`. Usa el respaldo coordinado de base y volumen:
 
 ```powershell
-docker compose exec -T db pg_dump -U arquiplanet arquiplanet > arquiplanet-backup.sql
+.\scripts\backup-local.ps1 -OutputDirectory "C:\Respaldos\Arquiplanet"
 ```
 
-Restaurar en una base vacía:
+Para restaurar, detén los servicios normalmente y usa el directorio de respaldo creado:
 
 ```powershell
-Get-Content arquiplanet-backup.sql | docker compose exec -T db psql -U arquiplanet arquiplanet
+.\scripts\restore-local.ps1 -BackupDirectory "C:\Respaldos\Arquiplanet\arquiplanet-backup-20260811-165319"
 ```
+
+`pg_dump` aislado sigue siendo útil para diagnóstico de metadatos, pero no es una copia de seguridad completa de la bóveda documental.
 
 Antes de migrar una base con datos reales, crea el respaldo y verifica que la migración aplicada y la cabeza coincidan:
 
@@ -1569,11 +1829,11 @@ docker compose exec -T backend alembic current
 docker compose exec -T backend alembic heads
 ```
 
-Para esta entrega ambos comandos deben señalar `0009_project_foundation`. Después de actualizar, comprueba `/health`, `/api/v1/locations/catalog-release`, Paccha en `/api/v1/locations/default` y el conteo de tipos/plantillas antes de permitir nuevas altas.
+Para esta entrega ambos comandos deben señalar `0011_document_tag_project_scope (head)`. Después de actualizar, comprueba `/health`, `/api/v1/locations/catalog-release`, Paccha en `/api/v1/locations/default`, el conteo de tipos/plantillas y la categoría documental en **Proyecto → Archivos** antes de permitir nuevas altas.
 
 ## Alcance de esta primera versión
 
-Incluye proyectos, unidades, recursos, historial de precios, APUs, versiones, componentes, presupuestos, rubros, partidas, ajustes, resumen de costos, auditoría, almacén con kardex valorizado, cronograma CPM con calendarios, líneas base, partes diarios corregibles, avance real, pronóstico, Last Planner, restricciones, compromisos, PPC, curva S, valor ganado, productividad y alertas explicables.
+Incluye proyectos, unidades, recursos, historial de precios, APUs, versiones, componentes, presupuestos, rubros, partidas, ajustes, resumen de costos, auditoría, almacén con kardex valorizado, cronograma CPM con calendarios, líneas base, partes diarios corregibles, avance real, pronóstico, Last Planner, restricciones, compromisos, PPC, curva S, valor ganado, productividad, alertas explicables y bóveda documental privada por obra con revisiones, ZIP y papelera.
 
 | Salida | Disponible | Formato |
 |---|---:|---|

@@ -101,6 +101,20 @@ def test_local_storage_restore_validates_the_whole_batch_before_moving(tmp_path:
     assert (tmp_path / batch.entries[1].quarantine_key).is_file()
 
 
+def test_local_storage_discovers_durable_quarantine_batches(tmp_path: Path):
+    storage = LocalDocumentStorage(tmp_path)
+    keys = [object_storage_key(uuid4(), uuid4(), uuid4()) for _ in range(2)]
+    for key in keys:
+        storage.commit(storage.stage(BytesIO(b"content"), max_bytes=10), key)
+    expected = storage.quarantine(keys, uuid4())
+
+    discovered = storage.list_quarantine_batches()
+
+    assert len(discovered) == 1
+    assert discovered[0].token == expected.token
+    assert set(discovered[0].entries) == set(expected.entries)
+
+
 def test_local_storage_purge_rejects_a_forged_quarantine_path(tmp_path: Path):
     storage = LocalDocumentStorage(tmp_path / "vault")
     outside = tmp_path / "outside"
@@ -182,3 +196,5 @@ def test_document_settings_have_safe_local_defaults():
     assert settings.document_max_file_bytes == 2_147_483_648
     assert settings.document_trash_retention_days == 30
     assert settings.document_zip_max_selection == 2_000
+    assert settings.document_zip_max_revisions == 5_000
+    assert settings.document_zip_max_bytes == 8 * 1024 * 1024 * 1024

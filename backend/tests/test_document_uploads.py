@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 from sqlalchemy.orm import Session
 
 from app.documents.dependencies import get_document_storage
@@ -72,6 +72,149 @@ def test_upload_creates_document_and_immutable_revision(vault_client, session: S
     assert storage.exists(revision.storage_key)
     with storage.open(revision.storage_key) as stream:
         assert stream.read() == payload
+
+
+def test_revision_has_its_final_unique_storage_key_before_first_flush(
+    vault_client, session: Session
+):
+    client, _storage = vault_client
+    project = _project(session, "UP-10")
+    category = _category(session)
+    flushed_storage_keys: list[str] = []
+
+    def capture_new_revisions(database_session, _flush_context, _instances):
+        flushed_storage_keys.extend(
+            row.storage_key
+            for row in database_session.new
+            if isinstance(row, ProjectDocumentRevision)
+        )
+
+    event.listen(session, "before_flush", capture_new_revisions)
+    try:
+        response = _upload(
+            client,
+            project.id,
+            category.id,
+            "Concurrente.pdf",
+            b"%PDF-1.7\nunique-key",
+        )
+    finally:
+        event.remove(session, "before_flush", capture_new_revisions)
+
+    assert response.status_code == 201
+    assert len(flushed_storage_keys) == 1
+    assert flushed_storage_keys[0].startswith(
+        f"objects/{project.id}/{response.json()['document']['id']}/"
+    )
+
+
+@pytest.mark.parametrize(
+    ("target", "expected_code"),
+    [
+        ("project", "PROJECT_NOT_FOUND"),
+        ("category", "DOCUMENT_CATEGORY_NOT_FOUND"),
+        ("folder", "DOCUMENT_FOLDER_NOT_FOUND"),
+    ],
+)
+def test_invalid_upload_target_is_rejected_before_staging(
+    vault_client,
+    session: Session,
+    monkeypatch,
+    target: str,
+    expected_code: str,
+):
+    client, storage = vault_client
+    project = _project(session, f"UP-{11 + ['project', 'category', 'folder'].index(target)}")
+    category = _category(session)
+    project_id = uuid4() if target == "project" else project.id
+    category_id = uuid4() if target == "category" else category.id
+    folder_id = uuid4() if target == "folder" else None
+    stage_calls = 0
+    real_stage = storage.stage
+
+    def count_stage(*args, **kwargs):
+        nonlocal stage_calls
+        stage_calls += 1
+        return real_stage(*args, **kwargs)
+
+    monkeypatch.setattr(storage, "stage", count_stage)
+    data = {"category_id": str(category_id)}
+    if folder_id is not None:
+        data["folder_id"] = str(folder_id)
+    response = client.post(
+        f"/api/v1/projects/{project_id}/documents/upload",
+        data=data,
+        files={"file": ("Invalido.pdf", b"%PDF-1.7\ninvalid", "application/pdf")},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == expected_code
+    assert stage_calls == 0
+
+
+def test_upload_revalidates_folder_under_lock_after_staging(
+    vault_client, session: Session, monkeypatch
+):
+    from app.documents import service
+
+    client, storage = vault_client
+    project = _project(session, "UP-14")
+    category = _category(session)
+    folder_response = client.post(
+        f"/api/v1/projects/{project.id}/documents/folders",
+        json={"category_id": str(category.id), "name": "Temporal"},
+    )
+    folder_id = UUID(folder_response.json()["id"])
+    real_require_folder = service.require_folder
+    calls: list[bool] = []
+
+    def require_folder_twice(*args, **kwargs):
+        calls.append(bool(kwargs.get("for_update")))
+        if len(calls) == 2:
+            from app.core.errors import DomainError
+
+            raise DomainError(
+                "DOCUMENT_FOLDER_NOT_FOUND", "Carpeta no encontrada.", status_code=404
+            )
+        return real_require_folder(*args, **kwargs)
+
+    monkeypatch.setattr(service, "require_folder", require_folder_twice)
+    response = client.post(
+        f"/api/v1/projects/{project.id}/documents/upload",
+        data={"category_id": str(category.id), "folder_id": str(folder_id)},
+        files={"file": ("Carrera.pdf", b"%PDF-1.7\nrace", "application/pdf")},
+    )
+
+    assert response.status_code == 404
+    assert calls == [False, True]
+    assert not any((storage.root / "staging").iterdir())
+    assert not any(path.is_file() for path in (storage.root / "objects").rglob("*"))
+
+
+def test_upload_releases_preflight_transaction_while_streaming_to_staging(
+    vault_client, session: Session, monkeypatch
+):
+    client, storage = vault_client
+    project = _project(session, "UP-15")
+    category = _category(session)
+    transaction_states: list[bool] = []
+    real_stage = storage.stage
+
+    def observe_transaction(*args, **kwargs):
+        transaction_states.append(session.in_transaction())
+        return real_stage(*args, **kwargs)
+
+    monkeypatch.setattr(storage, "stage", observe_transaction)
+    response = _upload(
+        client,
+        project.id,
+        category.id,
+        "Conexion.pdf",
+        b"%PDF-1.7\nconnection",
+    )
+
+    assert response.status_code == 201
+    assert transaction_states == [False]
 
 
 def test_same_name_creates_revision_but_identical_content_does_not(vault_client, session: Session):

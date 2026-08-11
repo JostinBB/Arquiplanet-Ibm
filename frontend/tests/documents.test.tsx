@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -218,7 +218,7 @@ describe("bóveda documental de la obra", () => {
 
     expect(api.get).toHaveBeenCalledWith("/projects/obra-1?include_archived=true");
     expect(getProjectDocumentCategories).toHaveBeenCalledWith("obra-1");
-    expect(getProjectDocumentFolders).toHaveBeenCalledWith("obra-1", "categoria-cad", null, false);
+    expect(getProjectDocumentFolders).not.toHaveBeenCalled();
     expect(getProjectDocumentItems).toHaveBeenCalledWith("obra-1", expect.objectContaining({
       categoryId: "categoria-cad",
       folderId: null,
@@ -241,7 +241,8 @@ describe("bóveda documental de la obra", () => {
     });
     renderFilesPage();
     await screen.findByRole("heading", { name: "Aún no hay archivos aquí" });
-    const dropzone = screen.getByRole("main", { name: "Zona de carga" });
+    fireEvent.click(screen.getByRole("button", { name: /^Planos CAD/ }));
+    const dropzone = await screen.findByRole("main", { name: "Zona de carga" });
 
     fireEvent.dragEnter(dropzone, { dataTransfer: { types: ["Files"] } });
     expect(screen.getByText("Suelta los archivos para cargarlos")).toBeInTheDocument();
@@ -268,6 +269,7 @@ describe("bóveda documental de la obra", () => {
     renderFilesPage();
     await screen.findByRole("heading", { name: /no hay archivos/i });
 
+    fireEvent.click(screen.getByRole("button", { name: /^Planos CAD/ }));
     const file = new File(["plano"], "plano.dwg", { type: "application/acad" });
     fireEvent.change(screen.getByLabelText("Elegir archivos para subir"), { target: { files: [file] } });
     const retry = await screen.findByRole("button", { name: "Reintentar carga de plano.dwg" });
@@ -300,9 +302,143 @@ describe("bóveda documental de la obra", () => {
       expect(getProjectDocumentItems).toHaveBeenCalledWith("obra-1", expect.objectContaining({
         categoryId: "categoria-informes",
       }));
-      expect(getProjectDocumentFolders).toHaveBeenCalledWith("obra-1", "categoria-cad", null, false);
-      expect(getProjectDocumentFolders).toHaveBeenCalledWith("obra-1", "categoria-informes", null, false);
+      expect(getProjectDocumentItems).toHaveBeenCalledTimes(2);
+      expect(getProjectDocumentFolders).not.toHaveBeenCalled();
     });
+  });
+
+  it("mantiene el dialogo modal, atrapa el foco y lo devuelve al disparador con Escape", async () => {
+    renderFilesPage();
+    await screen.findByRole("heading", { name: /no hay archivos/i });
+    const trigger = screen.getByRole("button", { name: "Descargar toda la obra" });
+    trigger.focus();
+
+    fireEvent.click(trigger);
+
+    const dialog = screen.getByRole("dialog", { name: "Descargar toda la obra" });
+    const history = within(dialog).getByRole("checkbox", { name: /historial de revisiones/i });
+    const submit = within(dialog).getByRole("button", { name: "Preparar descarga" });
+    expect(document.querySelector(".documents-page")).toHaveAttribute("inert");
+    expect(history).toHaveFocus();
+
+    submit.focus();
+    fireEvent.keyDown(dialog, { key: "Tab" });
+    expect(history).toHaveFocus();
+    fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true });
+    expect(submit).toHaveFocus();
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Descargar toda la obra" })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("mantiene los errores de descarga dentro de su dialogo", async () => {
+    vi.mocked(downloadAllProjectDocuments).mockRejectedValue(new Error("No hay espacio para preparar el ZIP"));
+    renderFilesPage();
+    await screen.findByRole("heading", { name: /no hay archivos/i });
+
+    fireEvent.click(screen.getByRole("button", { name: "Descargar toda la obra" }));
+    const dialog = screen.getByRole("dialog", { name: "Descargar toda la obra" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Preparar descarga" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("No hay espacio para preparar el ZIP");
+  });
+
+  it("diferencia un error de papelera del estado vacio y permite reintentar", async () => {
+    vi.mocked(getProjectDocumentTrash).mockRejectedValue(new Error("Papelera temporalmente no disponible"));
+    renderFilesPage();
+    await screen.findByRole("heading", { name: /no hay archivos/i });
+
+    fireEvent.click(screen.getByRole("button", { name: "Papelera" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Papelera temporalmente no disponible");
+    expect(screen.queryByRole("heading", { name: /papelera.*vac/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar papelera" }));
+    await waitFor(() => expect(getProjectDocumentTrash).toHaveBeenCalledTimes(2));
+  });
+
+  it("carga paginas adicionales de documentos mas alla de 50", async () => {
+    vi.mocked(getProjectDocumentItems).mockImplementation(async (_projectId, input) => ({
+      ...emptyPage,
+      total: 51,
+      offset: input.offset ?? 0,
+      items: input.offset === 50
+        ? [documentItem("documento-51", "plano-51.pdf", "pdf")]
+        : [documentItem("documento-1", "plano-01.pdf", "pdf")],
+    }));
+    renderFilesPage();
+
+    expect(await screen.findByRole("button", { name: "Abrir detalles de plano-01.pdf" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cargar mas documentos" }));
+
+    expect(await screen.findByRole("button", { name: "Abrir detalles de plano-51.pdf" })).toBeInTheDocument();
+    expect(getProjectDocumentItems).toHaveBeenCalledWith("obra-1", expect.objectContaining({ offset: 50 }));
+  });
+
+  it("pagina la papelera y conserva los elementos ya cargados", async () => {
+    const first = documentItem("documento-1", "memoria-01.pdf", "pdf").document!;
+    const last = documentItem("documento-51", "memoria-51.pdf", "pdf").document!;
+    vi.mocked(getProjectDocumentTrash).mockImplementation(async (_projectId, pagination) => ({
+      items: [{ kind: "document", folder: null, document: pagination?.offset === 50 ? last : first }],
+      total: 51,
+      limit: 50,
+      offset: pagination?.offset ?? 0,
+    }));
+    renderFilesPage();
+    await screen.findByRole("heading", { name: /no hay archivos/i });
+    fireEvent.click(screen.getByRole("button", { name: "Papelera" }));
+
+    expect(await screen.findByRole("heading", { name: "memoria-01.pdf" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cargar mas de la papelera" }));
+
+    expect(await screen.findByRole("heading", { name: "memoria-51.pdf" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "memoria-01.pdf" })).toBeInTheDocument();
+  });
+
+  it("exige una categoria explicita al subir desde Todo", async () => {
+    vi.mocked(uploadProjectDocument).mockImplementation(() => new Promise(() => undefined));
+    renderFilesPage();
+    await screen.findByRole("heading", { name: /no hay archivos/i });
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Subir archivos" })[0]);
+    const dialog = screen.getByRole("dialog", { name: "Elegir categoría para subir" });
+    const continueButton = within(dialog).getByRole("button", { name: "Continuar a archivos" });
+    expect(continueButton).toBeDisabled();
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Categoría de destino" }), {
+      target: { value: "categoria-cad" },
+    });
+    fireEvent.click(continueButton);
+    const file = new File(["plano"], "plano-explicito.dwg", { type: "application/acad" });
+    fireEvent.change(screen.getByLabelText("Elegir archivos para subir"), { target: { files: [file] } });
+
+    await waitFor(() => expect(uploadProjectDocument).toHaveBeenCalledWith(expect.objectContaining({
+      categoryId: "categoria-cad",
+      folderId: null,
+      file,
+    })));
+  });
+
+  it("ofrece carpetas anidadas en el destino de movimiento", async () => {
+    const rootFolder: ProjectFolder = {
+      id: "carpeta-raiz", project_id: "obra-1", category_id: "categoria-cad", parent_id: null,
+      name: "Planos", deleted_at: null, purge_after: null, row_version: 1,
+      created_at: "2026-08-10T12:00:00Z", updated_at: "2026-08-10T12:00:00Z",
+    };
+    const nestedFolder: ProjectFolder = { ...rootFolder, id: "carpeta-nivel-2", parent_id: rootFolder.id, name: "Aprobados" };
+    vi.mocked(getProjectDocumentItems).mockResolvedValue({
+      ...emptyPage, total: 1, items: [documentItem("documento-pdf", "memoria.pdf", "pdf")],
+    });
+    vi.mocked(getProjectDocumentFolders).mockImplementation(async (_projectId, _categoryId, parentId) => {
+      if (parentId === null) return [rootFolder];
+      if (parentId === rootFolder.id) return [nestedFolder];
+      return [];
+    });
+    renderFilesPage();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar memoria.pdf" }));
+    fireEvent.click(screen.getByRole("button", { name: /Mover selecci/ }));
+
+    const folderSelect = screen.getByRole("combobox", { name: "Carpeta de destino" });
+    expect(await within(folderSelect).findByRole("option", { name: /Planos.*Aprobados/ })).toBeInTheDocument();
   });
 
   it("cambia entre lista y cuadrícula y guarda solo esa preferencia local", async () => {
@@ -330,15 +466,33 @@ describe("bóveda documental de la obra", () => {
     });
     renderFilesPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Seleccionar modelo-general.rvt" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Abrir detalles de modelo-general.rvt" }));
     const details = screen.getByRole("complementary", { name: "Detalles del elemento" });
     expect(details).toHaveTextContent("modelo-general.rvt");
     expect(screen.getByRole("button", { name: "Descargar modelo-general.rvt" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Vista previa de modelo-general.rvt" })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Seleccionar memoria-estructural.pdf" }));
+    fireEvent.click(screen.getByRole("button", { name: "Abrir detalles de memoria-estructural.pdf" }));
     expect(details).toHaveTextContent("memoria-estructural.pdf");
     expect(screen.getByRole("button", { name: "Vista previa de memoria-estructural.pdf" })).toBeInTheDocument();
+  });
+
+  it("distingue la carga del detalle de un error al leer su historial", async () => {
+    vi.mocked(getProjectDocumentItems).mockResolvedValue({
+      ...emptyPage,
+      total: 1,
+      items: [documentItem("documento-pdf", "memoria.pdf", "pdf")],
+    });
+    vi.mocked(getProjectDocument).mockImplementation(() => new Promise(() => undefined));
+    vi.mocked(getProjectDocumentRevisions).mockRejectedValue(new Error("No se pudo leer el historial remoto"));
+    renderFilesPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Abrir detalles de memoria.pdf" }));
+    const detail = screen.getByRole("complementary", { name: "Detalles del elemento" });
+
+    expect(await within(detail).findByRole("status", { name: "" })).toHaveTextContent("Leyendo detalle del documento");
+    expect(await within(detail).findByRole("alert")).toHaveTextContent("No se pudo leer el historial remoto");
+    expect(within(detail).queryByRole("list")).not.toBeInTheDocument();
   });
 
   it("entra a una carpeta con doble clic y conserva el proyecto y la categoría", async () => {
@@ -362,7 +516,7 @@ describe("bóveda documental de la obra", () => {
     }));
     renderFilesPage();
 
-    fireEvent.doubleClick(await screen.findByRole("button", { name: "Seleccionar Planos aprobados" }));
+    fireEvent.doubleClick(await screen.findByRole("button", { name: "Abrir detalles de Planos aprobados" }));
 
     await waitFor(() => expect(getProjectDocumentItems).toHaveBeenCalledWith("obra-1", expect.objectContaining({
       categoryId: "categoria-cad",
@@ -541,12 +695,14 @@ describe("bóveda documental de la obra", () => {
     });
     renderFilesPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Seleccionar memoria.pdf" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Abrir detalles de memoria.pdf" }));
     fireEvent.change(await screen.findByRole("textbox", { name: "Nombre" }), { target: { value: "Memoria estructural" } });
     fireEvent.change(screen.getByRole("textbox", { name: "Descripci\u00f3n" }), { target: { value: "Versi\u00f3n aprobada" } });
     fireEvent.change(screen.getByRole("combobox", { name: "Categor\u00eda" }), { target: { value: reportsCategory.id } });
     fireEvent.change(screen.getByRole("textbox", { name: "Etiquetas" }), { target: { value: "aprobado, entrega" } });
-    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    const saveButton = screen.getByRole("button", { name: "Guardar cambios" });
+    await waitFor(() => expect(saveButton).toBeEnabled());
+    fireEvent.click(saveButton);
 
     await waitFor(() => expect(updateProjectDocument).toHaveBeenCalledWith("obra-1", "documento-pdf", {
       name: "Memoria estructural",
@@ -566,10 +722,12 @@ describe("bóveda documental de la obra", () => {
     vi.mocked(updateProjectDocument).mockRejectedValue(new ApiError("Versi\u00f3n obsoleta", 409, "DOCUMENT_VERSION_CONFLICT"));
     renderFilesPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Seleccionar memoria.pdf" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Abrir detalles de memoria.pdf" }));
     const name = await screen.findByRole("textbox", { name: "Nombre" });
     fireEvent.change(name, { target: { value: "Memoria coordinada" } });
-    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    const saveButton = screen.getByRole("button", { name: "Guardar cambios" });
+    await waitFor(() => expect(saveButton).toBeEnabled());
+    fireEvent.click(saveButton);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Otra operaci\u00f3n actualiz\u00f3 este archivo; revisa los datos nuevos.",
@@ -601,7 +759,7 @@ describe("bóveda documental de la obra", () => {
     vi.mocked(uploadProjectDocumentRevision).mockResolvedValue({ canceled: true });
     renderFilesPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Seleccionar memoria.pdf" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Abrir detalles de memoria.pdf" }));
     expect(await screen.findByRole("heading", { name: "Historial de revisiones" })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "Descargar revisi\u00f3n R1" }));
     await waitFor(() => expect(downloadProjectDocumentRevision).toHaveBeenCalledWith(
@@ -630,7 +788,7 @@ describe("bóveda documental de la obra", () => {
     vi.stubGlobal("URL", { ...URL, createObjectURL: createObjectUrl, revokeObjectURL: revokeObjectUrl });
     renderFilesPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Seleccionar memoria.pdf" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Abrir detalles de memoria.pdf" }));
     fireEvent.click(await screen.findByRole("button", { name: "Vista previa de memoria.pdf" }));
     expect(await screen.findByRole("dialog", { name: "Vista previa de memoria.pdf" })).toBeInTheDocument();
     expect(screen.getByTitle("Vista previa de memoria.pdf")).toHaveAttribute("src", "blob:preview-seguro");
@@ -708,7 +866,12 @@ describe("bóveda documental de la obra", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Crear carpeta" })[0]);
     const input = screen.getByRole("textbox", { name: "Nombre de la carpeta" });
     fireEvent.change(input, { target: { value: "Entregables" } });
-    fireEvent.click(screen.getByRole("button", { name: "Guardar carpeta" }));
+    const save = screen.getByRole("button", { name: "Guardar carpeta" });
+    expect(save).toBeDisabled();
+    fireEvent.change(screen.getByRole("combobox", { name: "Categoría de la carpeta" }), {
+      target: { value: "categoria-cad" },
+    });
+    fireEvent.click(save);
 
     await waitFor(() => expect(createProjectDocumentFolder).toHaveBeenCalledWith("obra-1", {
       category_id: "categoria-cad",

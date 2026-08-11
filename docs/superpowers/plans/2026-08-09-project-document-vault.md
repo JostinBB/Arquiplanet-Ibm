@@ -1079,7 +1079,7 @@ git commit -m "test: cover project document vault end to end"
 - Modify: `INICIAR-DEMO.bat`
 - Modify: `DETENER-DEMO.bat`
 
-- [ ] **Step 1: Actualizar documentación operativa y arquitectura**
+- [x] **Step 1: Actualizar documentación operativa y arquitectura**
 
 El README debe explicar en lenguaje simple:
 
@@ -1105,9 +1105,9 @@ Añadir secuencias de carga atómica, revisión automática y eliminación con c
 
 - [x] **Step 2: Ajustar scripts de demo**
 
-`INICIAR-DEMO.bat` debe crear/arrancar servicios, migrar a `0010`, sembrar catálogos, esperar healthchecks y abrir la app. `DETENER-DEMO.bat` debe usar `docker compose stop`, no `down -v`, para conservar base y archivos.
+`INICIAR-DEMO.bat` debe crear/arrancar servicios, migrar a `0011`, sembrar catálogos, esperar healthchecks y abrir la app. `DETENER-DEMO.bat` debe usar `docker compose stop`, no `down -v`, para conservar base y archivos.
 
-- [ ] **Step 3: Ejecutar verificación backend completa**
+- [x] **Step 3: Ejecutar verificación backend completa**
 
 ```powershell
 docker compose exec backend alembic current
@@ -1115,9 +1115,9 @@ docker compose exec backend alembic heads
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Expected: `0010 (head)`, una sola cabeza, suite backend completa verde.
+Expected: `0011 (head)`, una sola cabeza, suite backend completa verde.
 
-- [ ] **Step 4: Ejecutar verificación frontend completa**
+- [x] **Step 4: Ejecutar verificación frontend completa**
 
 ```powershell
 docker compose run --rm frontend npm test -- --run
@@ -1128,7 +1128,7 @@ docker compose run --rm frontend npm run e2e -- frontend/e2e/documents.spec.ts
 
 Expected: Vitest, TypeScript/Vite, ESLint y Playwright verdes.
 
-- [ ] **Step 5: Validar despliegue y persistencia**
+- [x] **Step 5: Validar despliegue y persistencia**
 
 ```powershell
 docker compose config --quiet
@@ -1142,14 +1142,14 @@ git status --short
 
 Expected: db/backend/frontend healthy antes y después del restart; `git diff --check` sin errores; solo cambios documentales finales pendientes.
 
-- [ ] **Step 6: Commit final de documentación**
+- [x] **Step 6: Commit final de documentación y endurecimiento**
 
 ```powershell
-git add README.md INICIAR-DEMO.bat DETENER-DEMO.bat
-git commit -m "docs: explain project document vault"
+git add README.md docs/superpowers/plans/2026-08-09-project-document-vault.md backend frontend scripts
+git commit -m "fix: harden project document vault"
 ```
 
-- [ ] **Step 7: Revisión final de alcance y seguridad**
+- [x] **Step 7: Revisión final de alcance y seguridad**
 
 Confirmar manualmente:
 

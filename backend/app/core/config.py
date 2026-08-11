@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     document_max_file_bytes: int = 2_147_483_648
     document_trash_retention_days: int = 30
     document_zip_max_selection: int = 2_000
+    document_zip_max_revisions: int = 5_000
+    document_zip_max_bytes: int = 8 * 1024 * 1024 * 1024
 
     @property
     def cors_origin_list(self) -> list[str]:

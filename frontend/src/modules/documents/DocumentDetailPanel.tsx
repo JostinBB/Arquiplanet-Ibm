@@ -27,6 +27,10 @@ export function DocumentDetailPanel({
   revisions,
   categories,
   canEdit,
+  isDocumentLoading,
+  documentLoadError,
+  isHistoryLoading,
+  historyLoadError,
   isSaving,
   isUploadingRevision,
   error,
@@ -43,6 +47,10 @@ export function DocumentDetailPanel({
   revisions?: DocumentRevision[];
   categories?: DocumentCategory[];
   canEdit?: boolean;
+  isDocumentLoading?: boolean;
+  documentLoadError?: unknown;
+  isHistoryLoading?: boolean;
+  historyLoadError?: unknown;
   isSaving?: boolean;
   isUploadingRevision?: boolean;
   error?: string | null;
@@ -109,6 +117,12 @@ export function DocumentDetailPanel({
         <h2 title={document.title}>{document.title}</h2>
         <p>{document.category.name}</p>
       </header>
+      {isDocumentLoading ? <p className="documents-detail-state" role="status">Leyendo detalle del documento…</p> : null}
+      {documentLoadError ? (
+        <p className="documents-inline-error" role="alert">
+          {documentLoadError instanceof Error ? documentLoadError.message : "No se pudo cargar el detalle del documento."}
+        </p>
+      ) : null}
       <dl>
         <div><dt>Tama&ntilde;o</dt><dd>{sizeLabel(revision.size_bytes)}</dd></div>
         <div><dt>Revisi&oacute;n vigente</dt><dd>R{revision.revision_number} de {document.revision_count}</dd></div>
@@ -141,7 +155,7 @@ export function DocumentDetailPanel({
           </label>
           <label className="field"><span>Etiquetas</span><input value={tags} placeholder="aprobado, entrega" onChange={(event) => setTags(event.currentTarget.value)} /></label>
           {error ? <p className="documents-inline-error" role="alert">{error}</p> : null}
-          <button className="button primary" type="submit" disabled={!name.trim() || isSaving}>
+          <button className="button primary" type="submit" disabled={!name.trim() || isSaving || isDocumentLoading || Boolean(documentLoadError)}>
             {isSaving ? "Guardando\u2026" : "Guardar cambios"}
           </button>
         </form>
@@ -175,7 +189,13 @@ export function DocumentDetailPanel({
             </label>
           ) : null}
         </header>
-        <ol>
+        {isHistoryLoading ? <p className="documents-detail-state" role="status">Leyendo historial…</p> : null}
+        {historyLoadError ? (
+          <p className="documents-inline-error" role="alert">
+            {historyLoadError instanceof Error ? historyLoadError.message : "No se pudo cargar el historial."}
+          </p>
+        ) : null}
+        {!isHistoryLoading && !historyLoadError ? <ol>
           {history.map((entry) => (
             <li key={entry.id}>
               <div><strong>R{entry.revision_number}</strong><span>{entry.note ?? entry.original_filename}</span></div>
@@ -189,7 +209,7 @@ export function DocumentDetailPanel({
               </div>
             </li>
           ))}
-        </ol>
+        </ol> : null}
       </section>
     </aside>
   );

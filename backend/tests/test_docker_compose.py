@@ -20,5 +20,8 @@ def test_backend_startup_migrates_and_loads_local_system_catalogs() -> None:
     dockerfile = (root / "backend" / "Dockerfile").read_text(encoding="utf-8")
 
     assert "SEED_DEMO: ${SEED_DEMO:-true}" in compose
-    assert "alembic upgrade head && python -m app.core.seed" in dockerfile
+    assert (
+        "alembic upgrade head && python -m app.documents.reconcile "
+        "&& python -m app.core.seed"
+    ) in dockerfile
     assert (root / "backend" / "app" / "locations" / "data" / "dpa_2026.csv").is_file()

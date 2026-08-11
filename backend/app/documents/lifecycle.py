@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import logging
 from typing import Sequence
 from uuid import UUID, uuid4
 
@@ -16,10 +17,20 @@ from app.documents.storage import (
 )
 
 
+logger = logging.getLogger(__name__)
+
+
 @dataclass(frozen=True)
 class ProjectDocumentDeletion:
     project_id: UUID
     quarantined: Sequence[QuarantinedObject]
+
+
+@dataclass(frozen=True)
+class DocumentStorageReconciliation:
+    restored_objects: int
+    purged_objects: int
+    failed_objects: int
 
 
 def _batch(entries: Sequence[QuarantinedObject]) -> QuarantineBatch | None:
@@ -99,4 +110,57 @@ def finalize_project_deletion(
 ) -> None:
     batch = _batch(prepared.quarantined)
     if batch is not None:
+        finalize_quarantine(storage, batch)
+
+
+def finalize_quarantine(
+    storage: DocumentStorage,
+    batch: QuarantineBatch,
+) -> bool:
+    try:
         storage.purge(batch)
+    except OSError:
+        logger.exception(
+            "Document bytes remain in durable quarantine for later reconciliation",
+            extra={"quarantine_token": str(batch.token)},
+        )
+        return False
+    return True
+
+
+def reconcile_document_storage(
+    session: Session,
+    storage: DocumentStorage,
+) -> DocumentStorageReconciliation:
+    batches = storage.list_quarantine_batches()
+    storage_keys = {
+        entry.original_key for batch in batches for entry in batch.entries
+    }
+    referenced = repository.existing_revision_storage_keys(session, storage_keys)
+    restored_objects = 0
+    purged_objects = 0
+    failed_objects = 0
+    for batch in batches:
+        for entry in batch.entries:
+            single = QuarantineBatch(batch.token, (entry,))
+            try:
+                if entry.original_key in referenced:
+                    storage.restore(single)
+                    restored_objects += 1
+                else:
+                    storage.purge(single)
+                    purged_objects += 1
+            except OSError:
+                failed_objects += 1
+                logger.exception(
+                    "Isolated document quarantine object could not be reconciled",
+                    extra={
+                        "quarantine_token": str(batch.token),
+                        "storage_key": entry.original_key,
+                    },
+                )
+    return DocumentStorageReconciliation(
+        restored_objects=restored_objects,
+        purged_objects=purged_objects,
+        failed_objects=failed_objects,
+    )

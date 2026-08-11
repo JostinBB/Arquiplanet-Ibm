@@ -50,24 +50,32 @@ if ([string]::IsNullOrWhiteSpace($dbContainer) -or [string]::IsNullOrWhiteSpace(
 
 $volumeName = Get-ComposeVolumeName
 $containerDumpPath = "/tmp/$databaseArchive"
+$alembicVersion = (docker compose exec -T backend alembic current).Trim()
+if ($LASTEXITCODE -ne 0) { throw "No se pudo consultar la version Alembic." }
+$backendStopped = $false
 
 try {
+    docker compose stop backend
+    if ($LASTEXITCODE -ne 0) { throw "No se pudo pausar backend para el respaldo." }
+    $backendStopped = $true
+
     docker compose exec -T db sh -c "pg_dump -U `"`$POSTGRES_USER`" -d `"`$POSTGRES_DB`" -Fc -f $containerDumpPath"
     if ($LASTEXITCODE -ne 0) { throw "pg_dump fallo." }
 
     docker cp "${dbContainer}:$containerDumpPath" (Join-Path $backupDirectory $databaseArchive)
     if ($LASTEXITCODE -ne 0) { throw "No se pudo copiar el respaldo PostgreSQL." }
 
-    docker run --rm --volumes-from "${backendContainer}:ro" -v "${backupDirectory}:/backup" alpine:3.20 `
+    docker run --rm -v "${volumeName}:/data/project-files:ro" -v "${backupDirectory}:/backup" alpine:3.20 `
         tar -czf "/backup/$filesArchive" -C /data/project-files .
     if ($LASTEXITCODE -ne 0) { throw "No se pudo respaldar el volumen project_files_data." }
 }
 finally {
     docker compose exec -T db rm -f $containerDumpPath | Out-Null
+    if ($backendStopped) {
+        docker compose up -d backend
+        if ($LASTEXITCODE -ne 0) { throw "No se pudo reiniciar backend despues del respaldo." }
+    }
 }
-
-$alembicVersion = (docker compose exec -T backend alembic current).Trim()
-if ($LASTEXITCODE -ne 0) { throw "No se pudo consultar la version Alembic." }
 
 $manifest = [ordered]@{
     created_at = (Get-Date).ToUniversalTime().ToString("o")

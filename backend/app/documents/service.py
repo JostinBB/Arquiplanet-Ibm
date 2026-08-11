@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import write_audit_event
 from app.core.errors import DomainError
-from app.documents import repository
+from app.documents import lifecycle as document_lifecycle, repository
 from app.documents.archive import ArchiveEntry, PreparedArchive, build_archive
 from app.documents.models import (
     DocumentCategory,
@@ -460,6 +460,52 @@ def _discard_committed(storage: DocumentStorage, storage_key: str) -> None:
         return
 
 
+def _require_upload_target(
+    session: Session,
+    project_id: UUID,
+    *,
+    category_id: UUID | None,
+    folder_id: UUID | None,
+    document_id: UUID | None,
+    for_update: bool,
+) -> ProjectDocument | None:
+    require_document_project(
+        session,
+        project_id,
+        mutation=True,
+        for_update=for_update,
+    )
+    if document_id is not None:
+        return require_document(
+            session,
+            project_id,
+            document_id,
+            for_update=for_update,
+        )
+    if category_id is None:
+        raise DomainError(
+            "DOCUMENT_CATEGORY_NOT_FOUND",
+            "Categoría de archivo no encontrada.",
+            status_code=404,
+            field="category_id",
+        )
+    require_category(session, category_id)
+    if folder_id is not None:
+        folder = require_folder(
+            session,
+            project_id,
+            folder_id,
+            for_update=for_update,
+        )
+        if folder.category_id != category_id:
+            raise DomainError(
+                "DOCUMENT_FOLDER_NOT_FOUND",
+                "Carpeta no encontrada.",
+                status_code=404,
+            )
+    return None
+
+
 def upload_document(
     session: Session,
     storage: DocumentStorage,
@@ -484,6 +530,15 @@ def upload_document(
             status_code=415,
             field="file",
         ) from exc
+    _require_upload_target(
+        session,
+        project_id,
+        category_id=category_id,
+        folder_id=folder_id,
+        document_id=document_id,
+        for_update=False,
+    )
+    session.rollback()
     sample = stream.read(1024 * 1024)
     stream.seek(0)
     try:
@@ -502,23 +557,17 @@ def upload_document(
         )
     committed_key: str | None = None
     try:
-        require_document_project(session, project_id, mutation=True, for_update=True)
+        existing_document = _require_upload_target(
+            session,
+            project_id,
+            category_id=category_id,
+            folder_id=folder_id,
+            document_id=document_id,
+            for_update=True,
+        )
         is_new_document = False
         if document_id is None:
-            if category_id is None:
-                raise DomainError(
-                    "DOCUMENT_CATEGORY_NOT_FOUND",
-                    "Categoría de archivo no encontrada.",
-                    status_code=404,
-                    field="category_id",
-                )
-            require_category(session, category_id)
-            if folder_id is not None:
-                folder = require_folder(session, project_id, folder_id)
-                if folder.category_id != category_id:
-                    raise DomainError(
-                        "DOCUMENT_FOLDER_NOT_FOUND", "Carpeta no encontrada.", status_code=404
-                    )
+            assert category_id is not None
             logical_title = validate_document_name(title or safe_filename)
             document = repository.find_active_document_by_title(
                 session,
@@ -540,9 +589,8 @@ def upload_document(
                 session.flush()
                 is_new_document = True
         else:
-            document = require_document(
-                session, project_id, document_id, for_update=True
-            )
+            assert existing_document is not None
+            document = existing_document
         existing = repository.list_revisions(session, document.id)
         if existing and existing[0].sha256 == staged.sha256 and existing[0].size_bytes == staged.size_bytes:
             storage.discard_staged(staged.staging_key)
@@ -555,20 +603,21 @@ def upload_document(
             )
             session.commit()
             return result
+        revision_id = uuid4()
         revision = ProjectDocumentRevision(
+            id=revision_id,
             document_id=document.id,
             revision_number=(existing[0].revision_number + 1) if existing else 1,
             original_filename=safe_filename,
             safe_extension=PurePath(safe_filename).suffix.casefold(),
             media_type=media_type or "application/octet-stream",
-            storage_key="pending",
+            storage_key=object_storage_key(project_id, document.id, revision_id),
             size_bytes=staged.size_bytes,
             sha256=staged.sha256,
             note=note.strip() if note and note.strip() else None,
         )
         session.add(revision)
         session.flush()
-        revision.storage_key = object_storage_key(project_id, document.id, revision.id)
         committed_key = revision.storage_key
         storage.commit(staged, committed_key)
         write_audit_event(
@@ -758,6 +807,9 @@ def prepare_document_archive(
     )
     entries: list[ArchiveEntry] = []
     manifest_files: list[dict[str, object]] = []
+    archive_revision_count = 0
+    archive_size_bytes = 0
+    settings = get_settings()
     for document in documents:
         revisions = revisions_by_document.get(document.id, [])
         if not revisions:
@@ -777,6 +829,17 @@ def prepare_document_archive(
             components.extend(_folder_archive_path(folder, folders))
         current = revisions[0]
         selected_revisions = revisions if include_history else [current]
+        archive_revision_count += len(selected_revisions)
+        archive_size_bytes += sum(revision.size_bytes for revision in selected_revisions)
+        if (
+            archive_revision_count > settings.document_zip_max_revisions
+            or archive_size_bytes > settings.document_zip_max_bytes
+        ):
+            raise DomainError(
+                "DOCUMENT_ARCHIVE_TOO_LARGE",
+                "La descarga supera el límite seguro de archivos o tamaño total.",
+                status_code=413,
+            )
         for revision in selected_revisions:
             if not storage.exists(revision.storage_key):
                 raise DomainError(
@@ -1547,7 +1610,7 @@ def purge_trash_item(
             storage.restore(batch)
         raise
     if batch is not None and batch.entries:
-        storage.purge(batch)
+        document_lifecycle.finalize_quarantine(storage, batch)
 
 
 def list_items(

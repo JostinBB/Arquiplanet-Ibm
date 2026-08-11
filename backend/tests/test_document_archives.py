@@ -5,6 +5,7 @@ from datetime import date
 from io import BytesIO
 from pathlib import Path
 from pathlib import PurePosixPath
+from types import SimpleNamespace
 from uuid import UUID
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -189,6 +190,73 @@ def test_missing_object_aborts_archive_without_partial_response(vault_client, se
 
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "DOCUMENT_OBJECT_MISSING"
+
+
+def test_archive_rejects_total_uncompressed_bytes_before_building_zip(
+    vault_client, session: Session, monkeypatch
+):
+    from app.documents import service
+
+    client, _storage = vault_client
+    project = _project(session, "ZIP-6")
+    category = _category(session)
+    uploaded = _upload(
+        client,
+        project.id,
+        category.id,
+        "Pesado.pdf",
+        b"%PDF-1.7\nmore-than-limit",
+    )
+    monkeypatch.setattr(
+        service,
+        "get_settings",
+        lambda: SimpleNamespace(
+            document_zip_max_selection=2_000,
+            document_zip_max_revisions=5_000,
+            document_zip_max_bytes=8,
+        ),
+    )
+
+    response = client.post(
+        f"/api/v1/projects/{project.id}/documents/download.zip",
+        json={"document_ids": [uploaded["document"]["id"]], "folder_ids": []},
+    )
+
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "DOCUMENT_ARCHIVE_TOO_LARGE"
+
+
+def test_archive_rejects_unbounded_revision_history(
+    vault_client, session: Session, monkeypatch
+):
+    from app.documents import service
+
+    client, _storage = vault_client
+    project = _project(session, "ZIP-7")
+    category = _category(session)
+    first = _upload(client, project.id, category.id, "Historia.pdf", b"%PDF-1.7\none")
+    _upload(client, project.id, category.id, "Historia.pdf", b"%PDF-1.7\ntwo")
+    monkeypatch.setattr(
+        service,
+        "get_settings",
+        lambda: SimpleNamespace(
+            document_zip_max_selection=2_000,
+            document_zip_max_revisions=1,
+            document_zip_max_bytes=8 * 1024 * 1024 * 1024,
+        ),
+    )
+
+    response = client.post(
+        f"/api/v1/projects/{project.id}/documents/download.zip",
+        json={
+            "document_ids": [first["document"]["id"]],
+            "folder_ids": [],
+            "include_history": True,
+        },
+    )
+
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "DOCUMENT_ARCHIVE_TOO_LARGE"
 
 
 def test_archive_builder_resolves_sanitized_collisions_deterministically(tmp_path: Path):
