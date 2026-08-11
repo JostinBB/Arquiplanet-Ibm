@@ -154,6 +154,12 @@ class DocumentUploadRead(StrictSchema):
     storage: ProjectStorageSummary
 
 
+class DocumentArchiveSelection(StrictSchema):
+    document_ids: list[UUID] = Field(default_factory=list, max_length=2_000)
+    folder_ids: list[UUID] = Field(default_factory=list, max_length=2_000)
+    include_history: bool = False
+
+
 def folder_name_key(value: str) -> str:
     normalized = normalize_folder_name(value)
     return unicodedata.normalize("NFKC", normalized).casefold()

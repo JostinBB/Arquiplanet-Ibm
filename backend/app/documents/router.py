@@ -4,8 +4,9 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
 
 from app.core.database import get_session
 from app.documents import service
@@ -14,6 +15,7 @@ from app.documents.security import detected_preview_kind
 from app.documents.storage import DocumentStorage
 from app.documents.schemas import (
     DocumentCategoryRead,
+    DocumentArchiveSelection,
     DocumentItemPage,
     DocumentRevisionRead,
     DocumentUploadRead,
@@ -129,6 +131,50 @@ def list_items(
         limit=limit,
         offset=offset,
     )
+
+
+def _archive_response(prepared):
+    return FileResponse(
+        prepared.path,
+        media_type="application/zip",
+        filename=prepared.download_name,
+        headers={"X-Content-Type-Options": "nosniff"},
+        background=BackgroundTask(prepared.path.unlink, missing_ok=True),
+    )
+
+
+@router.post("/download.zip")
+def download_selected_archive(
+    project_id: UUID,
+    data: DocumentArchiveSelection,
+    session: SessionDependency,
+    storage: StorageDependency,
+):
+    prepared = service.prepare_document_archive(
+        session,
+        storage,
+        project_id,
+        selection=data,
+        include_history=data.include_history,
+    )
+    return _archive_response(prepared)
+
+
+@router.get("/download-all.zip")
+def download_all_archive(
+    project_id: UUID,
+    session: SessionDependency,
+    storage: StorageDependency,
+    include_history: Annotated[bool, Query()] = False,
+):
+    prepared = service.prepare_document_archive(
+        session,
+        storage,
+        project_id,
+        selection=None,
+        include_history=include_history,
+    )
+    return _archive_response(prepared)
 
 
 @router.post("/upload", response_model=DocumentUploadRead, status_code=status.HTTP_201_CREATED)

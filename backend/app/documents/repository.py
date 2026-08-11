@@ -403,3 +403,49 @@ def project_storage_values(session: Session, project_id: UUID) -> tuple[int, int
         )
     )
     return int(used or 0), int(active or 0), int(deleted or 0)
+
+
+def list_active_project_folders(session: Session, project_id: UUID) -> list[ProjectFolder]:
+    return list(
+        session.scalars(
+            select(ProjectFolder)
+            .where(
+                ProjectFolder.project_id == project_id,
+                ProjectFolder.deleted_at.is_(None),
+            )
+            .order_by(ProjectFolder.category_id, ProjectFolder.normalized_name, ProjectFolder.id)
+        ).all()
+    )
+
+
+def list_active_project_documents(session: Session, project_id: UUID) -> list[ProjectDocument]:
+    return list(
+        session.scalars(
+            select(ProjectDocument)
+            .where(
+                ProjectDocument.project_id == project_id,
+                ProjectDocument.deleted_at.is_(None),
+            )
+            .order_by(ProjectDocument.category_id, ProjectDocument.normalized_title, ProjectDocument.id)
+        ).all()
+    )
+
+
+def list_revisions_for_documents(
+    session: Session, document_ids: list[UUID]
+) -> dict[UUID, list[ProjectDocumentRevision]]:
+    result = {document_id: [] for document_id in document_ids}
+    if not document_ids:
+        return result
+    revisions = session.scalars(
+        select(ProjectDocumentRevision)
+        .where(ProjectDocumentRevision.document_id.in_(document_ids))
+        .order_by(
+            ProjectDocumentRevision.document_id,
+            ProjectDocumentRevision.revision_number.desc(),
+            ProjectDocumentRevision.id,
+        )
+    ).all()
+    for revision in revisions:
+        result[revision.document_id].append(revision)
+    return result

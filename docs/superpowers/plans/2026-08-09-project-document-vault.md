@@ -502,7 +502,7 @@ git commit -m "feat: upload and version project documents"
 - Modify: `backend/app/documents/router.py`
 - Create: `backend/tests/test_document_archives.py`
 
-- [ ] **Step 1: Escribir pruebas rojas del contenido ZIP**
+- [x] **Step 1: Escribir pruebas rojas del contenido ZIP**
 
 Fijar endpoints:
 
@@ -534,7 +534,7 @@ Inspeccionar el ZIP con `zipfile.ZipFile` y probar:
 - selección vacía, más de 2.000 documentos y storage faltante fallan sin ZIP parcial;
 - el archivo temporal se elimina al cerrar la respuesta y también ante error.
 
-- [ ] **Step 2: Ejecutar y confirmar RED**
+- [x] **Step 2: Ejecutar y confirmar RED**
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/test_document_archives.py -q
@@ -542,7 +542,7 @@ Inspeccionar el ZIP con `zipfile.ZipFile` y probar:
 
 Expected: rutas 404 y módulo `archive` ausente.
 
-- [ ] **Step 3: Implementar constructor determinista de ZIP**
+- [x] **Step 3: Implementar constructor determinista de ZIP**
 
 Definir:
 
@@ -568,11 +568,11 @@ def build_archive(storage: DocumentStorage, entries: Sequence[ArchiveEntry],
 
 Ordenar por ruta normalizada/documento/revisión para resultados repetibles. Usar `ZIP_STORED` para BIM/CAD ya comprimidos o mayores a 100 MiB y `ZIP_DEFLATED` para texto/PDF/imágenes pequeñas. No cargar un archivo entero a RAM.
 
-- [ ] **Step 4: Implementar servicio y respuesta con cleanup**
+- [x] **Step 4: Implementar servicio y respuesta con cleanup**
 
 Expandir selección con consultas delimitadas por proyecto. Rechazar elementos en papelera salvo que una futura ruta específica lo autorice. Enviar `FileResponse` con una `BackgroundTask` que elimine el temporal; envolver construcción con `try/finally`.
 
-- [ ] **Step 5: Ejecutar focales y confirmar GREEN**
+- [x] **Step 5: Ejecutar focales y confirmar GREEN**
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/test_document_archives.py tests/test_document_uploads.py -q
@@ -580,7 +580,7 @@ Expandir selección con consultas delimitadas por proyecto. Rechazar elementos e
 
 Expected: ZIP y cleanup pasan con archivos de prueba pequeños y uno generado por streaming.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```powershell
 git add backend/app/documents backend/tests/test_document_archives.py

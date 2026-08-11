@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from pathlib import PurePath
+from pathlib import Path, PurePath, PurePosixPath
+import tempfile
 from typing import BinaryIO
 from urllib.parse import quote
 from uuid import UUID
@@ -11,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.audit import write_audit_event
 from app.core.errors import DomainError
 from app.documents import repository
+from app.documents.archive import ArchiveEntry, PreparedArchive, build_archive
 from app.documents.models import DocumentCategory, ProjectDocument, ProjectFolder
 from app.documents.models import ProjectDocumentRevision
 from app.documents.security import DocumentNameError, detected_preview_kind, validate_document_name
@@ -23,6 +25,7 @@ from app.documents.storage import (
 from app.core.config import get_settings
 from app.documents.schemas import (
     DocumentCategoryRead,
+    DocumentArchiveSelection,
     DocumentItemPage,
     DocumentItemRead,
     DocumentUploadRead,
@@ -627,6 +630,175 @@ def content_disposition(filename: str, *, inline: bool) -> str:
     ascii_name = ascii_name.replace('"', "'")
     disposition = "inline" if inline else "attachment"
     return f"{disposition}; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename)}"
+
+
+def _folder_archive_path(folder: ProjectFolder, folders: dict[UUID, ProjectFolder]) -> list[str]:
+    result: list[str] = []
+    visited: set[UUID] = set()
+    current: ProjectFolder | None = folder
+    while current is not None:
+        if current.id in visited:
+            raise DomainError(
+                "DOCUMENT_FOLDER_CYCLE",
+                "La estructura de carpetas contiene un ciclo.",
+                status_code=409,
+            )
+        visited.add(current.id)
+        result.append(current.name)
+        current = folders.get(current.parent_id) if current.parent_id else None
+    return list(reversed(result))
+
+
+def _archive_selection_documents(
+    session: Session,
+    project_id: UUID,
+    selection: DocumentArchiveSelection | None,
+) -> tuple[Project, list[ProjectDocument], dict[UUID, ProjectFolder]]:
+    project = require_document_project(session, project_id, mutation=False)
+    folders = repository.list_active_project_folders(session, project_id)
+    folder_map = {folder.id: folder for folder in folders}
+    documents = repository.list_active_project_documents(session, project_id)
+    if selection is None:
+        selected = documents
+    else:
+        explicit_document_ids = set(selection.document_ids)
+        requested_folder_ids = set(selection.folder_ids)
+        if not explicit_document_ids and not requested_folder_ids:
+            raise DomainError(
+                "DOCUMENT_ARCHIVE_EMPTY",
+                "Selecciona al menos un archivo o carpeta.",
+            )
+        if len(repository.get_documents_by_ids(session, project_id, list(explicit_document_ids))) != len(explicit_document_ids):
+            raise DomainError("DOCUMENT_NOT_FOUND", "Archivo no encontrado.", status_code=404)
+        requested_folders = repository.get_folders_by_ids(
+            session, project_id, list(requested_folder_ids)
+        )
+        if len(requested_folders) != len(requested_folder_ids) or any(
+            folder.deleted_at is not None for folder in requested_folders
+        ):
+            raise DomainError(
+                "DOCUMENT_FOLDER_NOT_FOUND", "Carpeta no encontrada.", status_code=404
+            )
+        expanded = set(requested_folder_ids)
+        changed = True
+        while changed:
+            before = len(expanded)
+            expanded.update(
+                folder.id for folder in folders if folder.parent_id in expanded
+            )
+            changed = len(expanded) != before
+        selected = [
+            document
+            for document in documents
+            if document.id in explicit_document_ids or document.folder_id in expanded
+        ]
+    if not selected:
+        raise DomainError(
+            "DOCUMENT_ARCHIVE_EMPTY",
+            "No hay archivos disponibles para exportar.",
+        )
+    if len(selected) > get_settings().document_zip_max_selection:
+        raise DomainError(
+            "DOCUMENT_ARCHIVE_TOO_LARGE",
+            "La selección supera el máximo de 2.000 archivos.",
+            status_code=413,
+        )
+    return project, selected, folder_map
+
+
+def prepare_document_archive(
+    session: Session,
+    storage: DocumentStorage,
+    project_id: UUID,
+    *,
+    selection: DocumentArchiveSelection | None,
+    include_history: bool,
+) -> PreparedArchive:
+    project, documents, folders = _archive_selection_documents(
+        session, project_id, selection
+    )
+    document_ids = [document.id for document in documents]
+    revisions_by_document = repository.list_revisions_for_documents(
+        session, document_ids
+    )
+    categories = repository.categories_by_ids(
+        session, {document.category_id for document in documents}
+    )
+    entries: list[ArchiveEntry] = []
+    manifest_files: list[dict[str, object]] = []
+    for document in documents:
+        revisions = revisions_by_document.get(document.id, [])
+        if not revisions:
+            raise DomainError(
+                "DOCUMENT_OBJECT_MISSING",
+                "El archivo no tiene una revisión descargable.",
+                status_code=409,
+            )
+        category = categories[document.category_id]
+        components = [category.name]
+        if document.folder_id is not None:
+            folder = folders.get(document.folder_id)
+            if folder is None:
+                raise DomainError(
+                    "DOCUMENT_FOLDER_NOT_FOUND", "Carpeta no encontrada.", status_code=404
+                )
+            components.extend(_folder_archive_path(folder, folders))
+        current = revisions[0]
+        selected_revisions = revisions if include_history else [current]
+        for revision in selected_revisions:
+            if not storage.exists(revision.storage_key):
+                raise DomainError(
+                    "DOCUMENT_OBJECT_MISSING",
+                    "Un archivo físico no está disponible; no se generó un ZIP parcial.",
+                    status_code=409,
+                )
+            if revision.id == current.id:
+                logical_path = str(PurePosixPath(*components, document.title))
+            else:
+                logical_path = str(
+                    PurePosixPath(
+                        *components,
+                        "_historial",
+                        document.title,
+                        f"revision-{revision.revision_number:04d}",
+                        revision.original_filename,
+                    )
+                )
+            entries.append(
+                ArchiveEntry(
+                    revision.id,
+                    revision.storage_key,
+                    logical_path,
+                    revision.size_bytes,
+                    revision.sha256,
+                )
+            )
+            manifest_files.append(
+                {
+                    "document_id": str(document.id),
+                    "document_title": document.title,
+                    "revision_id": str(revision.id),
+                    "revision_number": revision.revision_number,
+                    "original_filename": revision.original_filename,
+                    "sha256": revision.sha256,
+                    "size_bytes": revision.size_bytes,
+                    "archive_path": logical_path,
+                }
+            )
+    manifest: dict[str, object] = {
+        "format": "arquiplanet-project-archive-v1",
+        "project": {"id": str(project.id), "name": project.name},
+        "includes_history": include_history,
+        "files": manifest_files,
+    }
+    safe_project_name = "-".join(project.name.strip().split()) or "obra"
+    return build_archive(
+        storage,
+        entries,
+        manifest,
+        Path(tempfile.gettempdir()) / "arquiplanet-document-exports",
+        download_name=f"{safe_project_name}-archivos.zip",
+    )
 
 
 def list_items(
