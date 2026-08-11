@@ -5,6 +5,8 @@ export type UploadQueueStatus = "uploading" | "success" | "error" | "canceled";
 export interface UploadQueueItem {
   id: string;
   file: File;
+  categoryId: string;
+  folderId: string | null;
   status: UploadQueueStatus;
   progress: UploadProgress;
   error: string | null;

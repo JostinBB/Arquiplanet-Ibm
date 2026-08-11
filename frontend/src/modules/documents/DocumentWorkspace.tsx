@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from "react";
+import { useRef, useState, type DragEvent } from "react";
 
 import type { DocumentItem, ProjectFolder } from "../../shared/types";
 import { DocumentsEmptyState } from "./DocumentsEmptyState";
@@ -11,6 +11,7 @@ export function DocumentWorkspace({
   canUpload,
   view,
   selectedItemId,
+  selectedIds,
   folderTrail,
   onUpload,
   onCreateFolder,
@@ -18,6 +19,8 @@ export function DocumentWorkspace({
   onOpenFolder,
   onNavigateBreadcrumb,
   onSelectItem,
+  onTogglePage,
+  onToggleSelection,
   onViewChange,
 }: {
   items: DocumentItem[];
@@ -25,6 +28,7 @@ export function DocumentWorkspace({
   canUpload: boolean;
   view: DocumentView;
   selectedItemId: string | null;
+  selectedIds: Set<string>;
   folderTrail: ProjectFolder[];
   onUpload: () => void;
   onCreateFolder: () => void;
@@ -32,9 +36,12 @@ export function DocumentWorkspace({
   onOpenFolder: (item: DocumentItem) => void;
   onNavigateBreadcrumb: (index: number) => void;
   onSelectItem: (item: DocumentItem) => void;
+  onTogglePage: () => void;
+  onToggleSelection: (item: DocumentItem, index: number, extendRange: boolean) => void;
   onViewChange: (view: DocumentView) => void;
 }) {
   const [isDragging, setIsDragging] = useState(false);
+  const shiftPressedRef = useRef(false);
   const handleDrag = (event: DragEvent<HTMLElement>) => {
     if (!canUpload) return;
     event.preventDefault();
@@ -85,8 +92,18 @@ export function DocumentWorkspace({
         </div>
       </header>
       {items.length ? (
-        <div className={`documents-items is-${view}`} aria-label="Archivos y carpetas">
-          {items.map((item) => {
+        <>
+          <label className="documents-select-page">
+            <input
+              type="checkbox"
+              aria-label="Seleccionar página"
+              checked={items.every((item) => selectedIds.has(item.folder?.id ?? item.document?.id ?? ""))}
+              onChange={onTogglePage}
+            />
+            <span>Seleccionar página</span>
+          </label>
+          <div className={`documents-items is-${view}`} aria-label="Archivos y carpetas">
+          {items.map((item, index) => {
             const folder = item.folder;
             const document = item.document;
             const id = folder?.id ?? document?.id ?? "";
@@ -95,29 +112,58 @@ export function DocumentWorkspace({
               ? "Carpeta"
               : `${document?.current_revision.safe_extension.toUpperCase() || "ARCHIVO"} · ${document?.current_revision.size_bytes.toLocaleString("es-EC") ?? 0} B`;
             return (
-              <button
+              <article
                 className={`documents-item ${selectedItemId === id ? "is-selected" : ""}`}
-                type="button"
-                aria-label={`Seleccionar ${name}`}
-                aria-pressed={selectedItemId === id}
-                title={folder ? `Doble clic o Enter para abrir ${name}` : name}
                 key={`${item.kind}-${id}`}
-                onClick={() => onSelectItem(item)}
-                onDoubleClick={() => folder && onOpenFolder(item)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && folder) {
-                    event.preventDefault();
-                    onOpenFolder(item);
-                  }
-                }}
               >
-                <span className="documents-item-mark" aria-hidden="true">{folder ? "□" : document?.current_revision.safe_extension.slice(0, 4).toUpperCase()}</span>
-                <span className="documents-item-copy"><strong title={name}>{name}</strong><small>{meta}</small></span>
-                <span className="documents-item-status">{folder ? "Abrir" : `R${document?.current_revision.revision_number ?? 1}`}</span>
-              </button>
+                <input
+                  className="documents-item-check"
+                  type="checkbox"
+                  aria-label={`Seleccionar ${name}`}
+                  checked={selectedIds.has(id)}
+                  onMouseDown={(event) => {
+                    shiftPressedRef.current = event.shiftKey;
+                  }}
+                  onChange={(event) => {
+                    const nativeEvent = event.nativeEvent as MouseEvent;
+                    const extendRange = nativeEvent.shiftKey || shiftPressedRef.current;
+                    shiftPressedRef.current = false;
+                    onToggleSelection(item, index, extendRange);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Shift" && !shiftPressedRef.current) {
+                      shiftPressedRef.current = true;
+                      onToggleSelection(item, index, true);
+                    }
+                  }}
+                  onKeyUp={(event) => {
+                    if (event.key === "Shift") shiftPressedRef.current = false;
+                  }}
+                />
+                <button
+                  className="documents-item-open"
+                  type="button"
+                  aria-label={`Seleccionar ${name}`}
+                  aria-pressed={selectedItemId === id}
+                  title={folder ? `Doble clic o Enter para abrir ${name}` : name}
+                  onClick={() => onSelectItem(item)}
+                  onDoubleClick={() => folder && onOpenFolder(item)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && folder) {
+                      event.preventDefault();
+                      onOpenFolder(item);
+                    }
+                  }}
+                >
+                  <span className="documents-item-mark" aria-hidden="true">{folder ? "□" : document?.current_revision.safe_extension.slice(0, 4).toUpperCase()}</span>
+                  <span className="documents-item-copy"><strong title={name}>{name}</strong><small>{meta}</small></span>
+                  <span className="documents-item-status">{folder ? "Abrir" : `R${document?.current_revision.revision_number ?? 1}`}</span>
+                </button>
+              </article>
             );
           })}
-        </div>
+          </div>
+        </>
       ) : (
         <DocumentsEmptyState onUpload={onUpload} onCreateFolder={onCreateFolder} readOnly={!canUpload} />
       )}

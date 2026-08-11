@@ -946,7 +946,7 @@ git commit -m "feat: add project document vault interface"
 - Modify: `frontend/src/modules/documents/documentApi.ts`
 - Modify: `frontend/tests/documents.test.tsx`
 
-- [ ] **Step 1: Añadir pruebas rojas de flujos avanzados**
+- [x] **Step 1: Añadir pruebas rojas de flujos avanzados**
 
 Probar:
 
@@ -962,7 +962,7 @@ Probar:
 - confirmación de purga nombra el elemento y explica irreversibilidad;
 - respuestas 409 refrescan elemento y explican conflicto de edición.
 
-- [ ] **Step 2: Ejecutar y confirmar RED**
+- [x] **Step 2: Ejecutar y confirmar RED**
 
 ```powershell
 docker compose run --rm frontend npm test -- --run tests/documents.test.tsx
@@ -970,11 +970,11 @@ docker compose run --rm frontend npm test -- --run tests/documents.test.tsx
 
 Expected: controles avanzados ausentes.
 
-- [ ] **Step 3: Implementar acciones masivas y edición optimista segura**
+- [x] **Step 3: Implementar acciones masivas y edición optimista segura**
 
 No aplicar optimistic update a papelera/purga. Para nombre, descripción, categoría y tags se permite optimistic update con rollback e invalidación final. En cada mutación enviar la versión leída. Cuando el backend responda `DOCUMENT_VERSION_CONFLICT`, refrescar y mostrar “Otra operación actualizó este archivo; revisa los datos nuevos.”
 
-- [ ] **Step 4: Implementar preview e historial**
+- [x] **Step 4: Implementar preview e historial**
 
 `DocumentPreview` obtiene un blob autenticado mediante `documentApi`, crea URL de objeto y la revoca al cerrar/cambiar. Renderizar:
 
@@ -983,11 +983,11 @@ No aplicar optimistic update a papelera/purga. Para nombre, descripción, catego
 - texto en `<pre>` después de recibir string UTF-8;
 - formatos técnicos: ficha con extensión, tamaño, hash abreviado y botón descarga.
 
-- [ ] **Step 5: Implementar papelera y confirmaciones**
+- [x] **Step 5: Implementar papelera y confirmaciones**
 
 Mostrar roots de papelera, fecha de eliminación y `eligible_for_purge_at` provisto por API. Deshabilitar purga antes de esa fecha. Restauración conserva selección solo si el elemento sigue visible en la vista actual.
 
-- [ ] **Step 6: Ejecutar focales y suite frontend completa**
+- [x] **Step 6: Ejecutar focales y suite frontend completa**
 
 ```powershell
 docker compose run --rm frontend npm test -- --run tests/documents.test.tsx tests/documentApi.test.ts
@@ -998,7 +998,7 @@ docker compose run --rm frontend npm run lint -- --quiet
 
 Expected: suite completa, build y lint verdes.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```powershell
 git add frontend/src/modules/documents frontend/tests/documents.test.tsx

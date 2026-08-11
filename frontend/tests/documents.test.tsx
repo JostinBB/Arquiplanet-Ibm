@@ -6,17 +6,33 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectFilesPage } from "../src/modules/documents/ProjectFilesPage";
 import { ProjectDashboard } from "../src/modules/projects/ProjectDashboard";
 import {
+  bulkMoveProjectDocuments,
   createProjectDocumentFolder,
+  downloadAllProjectDocuments,
+  downloadProjectDocumentRevision,
+  downloadProjectDocumentSelection,
+  getProjectDocument,
   getProjectDocumentCategories,
   getProjectDocumentFolders,
   getProjectDocumentItems,
+  getProjectDocumentRevisions,
+  getProjectDocumentTrash,
+  previewProjectDocumentRevision,
+  purgeProjectDocumentTrashItem,
+  restoreProjectDocuments,
+  trashProjectDocuments,
+  updateProjectDocument,
+  uploadProjectDocumentRevision,
   uploadProjectDocument,
 } from "../src/modules/documents/documentApi";
-import { api } from "../src/shared/api";
+import { triggerDocumentDownload } from "../src/modules/documents/documentDownload";
+import { ApiError, api } from "../src/shared/api";
 import type {
   DocumentCategory,
   DocumentItem,
   DocumentItemPage,
+  DocumentRevision,
+  DocumentTrashPage,
   Project,
   ProjectDashboardRead,
   ProjectDocument,
@@ -24,13 +40,29 @@ import type {
 } from "../src/shared/types";
 
 vi.mock("../src/modules/documents/documentApi", () => ({
+  bulkMoveProjectDocuments: vi.fn(),
   createProjectDocumentFolder: vi.fn(),
+  downloadAllProjectDocuments: vi.fn(),
   downloadProjectDocument: vi.fn(),
+  downloadProjectDocumentRevision: vi.fn(),
+  downloadProjectDocumentSelection: vi.fn(),
   getProjectDocumentCategories: vi.fn(),
+  getProjectDocument: vi.fn(),
   getProjectDocumentFolders: vi.fn(),
   getProjectDocumentItems: vi.fn(),
+  getProjectDocumentRevisions: vi.fn(),
+  getProjectDocumentTrash: vi.fn(),
   previewProjectDocumentRevision: vi.fn(),
+  purgeProjectDocumentTrashItem: vi.fn(),
+  restoreProjectDocuments: vi.fn(),
+  trashProjectDocuments: vi.fn(),
+  updateProjectDocument: vi.fn(),
   uploadProjectDocument: vi.fn(),
+  uploadProjectDocumentRevision: vi.fn(),
+}));
+
+vi.mock("../src/modules/documents/documentDownload", () => ({
+  triggerDocumentDownload: vi.fn(),
 }));
 
 const project: Project = {
@@ -157,6 +189,12 @@ beforeEach(() => {
   vi.mocked(getProjectDocumentCategories).mockResolvedValue(categories);
   vi.mocked(getProjectDocumentFolders).mockResolvedValue([]);
   vi.mocked(getProjectDocumentItems).mockResolvedValue(emptyPage);
+  vi.mocked(getProjectDocument).mockImplementation(async (_projectId, documentId) => {
+    const title = documentId === "documento-rvt" ? "modelo-general.rvt" : "memoria-estructural.pdf";
+    return documentItem(documentId, title, documentId === "documento-rvt" ? null : "pdf").document!;
+  });
+  vi.mocked(getProjectDocumentRevisions).mockResolvedValue([]);
+  vi.mocked(getProjectDocumentTrash).mockResolvedValue({ items: [], total: 0, limit: 50, offset: 0 });
   vi.mocked(uploadProjectDocument).mockResolvedValue({ canceled: true });
 });
 
@@ -164,6 +202,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
   window.localStorage.clear();
 });
 
@@ -216,6 +255,31 @@ describe("bóveda documental de la obra", () => {
     expect(screen.getAllByRole("progressbar").map((bar) => bar.getAttribute("aria-valuenow"))).toEqual(["50", "50"]);
     expect(screen.getAllByRole("button", { name: /Cancelar carga de/ })).toHaveLength(2);
     await waitFor(() => expect(uploadProjectDocument).toHaveBeenCalledTimes(2));
+  });
+
+  it("reintenta una carga en su categoria y carpeta originales aunque cambie la navegacion", async () => {
+    const reportsCategory: DocumentCategory = {
+      ...categories[0], id: "categoria-informes", key: "reports", name: "Informes", sort_order: 20,
+    };
+    vi.mocked(getProjectDocumentCategories).mockResolvedValue([...categories, reportsCategory]);
+    vi.mocked(uploadProjectDocument)
+      .mockRejectedValueOnce(new Error("Corte de red"))
+      .mockResolvedValueOnce({ canceled: true });
+    renderFilesPage();
+    await screen.findByRole("heading", { name: /no hay archivos/i });
+
+    const file = new File(["plano"], "plano.dwg", { type: "application/acad" });
+    fireEvent.change(screen.getByLabelText("Elegir archivos para subir"), { target: { files: [file] } });
+    const retry = await screen.findByRole("button", { name: "Reintentar carga de plano.dwg" });
+    fireEvent.click(screen.getByRole("button", { name: /^Informes/ }));
+    fireEvent.click(retry);
+
+    await waitFor(() => expect(uploadProjectDocument).toHaveBeenLastCalledWith(expect.objectContaining({
+      projectId: "obra-1",
+      categoryId: "categoria-cad",
+      folderId: null,
+      file,
+    })));
   });
 
   it("consulta y agrega todas las categorías cuando Todo está activo", async () => {
@@ -330,6 +394,283 @@ describe("bóveda documental de la obra", () => {
       query: "estructura",
     })));
     expect(window.localStorage.length).toBe(0);
+  });
+
+  it("selecciona una página y un rango visible con Shift sin abrir los documentos", async () => {
+    vi.mocked(getProjectDocumentItems).mockResolvedValue({
+      ...emptyPage,
+      total: 3,
+      items: [
+        documentItem("documento-1", "plano-a.pdf", "pdf"),
+        documentItem("documento-2", "plano-b.pdf", "pdf"),
+        documentItem("documento-3", "plano-c.pdf", "pdf"),
+      ],
+    });
+    renderFilesPage();
+
+    const first = await screen.findByRole("checkbox", { name: "Seleccionar plano-a.pdf" });
+    const third = screen.getByRole("checkbox", { name: "Seleccionar plano-c.pdf" });
+    fireEvent.click(first);
+    fireEvent.keyDown(third, { key: "Shift" });
+
+    expect(screen.getByText("3 seleccionados")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Seleccionar página" })).toBeChecked();
+    expect(screen.getByRole("complementary", { name: "Detalles del elemento" })).toHaveTextContent("Sin selección");
+  });
+
+  it("descarga la selección exacta con documentos y carpetas visibles", async () => {
+    const folder: ProjectFolder = {
+      id: "carpeta-planos",
+      project_id: "obra-1",
+      category_id: "categoria-cad",
+      parent_id: null,
+      name: "Planos aprobados",
+      deleted_at: null,
+      purge_after: null,
+      row_version: 4,
+      created_at: "2026-08-10T12:00:00Z",
+      updated_at: "2026-08-10T12:00:00Z",
+    };
+    vi.mocked(getProjectDocumentItems).mockResolvedValue({
+      ...emptyPage,
+      total: 2,
+      items: [folderItem(folder), documentItem("documento-pdf", "memoria.pdf", "pdf")],
+    });
+    vi.mocked(downloadProjectDocumentSelection).mockResolvedValue({
+      blob: new Blob(["zip"], { type: "application/zip" }),
+      filename: "obra-1-seleccion.zip",
+    });
+    renderFilesPage();
+
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar Planos aprobados" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Seleccionar memoria.pdf" }));
+    fireEvent.click(screen.getByRole("button", { name: "Descargar selección" }));
+
+    await waitFor(() => expect(downloadProjectDocumentSelection).toHaveBeenCalledWith("obra-1", {
+      document_ids: ["documento-pdf"],
+      folder_ids: ["carpeta-planos"],
+      include_history: false,
+    }));
+    expect(triggerDocumentDownload).toHaveBeenCalledWith(expect.objectContaining({
+      filename: "obra-1-seleccion.zip",
+    }), "documentos-seleccionados.zip");
+  });
+
+  it("mueve con versiones y conserva la selección al explicar un conflicto 409", async () => {
+    const reportsCategory: DocumentCategory = {
+      ...categories[0],
+      id: "categoria-informes",
+      key: "reports",
+      name: "Informes",
+      sort_order: 20,
+    };
+    vi.mocked(getProjectDocumentCategories).mockResolvedValue([...categories, reportsCategory]);
+    vi.mocked(getProjectDocumentItems).mockImplementation(async (_projectId, input) => ({
+      ...emptyPage,
+      total: input.categoryId === "categoria-cad" ? 1 : 0,
+      items: input.categoryId === "categoria-cad"
+        ? [documentItem("documento-pdf", "memoria.pdf", "pdf")]
+        : [],
+    }));
+    vi.mocked(bulkMoveProjectDocuments).mockRejectedValue(new ApiError(
+      "Versión obsoleta",
+      409,
+      "DOCUMENT_VERSION_CONFLICT",
+    ));
+    renderFilesPage();
+
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar memoria.pdf" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mover selección" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Categoría de destino" }), {
+      target: { value: "categoria-informes" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar movimiento" }));
+
+    await waitFor(() => expect(bulkMoveProjectDocuments).toHaveBeenCalledWith("obra-1", {
+      document_ids: ["documento-pdf"],
+      folder_ids: [],
+      row_versions: { "documento-pdf": 1 },
+      category_id: "categoria-informes",
+      folder_id: null,
+    }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Otra operación actualizó este archivo; revisa los datos nuevos.",
+    );
+    expect(screen.getByText("1 seleccionado")).toBeInTheDocument();
+  });
+
+  it("confirma descargar toda la obra e incluir su historial", async () => {
+    vi.mocked(downloadAllProjectDocuments).mockResolvedValue({
+      blob: new Blob(["zip"], { type: "application/zip" }),
+      filename: "obra-1-completa.zip",
+    });
+    renderFilesPage();
+    await screen.findByRole("heading", { name: "Aún no hay archivos aquí" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Descargar toda la obra" }));
+    expect(screen.getByText(/Tamaño actual estimado/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Incluir historial de revisiones" }));
+    fireEvent.click(screen.getByRole("button", { name: "Preparar descarga" }));
+
+    await waitFor(() => expect(downloadAllProjectDocuments).toHaveBeenCalledWith("obra-1", true));
+    expect(triggerDocumentDownload).toHaveBeenCalledWith(expect.objectContaining({
+      filename: "obra-1-completa.zip",
+    }), "documentos-obra.zip");
+  });
+
+  it("edita metadatos y etiquetas usando la version vigente", async () => {
+    const selected = documentItem("documento-pdf", "memoria.pdf", "pdf").document!;
+    const reportsCategory: DocumentCategory = {
+      ...categories[0], id: "categoria-informes", key: "reports", name: "Informes", sort_order: 20,
+    };
+    vi.mocked(getProjectDocumentCategories).mockResolvedValue([...categories, reportsCategory]);
+    vi.mocked(getProjectDocumentItems).mockImplementation(async (_projectId, input) => ({
+      ...emptyPage,
+      total: input.categoryId === categories[0].id ? 1 : 0,
+      items: input.categoryId === categories[0].id ? [{ kind: "document", folder: null, document: selected }] : [],
+    }));
+    vi.mocked(getProjectDocument).mockResolvedValue(selected);
+    vi.mocked(updateProjectDocument).mockResolvedValue({
+      ...selected,
+      title: "Memoria estructural",
+      description: "Versi\u00f3n aprobada",
+      category_id: reportsCategory.id,
+      category: reportsCategory,
+      row_version: 2,
+      tags: [{ id: "tag-aprobado", name: "aprobado" }, { id: "tag-entrega", name: "entrega" }],
+    });
+    renderFilesPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Seleccionar memoria.pdf" }));
+    fireEvent.change(await screen.findByRole("textbox", { name: "Nombre" }), { target: { value: "Memoria estructural" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Descripci\u00f3n" }), { target: { value: "Versi\u00f3n aprobada" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Categor\u00eda" }), { target: { value: reportsCategory.id } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Etiquetas" }), { target: { value: "aprobado, entrega" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => expect(updateProjectDocument).toHaveBeenCalledWith("obra-1", "documento-pdf", {
+      name: "Memoria estructural",
+      description: "Versi\u00f3n aprobada",
+      category_id: "categoria-informes",
+      tag_names: ["aprobado", "entrega"],
+      row_version: 1,
+    }));
+  });
+
+  it("explica un conflicto al editar y refresca el detalle sin cerrar el formulario", async () => {
+    const selected = documentItem("documento-pdf", "memoria.pdf", "pdf").document!;
+    vi.mocked(getProjectDocumentItems).mockResolvedValue({
+      ...emptyPage, total: 1, items: [{ kind: "document", folder: null, document: selected }],
+    });
+    vi.mocked(getProjectDocument).mockResolvedValue(selected);
+    vi.mocked(updateProjectDocument).mockRejectedValue(new ApiError("Versi\u00f3n obsoleta", 409, "DOCUMENT_VERSION_CONFLICT"));
+    renderFilesPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Seleccionar memoria.pdf" }));
+    const name = await screen.findByRole("textbox", { name: "Nombre" });
+    fireEvent.change(name, { target: { value: "Memoria coordinada" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Otra operaci\u00f3n actualiz\u00f3 este archivo; revisa los datos nuevos.",
+    );
+    expect(name).toHaveValue("Memoria coordinada");
+    await waitFor(() => expect(getProjectDocument).toHaveBeenCalledTimes(2));
+  });
+
+  it("muestra historial, descarga una revision y permite subir una nueva", async () => {
+    const selected = documentItem("documento-pdf", "memoria.pdf", "pdf").document!;
+    const previous: DocumentRevision = {
+      ...selected.current_revision,
+      id: "revision-anterior",
+      revision_number: 1,
+      note: "Primera entrega",
+      created_at: "2026-08-09T14:00:00Z",
+    };
+    const current: DocumentRevision = { ...selected.current_revision, id: "revision-vigente", revision_number: 2 };
+    selected.current_revision = current;
+    selected.revision_count = 2;
+    vi.mocked(getProjectDocumentItems).mockResolvedValue({
+      ...emptyPage, total: 1, items: [{ kind: "document", folder: null, document: selected }],
+    });
+    vi.mocked(getProjectDocument).mockResolvedValue(selected);
+    vi.mocked(getProjectDocumentRevisions).mockResolvedValue([current, previous]);
+    vi.mocked(downloadProjectDocumentRevision).mockResolvedValue({
+      blob: new Blob(["pdf"], { type: "application/pdf" }), filename: "memoria-r1.pdf",
+    });
+    vi.mocked(uploadProjectDocumentRevision).mockResolvedValue({ canceled: true });
+    renderFilesPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Seleccionar memoria.pdf" }));
+    expect(await screen.findByRole("heading", { name: "Historial de revisiones" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Descargar revisi\u00f3n R1" }));
+    await waitFor(() => expect(downloadProjectDocumentRevision).toHaveBeenCalledWith(
+      "obra-1", "documento-pdf", "revision-anterior",
+    ));
+    expect(triggerDocumentDownload).toHaveBeenCalledWith(expect.objectContaining({ filename: "memoria-r1.pdf" }), "memoria.pdf");
+
+    const revisionFile = new File(["nueva"], "memoria-r3.pdf", { type: "application/pdf" });
+    fireEvent.change(screen.getByLabelText("Subir nueva revisi\u00f3n de memoria.pdf"), { target: { files: [revisionFile] } });
+    await waitFor(() => expect(uploadProjectDocumentRevision).toHaveBeenCalledWith(expect.objectContaining({
+      projectId: "obra-1", documentId: "documento-pdf", file: revisionFile,
+    })));
+  });
+
+  it("abre una vista previa autenticada en un dialogo y libera su URL al cerrar", async () => {
+    const selected = documentItem("documento-pdf", "memoria.pdf", "pdf").document!;
+    vi.mocked(getProjectDocumentItems).mockResolvedValue({
+      ...emptyPage, total: 1, items: [{ kind: "document", folder: null, document: selected }],
+    });
+    vi.mocked(getProjectDocument).mockResolvedValue(selected);
+    vi.mocked(previewProjectDocumentRevision).mockResolvedValue({
+      blob: new Blob(["pdf"], { type: "application/pdf" }), filename: "memoria.pdf",
+    });
+    const createObjectUrl = vi.fn(() => "blob:preview-seguro");
+    const revokeObjectUrl = vi.fn();
+    vi.stubGlobal("URL", { ...URL, createObjectURL: createObjectUrl, revokeObjectURL: revokeObjectUrl });
+    renderFilesPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Seleccionar memoria.pdf" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Vista previa de memoria.pdf" }));
+    expect(await screen.findByRole("dialog", { name: "Vista previa de memoria.pdf" })).toBeInTheDocument();
+    expect(screen.getByTitle("Vista previa de memoria.pdf")).toHaveAttribute("src", "blob:preview-seguro");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Vista previa de memoria.pdf" })).not.toBeInTheDocument();
+    expect(revokeObjectUrl).toHaveBeenCalledWith("blob:preview-seguro");
+  });
+
+  it("envia a papelera y restaura o purga elementos con confirmacion", async () => {
+    const selected = documentItem("documento-pdf", "memoria.pdf", "pdf").document!;
+    const deleted = { ...selected, deleted_at: "2026-08-01T12:00:00Z", purge_after: "2026-08-05T12:00:00Z", row_version: 6 };
+    const trashPage: DocumentTrashPage = {
+      items: [{ kind: "document", folder: null, document: deleted }], total: 1, limit: 50, offset: 0,
+    };
+    vi.mocked(getProjectDocumentItems).mockResolvedValue({
+      ...emptyPage, total: 1, items: [{ kind: "document", folder: null, document: selected }],
+    });
+    vi.mocked(getProjectDocumentTrash).mockResolvedValue(trashPage);
+    vi.mocked(trashProjectDocuments).mockResolvedValue({ document_count: 1, folder_count: 0 });
+    vi.mocked(restoreProjectDocuments).mockResolvedValue({ document_count: 1, folder_count: 0 });
+    vi.mocked(purgeProjectDocumentTrashItem).mockResolvedValue(undefined);
+    renderFilesPage();
+
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Seleccionar memoria.pdf" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enviar a papelera" }));
+    await waitFor(() => expect(trashProjectDocuments).toHaveBeenCalledWith("obra-1", {
+      document_ids: ["documento-pdf"], folder_ids: [], row_versions: { "documento-pdf": 1 },
+    }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Papelera" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Restaurar memoria.pdf" }));
+    await waitFor(() => expect(restoreProjectDocuments).toHaveBeenCalledWith("obra-1", {
+      document_ids: ["documento-pdf"], folder_ids: [], row_versions: { "documento-pdf": 6 },
+    }));
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar definitivamente memoria.pdf" }));
+    expect(screen.getByRole("dialog", { name: "Eliminar memoria.pdf definitivamente" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar eliminaci\u00f3n definitiva" }));
+    await waitFor(() => expect(purgeProjectDocumentTrashItem).toHaveBeenCalledWith(
+      "obra-1", "document", "documento-pdf",
+    ));
   });
 
   it("muestra solo lectura y oculta mutaciones cuando la obra está archivada", async () => {
