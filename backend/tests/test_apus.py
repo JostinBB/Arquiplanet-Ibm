@@ -1,5 +1,7 @@
 from tests.test_resources import add_price, create_resource, create_unit
 from app.apus import repository as apu_repository
+from app.apus.models import Apu
+from uuid import UUID
 
 
 def create_apu_with_component(client) -> tuple[dict, dict, dict]:
@@ -37,6 +39,24 @@ def create_apu_with_component(client) -> tuple[dict, dict, dict]:
     )
     assert component_response.status_code == 201, component_response.text
     return component_response.json(), resource, price
+
+
+def test_apu_persists_normalized_work_classification(client, session):
+    output_unit = create_unit(client, code="normalized-apu-output")
+
+    response = client.post(
+        "/api/v1/apus",
+        json={
+            "name": "Excavación normalizada",
+            "output_unit_id": output_unit["id"],
+            "base_date": "2026-07-31",
+            "classification": "preliminares",
+        },
+    )
+
+    assert response.status_code == 201, response.text
+    stored = session.get(Apu, UUID(response.json()["id"]))
+    assert stored.work_classification_id is not None
 
 
 def create_draft_with_component(client, *, amount_cents: int, quantity: str) -> dict:
@@ -294,3 +314,8 @@ def test_draft_mutations_lock_the_version_row(client, monkeypatch):
     monkeypatch.setattr(apu_repository, "get_version", tracked)
     create_apu_with_component(client)
     assert True in calls
+
+
+def test_apu_has_a_stable_human_number(client):
+    apu, _, _ = create_apu_with_component(client)
+    assert apu["display_number"] == 1

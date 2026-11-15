@@ -20,12 +20,15 @@ from app.apus.models import Apu, ApuComponent, ApuVersion
 from app.budgets import repository as budget_repository
 from app.budgets.models import Budget, BudgetAdjustment, BudgetItem, BudgetSection
 from app.core.audit import write_audit_event
-from app.core.catalogs import WORK_CLASSIFICATIONS
+from app.core.catalogs import WORK_CLASSIFICATIONS, work_classification
+from app.core.codes import next_number
 from app.core.database import SessionLocal
 from app.core.models import ExternalReference
 from app.costs.calculator import item_total, percentage_total
+from app.costs.money import require_safe_cents, round_cents
 from app.projects.models import Project, Unit
 from app.resources.models import Resource, ResourcePrice
+from app.locations import repository as location_repository
 
 
 REFERENCE_SYSTEM = "arquiplanet.reference_excel"
@@ -158,7 +161,7 @@ def _decimal_value(value: object, cell: str, diagnostics: list[ImportDiagnostic]
 
 
 def _cents(value: Decimal) -> int:
-    return int((value * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    return round_cents(value * 100)
 
 
 def _formula_reference(formula: object) -> int | None:
@@ -563,6 +566,8 @@ def _published_price_apu(
             raise ReferenceImportError(
                 f"El APU importado {apu_code} no coincide con la clasificación {classification}."
             )
+        if existing.work_classification_id is None:
+            existing.work_classification_id = work_classification(session, classification).id
         version = next((candidate for candidate in existing.versions if candidate.status == "published"), None)
         if version is not None:
             return version
@@ -572,6 +577,7 @@ def _published_price_apu(
         description = f"APU detallado importado desde APUS!F{detail.source_row}."
         existing = Apu(
             code=apu_code,
+            display_number=next_number(session, "apu:general"),
             name=(detail.name or item.description)[:255],
             description=description,
             output_unit_id=unit.id,
@@ -579,6 +585,7 @@ def _published_price_apu(
             project_id=None,
             source_apu_id=None,
             classification=classification,
+            work_classification_id=work_classification(session, classification).id,
             status="published",
         )
         version = ApuVersion(
@@ -604,6 +611,7 @@ def _published_price_apu(
             if resource is None:
                 resource = Resource(
                     code=resource_code,
+                    display_number=next_number(session, "resource"),
                     name=parsed_component.name[:255],
                     category=parsed_component.category,
                     unit_id=component_unit.id,
@@ -625,9 +633,7 @@ def _published_price_apu(
                     amount_cents=amount_cents,
                     source=REFERENCE_SYSTEM,
                     supplier=None,
-                    country="Ecuador",
-                    province="Azuay",
-                    canton="Cuenca",
+                    canton_id=location_repository.cuenca(session).id,
                     captured_at=source_date,
                     valid_from=source_date,
                     valid_to=None,
@@ -690,6 +696,7 @@ def _published_price_apu(
     if resource is None:
         resource = Resource(
             code=resource_code,
+            display_number=next_number(session, "resource"),
             name=f"Precio ofertado: {item.description}"[:255],
             category="auxiliary",
             unit_id=unit.id,
@@ -704,9 +711,7 @@ def _published_price_apu(
             amount_cents=amount_cents,
             source=REFERENCE_SYSTEM,
             supplier=None,
-            country="Ecuador",
-            province="Azuay",
-            canton="Cuenca",
+            canton_id=location_repository.cuenca(session).id,
             captured_at=source_date,
             valid_from=source_date,
             valid_to=None,
@@ -725,6 +730,7 @@ def _published_price_apu(
         )
         existing = Apu(
             code=apu_code,
+            display_number=next_number(session, "apu:general"),
             name=item.description[:255],
             description=description,
             output_unit_id=unit.id,
@@ -732,6 +738,7 @@ def _published_price_apu(
             project_id=None,
             source_apu_id=None,
             classification=classification,
+            work_classification_id=work_classification(session, classification).id,
             status="published",
         )
         version = ApuVersion(
@@ -915,6 +922,7 @@ def import_reference_budget(
     digest = hashlib.sha256(import_key.encode("utf-8")).hexdigest()[:10].upper()
     budget = Budget(
         project_id=project_id,
+        display_number=next_number(session, f"budget:{project_id}"),
         code=f"XLS-{digest}",
         name=f"Presupuesto de referencia {parsed.source_date.isoformat()}",
         revision_number=1,
@@ -941,6 +949,9 @@ def import_reference_budget(
             code=prefix,
             name=label,
             classification=parsed_section.classification,
+            work_classification_id=work_classification(
+                session, parsed_section.classification
+            ).id,
             sort_order=section_index,
         )
         session.add(section)
@@ -1003,6 +1014,7 @@ def import_reference_budget(
             ))
     normalized_adjustment_cents = percentage_total(normalized_direct_cents, parsed.adjustment.rate)
     normalized_total_cents = normalized_direct_cents + normalized_adjustment_cents
+    require_safe_cents(total_presupuesto=normalized_total_cents)
     budget.direct_total_cents = normalized_direct_cents
     budget.adjustment_total_cents = normalized_adjustment_cents
     budget.total_cents = normalized_total_cents

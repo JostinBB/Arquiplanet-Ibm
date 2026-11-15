@@ -1,18 +1,32 @@
+from collections import defaultdict
 from datetime import UTC, datetime
+from hashlib import sha256
 from uuid import UUID
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.apus.models import Apu, ApuVersion
-from app.budgets import repository
+from app.budgets import export, repository
 from app.budgets.models import Budget, BudgetAdjustment, BudgetItem, BudgetSection
-from app.budgets.schemas import AdjustmentCreate, BudgetCreate, ItemCreate, SectionCreate
+from app.budgets.schemas import (
+    AdjustmentCreate,
+    BudgetCreate,
+    BudgetSummary,
+    CostTypeTotal,
+    ItemCreate,
+    ResourceCategoryTotal,
+    SectionCreate,
+    SectionTotal,
+)
 from app.core.audit import write_audit_event
-from app.core.catalogs import WORK_CLASSIFICATIONS
+from app.core.catalogs import WORK_CLASSIFICATIONS, work_classification
 from app.core.errors import DomainError
 from app.costs.calculator import item_total, percentage_total
+from app.costs.money import require_safe_cents
+from app.core.codes import internal_code, next_number, reconcile_code
 from app.projects.models import Project
+from app.resources.models import Resource
 
 
 def _get_budget(session: Session, budget_id: UUID, *, lock: bool = False) -> Budget:
@@ -61,6 +75,7 @@ def _recalculate(budget: Budget) -> None:
         for item in section.items:
             item.subtotal_cents = item_total(item.unit_price_cents, item.quantity)
             direct_total += item.subtotal_cents
+            require_safe_cents(total_directo=direct_total)
 
     running_total = direct_total
     adjustment_total = 0
@@ -70,20 +85,27 @@ def _recalculate(budget: Budget) -> None:
         else:
             base_cents = direct_total if adjustment.base == "direct" else running_total
             amount = percentage_total(base_cents, adjustment.rate or 0)
+        require_safe_cents(ajuste=amount)
         adjustment.amount_cents = amount
         adjustment_total += amount
         running_total += amount
+        require_safe_cents(total_ajustes=adjustment_total, total_acumulado=running_total)
 
     budget.direct_total_cents = direct_total
     budget.adjustment_total_cents = adjustment_total
     budget.total_cents = direct_total + adjustment_total
+    require_safe_cents(total_presupuesto=budget.total_cents)
 
 
 def create_budget(session: Session, data: BudgetCreate, correlation_id: UUID) -> Budget:
     project = session.get(Project, data.project_id)
     if project is None or project.archived_at is not None:
         raise DomainError("PROJECT_NOT_FOUND", "No se encontró el proyecto.", status_code=404)
-    if repository.latest_revision(session, project_id=data.project_id, code=data.code):
+    display_number = next_number(session, f"budget:{data.project_id}")
+    code = data.code or internal_code("PRES", display_number)
+    if data.code:
+        reconcile_code(session, f"budget:{data.project_id}", "PRES", data.code)
+    if repository.latest_revision(session, project_id=data.project_id, code=code):
         raise DomainError(
             "BUDGET_CODE_EXISTS",
             "Ya existe un presupuesto con este código en el proyecto.",
@@ -92,7 +114,8 @@ def create_budget(session: Session, data: BudgetCreate, correlation_id: UUID) ->
         )
     budget = Budget(
         project_id=data.project_id,
-        code=data.code,
+        code=code,
+        display_number=display_number,
         name=data.name,
         base_date=data.base_date,
         revision_number=1,
@@ -139,6 +162,7 @@ def add_section(
             code=prefix,
             name=label,
             classification=data.classification,
+            work_classification_id=work_classification(session, data.classification).id,
             sort_order=list(WORK_CLASSIFICATIONS).index(data.classification) + 1,
         )
     )
@@ -348,6 +372,7 @@ def duplicate_budget(
     draft = Budget(
         project_id=source.project_id,
         code=source.code,
+        display_number=source.display_number,
         name=source.name,
         revision_number=revision,
         previous_budget_id=source.id,
@@ -364,6 +389,7 @@ def duplicate_budget(
             code=section.code,
             name=section.name,
             classification=section.classification,
+            work_classification_id=section.work_classification_id,
             sort_order=section.sort_order,
         )
         session.add(clone)
@@ -415,3 +441,98 @@ def duplicate_budget(
     )
     session.commit()
     return _reload(session, draft.id)
+
+
+def get_budget_summary(session: Session, budget_id: UUID) -> BudgetSummary:
+    budget = _get_budget(session, budget_id)
+    project = session.get(Project, budget.project_id)
+    if project is None:
+        raise DomainError("PROJECT_NOT_FOUND", "No se encontró el proyecto.", status_code=404)
+
+    section_totals = [
+        SectionTotal(
+            section_id=section.id,
+            code=section.code,
+            name=section.name,
+            total_cents=sum(item.subtotal_cents for item in section.items),
+        )
+        for section in budget.sections
+    ]
+    category_totals: dict[str, int] = defaultdict(int)
+    for section in budget.sections:
+        for item in section.items:
+            version = session.get(ApuVersion, item.apu_version_id)
+            if version is None:
+                raise DomainError("APU_VERSION_NOT_FOUND", "No se encontró la versión del APU.", status_code=409)
+            item_categories: dict[str, int] = defaultdict(int)
+            for component in version.components:
+                resource = session.get(Resource, component.resource_id)
+                if resource is None:
+                    raise DomainError("RESOURCE_NOT_FOUND", "No se encontró el recurso.", status_code=409)
+                item_categories[resource.category] += item_total(component.subtotal_cents, item.quantity)
+            difference = item.subtotal_cents - sum(item_categories.values())
+            if difference and item_categories:
+                largest = max(item_categories, key=item_categories.get)
+                item_categories[largest] += difference
+            for category, total in item_categories.items():
+                category_totals[category] += total
+
+    indirect_total = sum(
+        adjustment.amount_cents
+        for adjustment in budget.adjustments
+        if adjustment.cost_type == "indirect"
+    )
+    tax_total = sum(
+        adjustment.amount_cents
+        for adjustment in budget.adjustments
+        if adjustment.cost_type == "tax"
+    )
+    return BudgetSummary(
+        budget_id=budget.id,
+        currency=project.currency,
+        direct_total_cents=budget.direct_total_cents,
+        adjustment_total_cents=budget.adjustment_total_cents,
+        total_cents=budget.total_cents,
+        cost_type_totals=[
+            CostTypeTotal(cost_type="direct", total_cents=budget.direct_total_cents),
+            CostTypeTotal(cost_type="indirect", total_cents=indirect_total),
+            CostTypeTotal(cost_type="tax", total_cents=tax_total),
+        ],
+        resource_category_totals=[
+            ResourceCategoryTotal(category=category, total_cents=total)
+            for category, total in sorted(category_totals.items())
+        ],
+        section_totals=section_totals,
+    )
+
+
+def build_budget_export(
+    session: Session,
+    budget_id: UUID,
+    correlation_id: UUID,
+) -> tuple[str, bytes]:
+    budget = _get_budget(session, budget_id)
+    project = session.get(Project, budget.project_id)
+    if project is None:
+        raise DomainError("PROJECT_NOT_FOUND", "No se encontró el proyecto.", status_code=404)
+    filename = export.export_filename(project, budget)
+    content = export.build_budget_workbook(
+        budget,
+        session,
+        exported_at=export.export_timestamp(),
+    )
+    write_audit_event(
+        session,
+        entity_type="budget",
+        entity_id=budget.id,
+        action="export",
+        before=None,
+        after={
+            "filename": filename,
+            "revision_number": budget.revision_number,
+            "sha256": sha256(content).hexdigest(),
+        },
+        correlation_id=correlation_id,
+    )
+    session.commit()
+    return filename, content

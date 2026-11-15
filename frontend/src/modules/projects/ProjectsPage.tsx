@@ -1,50 +1,89 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 
 import { api } from "../../shared/api";
-import { todayIso } from "../../shared/format";
-import type { Project } from "../../shared/types";
+import { humanRecordLabel } from "../../shared/recordLabels";
+import type { Project, ProjectOnboardingResult } from "../../shared/types";
 import { Feedback, LoadingBlock, EmptyRows } from "../../shared/components/Feedback";
 import { PageHeader } from "../../shared/components/PageHeader";
 import { StatusBadge } from "../../shared/components/StatusBadge";
+import { ProjectWizard } from "./ProjectWizard";
+
 
 export function ProjectsPage() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [success, setSuccess] = useState("");
   const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get<Project[]>("/projects") });
-  const create = useMutation({
-    mutationFn: (body: Record<string, unknown>) => api.post<Project>("/projects", body),
-    onSuccess: async () => { setOpen(false); await queryClient.invalidateQueries({ queryKey: ["projects"] }); },
+  const remove = useMutation({
+    mutationFn: (project: Project) => api.delete(`/projects/${project.id}`),
+    onSuccess: async (_result, project) => {
+      setSuccess(`${project.name} se eliminó por completo.`);
+      await queryClient.invalidateQueries({ queryKey: ["projects"] });
+    },
   });
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    create.mutate({
-      code: data.get("code"), name: data.get("name"), description: data.get("description") || null,
-      country: "Ecuador", province: "Azuay", canton: data.get("canton") || "Cuenca",
-      parish: data.get("parish") || null, currency: "USD", base_date: data.get("base_date"),
-      default_indirect_rate: data.get("indirect_rate") || "0.000000", default_tax_rate: "0.130000",
-    });
+  function showForm() {
+    setSuccess("");
+    setOpen(true);
+  }
+
+  async function projectCreated(result: ProjectOnboardingResult) {
+    setSuccess(`${humanRecordLabel("Proyecto", result.project.display_number)} creado con su calendario${result.initial_budget_id ? " y presupuesto inicial" : ""}.`);
+    setOpen(false);
+    await queryClient.invalidateQueries({ queryKey: ["projects"] });
+    navigate(`/projects/${result.project.id}`);
+  }
+
+  function deleteProject(project: Project) {
+    const confirmed = window.confirm(
+      `¿Eliminar ${project.name}? También se borrarán sus presupuestos y APUs propios. Esta acción no se puede deshacer.`,
+    );
+    if (confirmed) remove.mutate(project);
   }
 
   return <section className="page-stack">
-    <PageHeader index="01" title="Proyectos" description="La obra es el contexto de ubicación, vigencia y moneda para cada costo." actions={<button className="button primary" onClick={() => setOpen((value) => !value)}>Nuevo proyecto</button>} />
-    {open ? <form className="editor-panel form-grid" onSubmit={submit}>
-      <div className="panel-title"><span>PRJ / ALTA</span><h2>Registrar proyecto</h2></div>
-      <label>Código<input name="code" required placeholder="PRJ-001" /></label>
-      <label>Nombre<input name="name" required placeholder="Casa Bellavista" /></label>
-      <label>Cantón<input name="canton" defaultValue="Cuenca" required /></label>
-      <label>Parroquia<input name="parish" placeholder="Sayausí" /></label>
-      <label>Fecha base<input name="base_date" type="date" defaultValue={todayIso()} required /></label>
-      <label>Indirectos predeterminados<input name="indirect_rate" inputMode="decimal" defaultValue="0.120000" /></label>
-      <label className="span-2">Descripción<textarea name="description" rows={2} /></label>
-      <Feedback error={create.error} />
-      <div className="form-actions span-2"><button className="button ghost" type="button" onClick={() => setOpen(false)}>Cancelar</button><button className="button primary" disabled={create.isPending}>Guardar proyecto</button></div>
-    </form> : null}
-    <div className="table-panel">
-      <div className="table-title"><div><span>Registro maestro</span><h2>Obras activas</h2></div><strong>{projects.data?.length ?? 0} proyectos</strong></div>
-      {projects.isLoading ? <LoadingBlock /> : projects.data?.length ? <div className="table-scroll"><table><thead><tr><th>Código</th><th>Proyecto</th><th>Ubicación</th><th>Fecha base</th><th>Moneda</th><th>Estado</th></tr></thead><tbody>{projects.data.map((project) => <tr key={project.id}><td className="code-cell">{project.code}</td><td><strong>{project.name}</strong><small>{project.description}</small></td><td>{project.canton}, {project.province}</td><td>{project.base_date}</td><td className="code-cell">{project.currency}</td><td><StatusBadge status={project.status} /></td></tr>)}</tbody></table></div> : <EmptyRows>Crea el primer proyecto para iniciar el presupuesto.</EmptyRows>}
+    <PageHeader
+      index="01"
+      title="Proyectos"
+      description="Abre una obra o crea su ficha completa en cuatro pasos."
+      actions={<button className="button primary" onClick={showForm}>Nuevo proyecto</button>}
+    />
+    <Feedback success={success} error={remove.error} />
+
+    {open ? <ProjectWizard onCancel={() => setOpen(false)} onCreated={(result) => { void projectCreated(result); }} /> : null}
+
+    <div className="project-register">
+      <div className="table-title"><div><span>Tus obras</span><h2>Proyectos activos</h2></div><strong>{projects.data?.length ?? 0}</strong></div>
+      {projects.isLoading ? <LoadingBlock /> : projects.data?.length ? <div className="project-card-list">
+        {projects.data.map((project) => <article className="project-card" key={project.id}>
+          <div className="project-number" aria-label={humanRecordLabel("Proyecto", project.display_number)}>
+            <span>Proyecto</span><strong>{String(project.display_number).padStart(2, "0")}</strong>
+          </div>
+          <div className="project-card-main">
+            <div><h3><a href={`/projects/${project.id}`}>{project.name}</a></h3><p>{project.description || "Sin descripción"}</p></div>
+            <StatusBadge status={project.status} />
+            <dl>
+              <div><dt>Ubicación</dt><dd>{project.parish ? `${project.parish}, ` : ""}{project.canton}, {project.province}</dd></div>
+              <div><dt>Cliente</dt><dd>{project.client?.name ?? "Perfil pendiente"}</dd></div>
+              <div><dt>Responsable</dt><dd>{project.responsible_name ?? "Perfil pendiente"}</dd></div>
+              <div><dt>Fecha base</dt><dd>{project.base_date}</dd></div>
+            </dl>
+          </div>
+          <div className="project-card-actions">
+            <a className="text-button" href={`/projects/${project.id}`}>Abrir proyecto</a>
+            <button
+              className="text-button danger-text"
+              type="button"
+              aria-label={`Eliminar ${project.name}`}
+              disabled={remove.isPending}
+              onClick={() => deleteProject(project)}
+            >Eliminar</button>
+          </div>
+        </article>)}
+      </div> : <EmptyRows>Crea tu primer proyecto para empezar.</EmptyRows>}
     </div>
   </section>;
 }

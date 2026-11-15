@@ -23,11 +23,16 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-arquiplanet}:${POSTGRES_PASSWORD:-arquiplanet_local}@db:5432/${POSTGRES_DB:-arquiplanet}
       CORS_ORIGINS: http://localhost:${FRONTEND_PORT:-5173}
       SEED_DEMO: ${SEED_DEMO:-true}
+      DOCUMENT_STORAGE_ROOT: /data/project-files
+      DOCUMENT_MAX_FILE_BYTES: ${DOCUMENT_MAX_FILE_BYTES:-2147483648}
+      DOCUMENT_TRASH_RETENTION_DAYS: ${DOCUMENT_TRASH_RETENTION_DAYS:-30}
+    volumes:
+      - project_files_data:/data/project-files
     depends_on:
       db:
         condition: service_healthy
     ports:
-      - "${BACKEND_PORT:-8000}:8000"
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s
@@ -42,7 +47,7 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - "${FRONTEND_PORT:-5173}:8080"
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:8080"
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
       interval: 10s
@@ -52,3 +57,4 @@ services:
 
 volumes:
   postgres_data:
+  project_files_data:

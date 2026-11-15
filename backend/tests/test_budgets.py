@@ -1,6 +1,8 @@
 from tests.test_apus import create_apu_with_component, create_draft_with_component
 from tests.test_apu_library import copy_apu, create_published_apu as create_library_apu
 from tests.test_projects import create_project
+from app.budgets.models import BudgetSection
+from uuid import UUID
 
 
 def create_published_apu(client, *, direct: int = 6577, indirect_rate: str = "0.000000") -> dict:
@@ -108,6 +110,19 @@ def test_section_requires_official_classification_and_derives_catalog_values(cli
     assert section["code"] == "CIM"
     assert section["name"] == "CIMENTACI\u00d3N"
     assert section["sort_order"] == 4
+
+
+def test_section_persists_normalized_work_classification(client, session):
+    budget = create_draft_budget(client, code="PRES-NORMALIZED")
+
+    created = client.post(
+        f"/api/v1/budgets/{budget['id']}/sections",
+        json={"classification": "cimentacion", "row_version": budget["row_version"]},
+    )
+
+    assert created.status_code == 201, created.text
+    stored = session.get(BudgetSection, UUID(created.json()["sections"][0]["id"]))
+    assert stored.work_classification_id is not None
 
 
 def test_budget_item_freezes_complete_apu_price(client):
@@ -486,3 +501,14 @@ def test_budget_quantity_rejects_more_than_six_decimal_places(client):
     )
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_budget_code_and_display_number_are_generated(client):
+    project = create_project(client)
+    response = client.post(
+        "/api/v1/budgets",
+        json={"project_id": project["id"], "name": "Presupuesto simple", "base_date": "2026-08-02"},
+    )
+    assert response.status_code == 201
+    assert response.json()["code"] == "PRES-0001"
+    assert response.json()["display_number"] == 1

@@ -1,6 +1,6 @@
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
 
-from app.costs.money import require_non_negative, round_cents
+from app.costs.money import require_non_negative, require_safe_cents, round_cents
 
 
 def effective_coefficient(
@@ -37,15 +37,27 @@ def component_total(
         coeficiente=coefficient,
         desperdicio=waste_rate,
     )
-    effective_quantity = coefficient * (Decimal("1") + waste_rate)
-    return round_cents(Decimal(unit_price_cents) * effective_quantity)
+    require_safe_cents(precio=unit_price_cents)
+    with localcontext() as context:
+        context.prec = 60
+        effective_quantity = coefficient * (Decimal("1") + waste_rate)
+        total = Decimal(unit_price_cents) * effective_quantity
+    return round_cents(total)
 
 
 def item_total(unit_price_cents: int, quantity: Decimal) -> int:
     require_non_negative(precio=unit_price_cents, cantidad=quantity)
-    return round_cents(Decimal(unit_price_cents) * quantity)
+    require_safe_cents(precio=unit_price_cents)
+    with localcontext() as context:
+        context.prec = 60
+        total = Decimal(unit_price_cents) * quantity
+    return round_cents(total)
 
 
 def percentage_total(base_cents: int, rate: Decimal) -> int:
     require_non_negative(base=base_cents, tasa=rate)
-    return round_cents(Decimal(base_cents) * rate)
+    require_safe_cents(base=base_cents)
+    with localcontext() as context:
+        context.prec = 60
+        total = Decimal(base_cents) * rate
+    return round_cents(total)

@@ -8,7 +8,7 @@ import { api } from "../src/shared/api";
 import type { Apu } from "../src/shared/types";
 
 const apu: Apu = {
-  id: "apu-1", code: "APU-001", name: "Hormigón simple", description: null,
+  id: "apu-1", display_number: 1, code: "APU-001", name: "Hormigón simple", description: null,
   output_unit_id: "unit-1", scope: "general", project_id: null, source_apu_id: null,
   classification: "cimentacion", status: "draft", archived_at: null,
   versions: [{
@@ -42,7 +42,7 @@ describe("editor APU", () => {
 
   it("solo ofrece precios vigentes en la fecha base", async () => {
     const user = userEvent.setup();
-    const resource = { id: "resource-1", code: "MAT-001", name: "Cemento", category: "material", unit_id: "unit-1", description: null, classification_code: null, archived_at: null } as const;
+    const resource = { id: "resource-1", display_number: 1, code: "MAT-001", name: "Cemento", category: "material", unit_id: "unit-1", description: null, classification_code: null, archived_at: null } as const;
     const basePrice = { resource_id: resource.id, amount_cents: 870, supplier: null, country: "Ecuador", province: null, canton: null, parish: null, captured_at: "2026-07-20", tax_included: false, tax_rate: null, notes: null };
     vi.spyOn(api, "get").mockResolvedValue([
       { ...basePrice, id: "expired", source: "Expirado", valid_from: "2026-07-01", valid_to: "2026-07-30" },
@@ -61,7 +61,7 @@ describe("editor APU", () => {
   });
 
   it("calcula el costo hora con cantidad por tarifa usando centavos enteros", () => {
-    const equipment = { id: "equipment-1", code: "EQU-001", name: "Mezcladora", category: "equipment", unit_id: "unit-hour", description: null, classification_code: null, archived_at: null } as const;
+    const equipment = { id: "equipment-1", display_number: 2, code: "EQU-001", name: "Mezcladora", category: "equipment", unit_id: "unit-hour", description: null, classification_code: null, archived_at: null } as const;
     const component = { ...apu.versions![0].components[0], resource_id: equipment.id, input_quantity: "2.000000", consumption_coefficient: "1.000000", performance: "0.500000", unit_price_cents: 333, subtotal_cents: 333 };
     const equipmentApu: Apu = { ...apu, versions: [{ ...apu.versions![0], components: [component], category_subtotals_cents: { equipment: 333 }, direct_cost_cents: 333, unit_price_cents: 333 }] };
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

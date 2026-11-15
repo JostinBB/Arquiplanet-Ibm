@@ -7,6 +7,7 @@ from app.budgets.models import Budget, BudgetSection
 from app.core.seed import seed_demo
 from app.projects.models import Project, Unit
 from app.resources.models import Resource
+from app.locations import repository as location_repository
 
 
 def test_demo_seed_is_complete_and_idempotent(session):
@@ -31,7 +32,10 @@ def test_demo_seed_recovers_from_project_only_partial_state(session):
 
     project_service.create_project(
         session,
-        ProjectCreate(code="PRJ-001", name="Inicio parcial", base_date=date(2026, 7, 31)),
+        ProjectCreate(
+            code="PRJ-001", name="Inicio parcial", base_date=date(2026, 7, 31),
+            canton_id=location_repository.cuenca(session).id,
+        ),
         uuid4(),
     )
 

@@ -19,6 +19,10 @@ from app.projects.schemas import ProjectCreate, UnitCreate
 from app.resources import service as resource_service
 from app.resources.models import Resource, ResourcePrice
 from app.resources.schemas import ResourceCreate, ResourcePriceCreate
+from app.locations.seed import seed_catalogs
+from app.locations import repository as location_repository
+from app.templates import service as template_service
+from app.documents.seed import seed_document_categories
 
 
 DEMO_PROJECT_CODE = "PRJ-001"
@@ -27,6 +31,11 @@ DEMO_PROJECT_CODE = "PRJ-001"
 def seed_demo(session: Session) -> dict[str, str]:
     """Create or resume the demo dataset after any partially completed startup."""
     correlation_id = uuid4()
+    seed_catalogs(session)
+    seed_document_categories(session)
+    template_service.seed_project_templates(session)
+    cuenca = location_repository.cuenca(session)
+    sayausi = location_repository.sayausi(session)
 
     sack = session.scalar(select(Unit).where(Unit.code == "saco"))
     if sack is None:
@@ -51,10 +60,8 @@ def seed_demo(session: Session) -> dict[str, str]:
                 code=DEMO_PROJECT_CODE,
                 name="Casa Bellavista",
                 description="Vivienda unifamiliar de demostración",
-                country="Ecuador",
-                province="Azuay",
-                canton="Cuenca",
-                parish="Sayausí",
+                canton_id=cuenca.id,
+                parish_id=sayausi.id if sayausi else None,
                 currency="USD",
                 base_date=date(2026, 7, 31),
                 default_indirect_rate=Decimal("0.120000"),
@@ -90,9 +97,7 @@ def seed_demo(session: Session) -> dict[str, str]:
                 amount_cents=870,
                 source="Proveedor demo Cuenca",
                 supplier="Ferretería local",
-                country="Ecuador",
-                province="Azuay",
-                canton="Cuenca",
+                canton_id=cuenca.id,
                 captured_at=date(2026, 7, 30),
                 valid_from=date(2026, 7, 1),
                 tax_included=False,
@@ -253,9 +258,12 @@ def seed_demo(session: Session) -> dict[str, str]:
 
 
 def main() -> None:
-    if os.getenv("SEED_DEMO", "false").lower() not in {"1", "true", "yes"}:
-        return
     with SessionLocal() as session:
+        if os.getenv("SEED_DEMO", "false").lower() not in {"1", "true", "yes"}:
+            seed_catalogs(session)
+            seed_document_categories(session)
+            template_service.seed_project_templates(session)
+            return
         seeded = seed_demo(session)
         if workbook_path := os.getenv("REFERENCE_BUDGET_XLSX"):
             from app.imports.reference_budget import import_reference_budget

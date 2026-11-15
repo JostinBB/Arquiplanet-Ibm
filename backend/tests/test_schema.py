@@ -30,6 +30,29 @@ EXPECTED_TABLES = {
     "classification_references",
     "quantity_measurements",
     "code_counters",
+    "countries",
+    "provinces",
+    "cantons",
+    "parishes",
+    "work_classifications",
+    "warehouses",
+    "warehouse_projects",
+    "inventory_documents",
+    "inventory_movements",
+    "daily_reports",
+    "daily_activity_entries",
+    "execution_cost_entries",
+    "clients",
+    "location_catalog_releases",
+    "project_types",
+    "project_templates",
+    "project_template_sections",
+    "document_categories",
+    "project_folders",
+    "project_documents",
+    "project_document_revisions",
+    "document_tags",
+    "project_document_tags",
 }
 
 EXPECTED_LIBRARY_COLUMNS = {
@@ -52,6 +75,55 @@ SCOPE_PROJECT_CHECK = (
 
 def test_model_registry_contains_all_domain_tables():
     assert EXPECTED_TABLES <= set(Base.metadata.tables)
+
+
+def test_document_tag_bridge_enforces_same_project_on_both_parents():
+    bridge = Base.metadata.tables["project_document_tags"]
+    tags = Base.metadata.tables["document_tags"]
+
+    assert "project_id" in bridge.c
+    foreign_column_sets = {
+        tuple(column.name for column in constraint.columns)
+        for constraint in bridge.foreign_key_constraints
+    }
+    assert foreign_column_sets == {
+        ("document_id", "project_id"),
+        ("tag_id", "project_id"),
+    }
+    assert any(
+        constraint.name == "uq_document_tags_id_project"
+        and {column.name for column in constraint.columns} == {"id", "project_id"}
+        for constraint in tags.constraints
+    )
+
+
+def test_project_foundation_models_are_normalized_and_exact():
+    tables = Base.metadata.tables
+    projects = tables["projects"]
+    parishes = tables["parishes"]
+    template_sections = tables["project_template_sections"]
+
+    assert {
+        "client_id",
+        "responsible_name",
+        "project_type_id",
+        "approx_area",
+        "floor_count",
+        "tentative_start_date",
+    } <= set(projects.c.keys())
+    assert next(iter(projects.c.client_id.foreign_keys)).target_fullname == "clients.id"
+    assert next(iter(projects.c.project_type_id.foreign_keys)).target_fullname == "project_types.id"
+    assert next(iter(template_sections.c.work_classification_id.foreign_keys)).target_fullname == "work_classifications.id"
+    assert parishes.c.official_code.unique is True
+    assert any(
+        constraint.name == "uq_parish_canton_name_official_code"
+        and {column.name for column in constraint.columns}
+        == {"canton_id", "name", "official_code"}
+        for constraint in parishes.constraints
+    )
+    area_type = projects.c.approx_area.type
+    assert isinstance(area_type, Numeric)
+    assert (area_type.precision, area_type.scale) == (18, 6)
 
 
 def test_money_columns_use_bigint():
@@ -83,6 +155,17 @@ def test_technical_values_use_numeric_18_6():
 def test_published_aggregates_have_optimistic_versions():
     assert "row_version" in Base.metadata.tables["apu_versions"].c
     assert "row_version" in Base.metadata.tables["budgets"].c
+
+
+def test_normalized_catalog_keys_replace_transitive_text_columns():
+    project_columns = Base.metadata.tables["projects"].c
+    price_columns = Base.metadata.tables["resource_prices"].c
+    assert {"canton_id", "parish_id", "display_number"} <= set(project_columns.keys())
+    assert not ({"country", "province", "canton", "parish"} & set(project_columns.keys()))
+    assert {"canton_id", "parish_id"} <= set(price_columns.keys())
+    assert not ({"country", "province", "canton", "parish"} & set(price_columns.keys()))
+    assert "work_classification_id" in Base.metadata.tables["apus"].c
+    assert "work_classification_id" in Base.metadata.tables["budget_sections"].c
 
 
 def test_model_classification_constraints_match_the_official_catalog():
@@ -151,6 +234,18 @@ def test_library_migration_creates_and_drops_the_schema(tmp_path):
         if constraint["name"] == "ck_apus_scope_project"
     }
     assert scope_checks == {"ck_apus_scope_project": SCOPE_PROJECT_CHECK}
+    bridge_columns = {
+        column["name"] for column in inspector.get_columns("project_document_tags")
+    }
+    bridge_foreign_keys = {
+        tuple(foreign_key["constrained_columns"])
+        for foreign_key in inspector.get_foreign_keys("project_document_tags")
+    }
+    assert "project_id" in bridge_columns
+    assert bridge_foreign_keys == {
+        ("document_id", "project_id"),
+        ("tag_id", "project_id"),
+    }
 
     command.downgrade(config, "base")
     assert not (EXPECTED_TABLES & set(inspect(engine).get_table_names()))
@@ -180,7 +275,7 @@ def test_scope_project_constraint_is_applied_by_successor_migration(tmp_path):
     }
     assert after_head == {"ck_apus_scope_project": SCOPE_PROJECT_CHECK}
     with engine.connect() as connection:
-        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0004"
+        assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == "0011"
 
     command.upgrade(config, "head")
     final_checks = {

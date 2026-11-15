@@ -1,10 +1,12 @@
 import { useMemo, useState, type FormEvent } from "react";
 
 import { api } from "../../shared/api";
+import { humanRecordLabel } from "../../shared/recordLabels";
 import {
   formatDecimal,
   formatUsd,
   normalizeDecimal,
+  parseIntegerCents,
 } from "../../shared/format";
 import type { Apu, Budget, Unit } from "../../shared/types";
 import { workClassifications as classificationCatalog } from "../../shared/catalogs";
@@ -110,7 +112,10 @@ export function BudgetEditor({
         cost_type: data.get("cost_type"),
         kind,
         rate,
-        fixed_cents: kind === "fixed" ? Number(data.get("fixed_cents")) : null,
+        fixed_cents:
+          kind === "fixed"
+            ? parseIntegerCents(String(data.get("fixed_cents")))
+            : null,
         base: data.get("base"),
         sort_order: budget.adjustments.length + 1,
         row_version: budget.row_version,
@@ -143,7 +148,7 @@ export function BudgetEditor({
       <header className="editor-toolbar">
         <div>
           <span className="coordinate">
-            {budget.code} / R{budget.revision_number}
+            {humanRecordLabel("Presupuesto", budget.display_number)} · Revisión {budget.revision_number}
           </span>
           <h2>{budget.name}</h2>
           <div className="status-line">
@@ -207,7 +212,7 @@ export function BudgetEditor({
               <option value="" disabled>Selecciona…</option>
               {classificationCatalog.map((classification) => (
                 <option key={classification.value} value={classification.value} disabled={budget.sections.some((section) => section.classification === classification.value)}>
-                  {classification.code} — {classification.label}
+                  {classification.label}
                 </option>
               ))}
             </select>
@@ -225,7 +230,7 @@ export function BudgetEditor({
             <select name="section_id" required value={selectedSection?.id ?? ""} onChange={(event) => { setItemSectionId(event.target.value); setSelectedApuVersionId(""); }}>
               {budget.sections.map((section) => (
                 <option key={section.id} value={section.id}>
-                  {section.code} — {section.name}
+                  {section.name}
                 </option>
               ))}
             </select>
@@ -236,7 +241,7 @@ export function BudgetEditor({
               <option value="">Selecciona…</option>
               {sectionApuVersions.map(({ apu, version }) => (
                 <option key={version.id} value={version.id}>
-                  {apu.code} V{version.version_number} — {formatUsd(version.unit_price_cents)}
+                  {humanRecordLabel("APU", apu.display_number)} · {apu.name} · Versión {version.version_number} · {formatUsd(version.unit_price_cents)}
                 </option>
               ))}
             </select>
@@ -315,10 +320,9 @@ export function BudgetEditor({
                     ? section.items.map((item) => (
                         <tr key={item.id}>
                           <td>
-                            <span className="code-cell">{section.code}</span>
-                            <small>{section.name}</small>
+                            <strong>{section.name}</strong>
                           </td>
-                          <td className="code-cell">{apuVersionMap.has(item.apu_version_id) ? <a className="apu-source-link" href={`/apus?apu=${apuVersionMap.get(item.apu_version_id)!.apu.id}&version=${item.apu_version_id}`}>{apuVersionMap.get(item.apu_version_id)!.apu.code} V{apuVersionMap.get(item.apu_version_id)!.version.version_number}</a> : item.code}</td>
+                          <td>{apuVersionMap.has(item.apu_version_id) ? <a className="apu-source-link" href={`/apus?apu=${apuVersionMap.get(item.apu_version_id)!.apu.id}&version=${item.apu_version_id}`}>{humanRecordLabel("APU", apuVersionMap.get(item.apu_version_id)!.apu.display_number)} · Versión {apuVersionMap.get(item.apu_version_id)!.version.version_number}</a> : item.description}</td>
                           <td>{item.description}</td>
                           <td className="code-cell">
                             {unitMap.get(item.unit_id)?.symbol ?? "—"}
@@ -336,7 +340,7 @@ export function BudgetEditor({
                       ))
                     : [
                         <tr key={section.id}>
-                          <td className="code-cell">{section.code}</td>
+                          <td>{section.name}</td>
                           <td colSpan={6}>
                             <strong>{section.name}</strong>
                             <small>Rubro sin partidas.</small>

@@ -17,7 +17,7 @@ def _insert_for(session: Session):
     raise RuntimeError(f"Unsupported code-counter dialect: {dialect}")
 
 
-def next_code(session: Session, namespace: str, prefix: str) -> str:
+def next_number(session: Session, namespace: str) -> int:
     insert = _insert_for(session)
     statement = (
         insert(CodeCounter)
@@ -29,7 +29,15 @@ def next_code(session: Session, namespace: str, prefix: str) -> str:
         .returning(CodeCounter.next_value)
     )
     next_value = session.scalar(statement)
-    return f"{prefix}-{next_value - 1:04d}"
+    return next_value - 1
+
+
+def internal_code(prefix: str, display_number: int) -> str:
+    return f"{prefix}-{display_number:04d}"
+
+
+def next_code(session: Session, namespace: str, prefix: str) -> str:
+    return internal_code(prefix, next_number(session, namespace))
 
 
 def reconcile_code(session: Session, namespace: str, prefix: str, code: str) -> None:

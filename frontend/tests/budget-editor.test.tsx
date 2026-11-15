@@ -9,7 +9,7 @@ import { api } from "../src/shared/api";
 import type { Apu, Budget, Unit } from "../src/shared/types";
 
 const budget: Budget = {
-  id: "budget-1", project_id: "project-1", code: "PRES-001", name: "Casa Bellavista",
+  id: "budget-1", display_number: 1, project_id: "project-1", code: "PRES-001", name: "Casa Bellavista",
   revision_number: 1, previous_budget_id: null, base_date: "2026-07-31", status: "draft",
   direct_total_cents: 100000, adjustment_total_cents: 25000, total_cents: 125000,
   published_at: null, row_version: 3, archived_at: null, sections: [],
@@ -25,7 +25,7 @@ const cubicMeter: Unit = {
 };
 
 const publishedApu: Apu = {
-  id: "apu-foundation", code: "APU-0401", name: "Hormigón de cimentación",
+  id: "apu-foundation", display_number: 1, code: "APU-0401", name: "Hormigón de cimentación",
   description: "Hormigón simple para zapatas", output_unit_id: cubicMeter.id,
   scope: "general", project_id: null, source_apu_id: null,
   classification: "cimentacion", status: "published", archived_at: null,
@@ -93,6 +93,7 @@ describe("resumen del presupuesto", () => {
 
     await user.click(screen.getByRole("button", { name: /partida/i }));
     expect(screen.queryByRole("option", { name: /APU-9999/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /APU 01 · Hormigón de cimentación/i })).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText(/apu publicado/i), "apu-version-published");
 
     expect(screen.getByLabelText(/unidad/i)).toHaveValue("m3");
@@ -128,7 +129,8 @@ describe("resumen del presupuesto", () => {
     const summary = screen.getByRole("heading", { name: /resumen por clasificación/i }).closest("section")!;
     expect(within(summary).getByText("CIMENTACIÓN")).toBeInTheDocument();
     expect(within(summary).getByText("$11,50")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /APU-0401 V2/i })).toHaveAttribute("href", "/apus?apu=apu-foundation&version=apu-version-published");
+    expect(screen.getByRole("link", { name: /APU 01 · Versión 2/i })).toHaveAttribute("href", "/apus?apu=apu-foundation&version=apu-version-published");
+    expect(screen.queryByText("APU-0401")).not.toBeInTheDocument();
   });
 
   it("entrega al contenedor el id de una nueva revision", async () => {
@@ -156,5 +158,22 @@ describe("resumen del presupuesto", () => {
     expect(post).toHaveBeenCalledWith("/budgets/budget-1/duplicate", { reason: "Nueva revisión" });
     expect(onChanged).toHaveBeenCalledWith(expect.objectContaining({ id: "budget-2" }));
     vi.restoreAllMocks();
+  });
+
+  it("rechaza centavos fijos fuera del rango seguro antes de llamar a la API", async () => {
+    const user = userEvent.setup();
+    const post = vi.spyOn(api, "post");
+    renderEditor(budget, [], []);
+
+    await user.click(screen.getByRole("button", { name: /ajuste/i }));
+    await user.selectOptions(screen.getByLabelText(/^tipo$/i), "fixed");
+    await user.type(screen.getByLabelText(/^nombre$/i), "Imprevistos");
+    const cents = screen.getByLabelText(/centavos fijos/i);
+    await user.clear(cents);
+    await user.type(cents, "9007199254740992");
+    await user.click(screen.getByRole("button", { name: /guardar ajuste/i }));
+
+    expect(await screen.findByText(/demasiado grande/i)).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
   });
 });

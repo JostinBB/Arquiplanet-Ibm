@@ -5,8 +5,11 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.costs.money import MAX_SAFE_CENTS
+
 
 RESOURCE_CATEGORIES = Literal["material", "labor", "equipment", "transport", "auxiliary"]
+INVENTORY_POLICIES = Literal["stockable", "returnable", "non_stock"]
 
 
 class OrmSchema(BaseModel):
@@ -17,6 +20,7 @@ class ResourceCreate(BaseModel):
     code: str | None = Field(default=None, min_length=1, max_length=50)
     name: str = Field(min_length=1, max_length=255)
     category: RESOURCE_CATEGORIES
+    inventory_policy: INVENTORY_POLICIES | None = None
     unit_id: UUID
     description: str | None = None
     classification_code: str | None = None
@@ -31,9 +35,17 @@ class ResourceUpdate(BaseModel):
     code: str | None = Field(default=None, min_length=1, max_length=50)
     name: str | None = Field(default=None, min_length=1, max_length=255)
     category: RESOURCE_CATEGORIES | None = None
+    inventory_policy: INVENTORY_POLICIES | None = None
     unit_id: UUID | None = None
     description: str | None = None
     classification_code: str | None = None
+
+    @field_validator("inventory_policy", mode="before")
+    @classmethod
+    def inventory_policy_cannot_be_null(cls, value):
+        if value is None:
+            raise ValueError("La polÃ­tica de inventario no puede ser nula.")
+        return value
 
     @field_validator("code")
     @classmethod
@@ -43,9 +55,11 @@ class ResourceUpdate(BaseModel):
 
 class ResourceRead(OrmSchema):
     id: UUID
+    display_number: int
     code: str
     name: str
     category: str
+    inventory_policy: str
     unit_id: UUID
     description: str | None
     classification_code: str | None
@@ -55,13 +69,13 @@ class ResourceRead(OrmSchema):
 
 
 class ResourcePriceCreate(BaseModel):
-    amount_cents: int = Field(ge=0)
+    amount_cents: int = Field(ge=0, le=MAX_SAFE_CENTS)
     source: str = Field(min_length=1, max_length=255)
     supplier: str | None = None
-    country: str = "Ecuador"
-    province: str | None = None
-    canton: str | None = None
-    parish: str | None = None
+    country_id: UUID | None = None
+    province_id: UUID | None = None
+    canton_id: UUID | None = None
+    parish_id: UUID | None = None
     captured_at: date
     valid_from: date
     valid_to: date | None = None
@@ -75,6 +89,14 @@ class ResourcePriceCreate(BaseModel):
             raise ValueError("La fecha final no puede ser anterior a la fecha inicial.")
         return self
 
+    @model_validator(mode="after")
+    def validate_location_level(self):
+        if sum(value is not None for value in (
+            self.country_id, self.province_id, self.canton_id, self.parish_id
+        )) != 1:
+            raise ValueError("Selecciona una sola ubicación para el precio.")
+        return self
+
 
 class ResourcePriceRead(OrmSchema):
     id: UUID
@@ -86,6 +108,10 @@ class ResourcePriceRead(OrmSchema):
     province: str | None
     canton: str | None
     parish: str | None
+    country_id: UUID | None
+    province_id: UUID | None
+    canton_id: UUID | None
+    parish_id: UUID | None
     captured_at: date
     valid_from: date
     valid_to: date | None

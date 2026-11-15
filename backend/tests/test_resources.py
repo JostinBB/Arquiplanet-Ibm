@@ -48,6 +48,7 @@ def test_resource_code_is_generated_when_omitted(client):
     assert first.status_code == second.status_code == 201
     assert first.json()["code"] == "MAT-0001"
     assert second.json()["code"] == "MAT-0002"
+    assert [first.json()["display_number"], second.json()["display_number"]] == [1, 2]
 
 
 def test_explicit_matching_code_advances_automatic_resource_codes(client):
@@ -93,13 +94,18 @@ def test_generated_code_skips_legacy_explicit_code_without_a_counter(client, ses
 
 
 def add_price(client, resource_id: str, **overrides) -> dict:
+    cantons = client.get("/api/v1/locations/cantons", params={"province": "Azuay"}).json()
+    requested_canton = overrides.pop("canton", None)
+    location = (
+        {"canton_id": next(item["id"] for item in cantons if item["name"] == requested_canton)}
+        if requested_canton
+        else {"province_id": cantons[0]["province_id"]}
+    )
     payload = {
         "amount_cents": 870,
         "source": "Proveedor demo",
         "supplier": "Ferretería Cuenca",
-        "country": "Ecuador",
-        "province": "Azuay",
-        "canton": None,
+        **location,
         "captured_at": "2026-07-15",
         "valid_from": "2026-07-01",
         "valid_to": None,
@@ -159,13 +165,14 @@ def test_resource_archive_preserves_record_and_audit(client):
 def test_negative_price_is_rejected(client):
     unit = create_unit(client)
     resource = create_resource(client, unit["id"])
+    province_id = client.get("/api/v1/locations/cantons").json()[0]["province_id"]
 
     response = client.post(
         f"/api/v1/resources/{resource['id']}/prices",
         json={
             "amount_cents": -1,
             "source": "Inválido",
-            "country": "Ecuador",
+            "province_id": province_id,
             "captured_at": "2026-07-31",
             "valid_from": "2026-07-31",
             "tax_included": False,
@@ -200,10 +207,11 @@ def test_published_resource_technical_identity_is_immutable(client):
 def test_resource_tax_rate_rejects_more_than_six_decimal_places(client):
     unit = create_unit(client)
     resource = create_resource(client, unit["id"])
+    province_id = client.get("/api/v1/locations/cantons").json()[0]["province_id"]
     response = client.post(
         f"/api/v1/resources/{resource['id']}/prices",
         json={
-            "amount_cents": 100, "source": "Precision", "country": "Ecuador",
+            "amount_cents": 100, "source": "Precision", "province_id": province_id,
             "captured_at": "2026-07-31", "valid_from": "2026-07-31",
             "tax_included": False, "tax_rate": "0.1234567",
         },

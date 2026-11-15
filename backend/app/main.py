@@ -10,6 +10,14 @@ from app.apus.router import router as apu_router
 from app.budgets.router import router as budget_router
 from app.projects.router import project_router, unit_router
 from app.resources.router import router as resource_router
+from app.locations.router import router as location_router
+from app.inventory.router import router as inventory_router, warehouse_router
+from app.schedules.router import calendar_router, router as schedule_router
+from app.execution.router import router as execution_router
+from app.analytics.router import router as analytics_router
+from app.clients.router import router as client_router
+from app.templates.router import router as template_router
+from app.documents.router import router as document_router
 
 
 def create_app() -> FastAPI:
@@ -41,11 +49,21 @@ def create_app() -> FastAPI:
         return {"status": "ok", "service": "arquiplanet-costos"}
 
     app.include_router(core_router, prefix=settings.api_prefix)
+    app.include_router(client_router, prefix=settings.api_prefix)
+    app.include_router(template_router, prefix=settings.api_prefix)
     app.include_router(project_router, prefix=settings.api_prefix)
     app.include_router(unit_router, prefix=settings.api_prefix)
     app.include_router(resource_router, prefix=settings.api_prefix)
+    app.include_router(location_router, prefix=settings.api_prefix)
     app.include_router(apu_router, prefix=settings.api_prefix)
     app.include_router(budget_router, prefix=settings.api_prefix)
+    app.include_router(warehouse_router, prefix=settings.api_prefix)
+    app.include_router(inventory_router, prefix=settings.api_prefix)
+    app.include_router(calendar_router, prefix=settings.api_prefix)
+    app.include_router(schedule_router, prefix=settings.api_prefix)
+    app.include_router(execution_router, prefix=settings.api_prefix)
+    app.include_router(analytics_router, prefix=settings.api_prefix)
+    app.include_router(document_router, prefix=settings.api_prefix)
 
     return app
 

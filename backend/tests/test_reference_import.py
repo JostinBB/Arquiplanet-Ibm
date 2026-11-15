@@ -20,6 +20,7 @@ from app.costs.calculator import item_total, percentage_total
 from app.imports.reference_budget import import_reference_budget, parse_reference_budget
 from app.projects import service as project_service
 from app.projects.schemas import ProjectCreate
+from app.locations import repository as location_repository
 
 
 DEFAULT_REFERENCE_WORKBOOK = Path(r"C:\Users\josti\Downloads\PRESUPUESTO (1) - completo (1).xlsx")
@@ -137,9 +138,15 @@ def real_reference_workbook() -> Path:
 
 @pytest.fixture
 def reference_project(session):
+    cuenca = location_repository.cuenca(session)
     return project_service.create_project(
         session,
-        ProjectCreate(code="XLS-PRJ", name="Importación de referencia", base_date=date(2026, 7, 2)),
+        ProjectCreate(
+            code="XLS-PRJ",
+            name="Importación de referencia",
+            canton_id=cuenca.id,
+            base_date=date(2026, 7, 2),
+        ),
         uuid4(),
     )
 
@@ -183,6 +190,8 @@ def test_portable_reference_parser_and_import_are_reproducible(
     second = import_reference_budget(session, reference_workbook, reference_project.id, uuid4())
     assert first.id == second.id
     assert len(first.sections) == 9
+    assert all(section.work_classification_id is not None for section in first.sections)
+    assert all(apu.work_classification_id is not None for apu in session.scalars(select(Apu)))
     assert sum(len(section.items) for section in first.sections) == 85
     assert first.total_cents == 9_775
     assert len(_classification_link_rows(session, first.id)) == 85

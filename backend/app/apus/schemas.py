@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.catalogs import WORK_CLASSIFICATIONS
+from app.costs.money import MAX_SAFE_CENTS
 
 
 class OrmSchema(BaseModel):
@@ -103,6 +104,7 @@ class ApuVersionRead(OrmSchema):
 
 class ApuRead(OrmSchema):
     id: UUID
+    display_number: int
     code: str
     name: str
     description: str | None
@@ -126,7 +128,7 @@ class VersionMutation(BaseModel):
 class VersionUpdate(VersionMutation):
     notes: str | None = None
     indirect_rate: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=6)
-    other_indirect_cents: int | None = Field(default=None, ge=0)
+    other_indirect_cents: int | None = Field(default=None, ge=0, le=MAX_SAFE_CENTS)
 
 
 class PublishRequest(VersionMutation):

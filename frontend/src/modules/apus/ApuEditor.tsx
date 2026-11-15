@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { api } from "../../shared/api";
 import { formatUsd, normalizeDecimal } from "../../shared/format";
+import { humanRecordLabel } from "../../shared/recordLabels";
 import type {
   Apu,
   ApuVersion,
@@ -141,7 +142,7 @@ export function ApuEditor({
       <header className="editor-toolbar">
         <div>
           <span className="coordinate">
-            {apu.code} / V{version.version_number}
+            {humanRecordLabel("APU", apu.display_number)} · Versión {version.version_number}
           </span>
           <h2>{apu.name}</h2>
           <div className="status-line">
@@ -190,7 +191,7 @@ export function ApuEditor({
               <option value="">Selecciona…</option>
               {resources.map((resource) => (
                 <option key={resource.id} value={resource.id}>
-                  {resource.code} — {resource.name}
+                  {resource.name}
                 </option>
               ))}
             </select>
